@@ -20,9 +20,12 @@ export interface RiderAnatomyRefs {
   riderGroup: THREE.Group;
   bodyGroup: THREE.Group;
   bodyTorsoGroup: THREE.Group;
+  bodyTorso: THREE.Mesh;
   headAnchor: THREE.Group;
+  neckMesh: THREE.Mesh;
   apparelGroups: CyclistApparelGroups;
   jerseyTorsoPivot: THREE.Group;
+  jerseyShell: THREE.Mesh;
   shortsPelvisPivot: THREE.Group;
   headGearAnchor: THREE.Group;
   armJoints: ArmJointRefs[];
@@ -97,9 +100,12 @@ export function buildRiderAnatomy(
     riderGroup,
     bodyGroup: body.bodyGroup,
     bodyTorsoGroup: body.bodyTorsoGroup,
+    bodyTorso: body.bodyTorso,
     headAnchor: body.headAnchor,
+    neckMesh: body.neckMesh,
     apparelGroups: kit.groups,
     jerseyTorsoPivot: kit.jerseyTorsoPivot,
+    jerseyShell: kit.jerseyShell,
     shortsPelvisPivot: kit.shortsPelvisPivot,
     headGearAnchor: kit.headGearAnchor,
     armJoints,

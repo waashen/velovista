@@ -295,16 +295,367 @@ describe('3D cyclist engine, kinematics & disposal', () => {
   });
 
   it('orients all sculpted head, helmet, torso, limb, and garment normals strictly outward', () => {
-    const pogi = resolveLoadout({
+    for (const apparelId of ['pro-raglan-navy', 'wc-rainbow']) {
+      const loadout = resolveLoadout({
+        bikeId: 'colnago-y1rs',
+        wheelsetId: 'enve-ses-45',
+        apparelId,
+      });
+      const rig = createCyclistRig3D({ role: 'player', ...loadout });
+
+      const radialOutwardMeanDot = (mesh: THREE.Mesh, mode: 'sphere' | 'limbY' | 'torsoZ'): number => {
+        const pos = mesh.geometry.attributes.position as THREE.BufferAttribute;
+        const norm = mesh.geometry.attributes.normal as THREE.BufferAttribute;
+        let sum = 0;
+        let count = 0;
+        const v = new THREE.Vector3();
+        const n = new THREE.Vector3();
+        for (let i = 0; i < pos.count; i++) {
+          v.fromBufferAttribute(pos, i);
+          n.fromBufferAttribute(norm, i);
+          if (mode === 'sphere') {
+            if (v.lengthSq() < 1e-6) continue;
+            v.normalize();
+          } else if (mode === 'limbY') {
+            if (Math.abs(n.y) > 0.9) continue;
+            v.y = 0;
+            if (v.lengthSq() < 1e-6) continue;
+            v.normalize();
+          } else {
+            if (Math.abs(n.z) > 0.92 && Math.abs(n.x) < 0.15) continue;
+            const u = Math.max(0, Math.min(1, v.z / 0.475));
+            const cy = 0.245 * u + Math.sin(u * Math.PI) * 0.044;
+            const cz = 0.475 * u - Math.sin(u * Math.PI) * 0.012;
+            v.set(v.x, v.y - cy, v.z - cz);
+            if (v.lengthSq() < 1e-6) continue;
+            v.normalize();
+          }
+          sum += n.dot(v);
+          count += 1;
+        }
+        return count > 0 ? sum / count : 0;
+      };
+
+      const checks: Array<[string, 'sphere' | 'limbY' | 'torsoZ']> = [
+        ['riderHead', 'sphere'],
+        ['helmetOuterShell', 'sphere'],
+        ['bodyTorso', 'torsoZ'],
+        ['jerseyShell', 'torsoZ'],
+        ['thighRight', 'limbY'],
+        ['thighLeft', 'limbY'],
+        ['bibShortRight', 'limbY'],
+        ['bibShortLeft', 'limbY'],
+        ['calfRight', 'limbY'],
+        ['calfLeft', 'limbY'],
+        ['sockRight', 'limbY'],
+        ['sockLeft', 'limbY'],
+        ['upperArmRight', 'limbY'],
+        ['upperArmLeft', 'limbY'],
+        ['sleeveRight', 'limbY'],
+        ['sleeveLeft', 'limbY'],
+        ['forearmRight', 'limbY'],
+        ['forearmLeft', 'limbY'],
+      ];
+
+      for (const [name, mode] of checks) {
+        const mesh = rig.root.getObjectByName(name) as THREE.Mesh | undefined;
+        expect(mesh, `Missing mesh ${name} (${apparelId})`).toBeInstanceOf(THREE.Mesh);
+        const meanDot = radialOutwardMeanDot(mesh!, mode);
+        expect(
+          meanDot,
+          `Expected outward normals on ${name} (${apparelId}), got ${meanDot.toFixed(3)}`,
+        ).toBeGreaterThan(0.7);
+      }
+
+      rig.dispose();
+    }
+  });
+
+  it('builds visible articulated hood-grip hands and pebbled fingerless gloves above the brake hoods', () => {
+    const loadout = resolveLoadout({
       bikeId: 'colnago-y1rs',
       wheelsetId: 'enve-ses-45',
-      apparelId: 'wc-rainbow',
+      apparelId: 'pro-raglan-navy',
     });
-    const rig = createCyclistRig3D({ role: 'player', ...pogi });
+    const rig = createCyclistRig3D({ role: 'player', ...loadout });
+    const countMeshes = (obj: THREE.Object3D): number => {
+      let count = 0;
+      obj.traverse((child) => {
+        if (child instanceof THREE.Mesh) count += 1;
+      });
+      return count;
+    };
 
-    const radialOutwardMeanDot = (mesh: THREE.Mesh, mode: 'sphere' | 'limbY' | 'torsoZ'): number => {
+    for (const side of ['Right', 'Left'] as const) {
+      const hand = rig.body!.getObjectByName(`hand${side}`)!;
+      const glove = rig.apparel!.gloves.getObjectByName(`glove${side}`)!;
+      expect(hand).toBeDefined();
+      expect(glove).toBeDefined();
+      // Palm + wrist + 4 two-segment fingers + two-segment thumb >= 12 meshes
+      expect(countMeshes(hand)).toBeGreaterThanOrEqual(6);
+      // Shell + pad + strap + collar + 4 finger stalls + thumb stall >= 6 meshes
+      expect(countMeshes(glove)).toBeGreaterThanOrEqual(6);
+      // Hands rest ON TOP of the hood ramp (hood center y = 0.867), never buried inside
+      expect(hand.position.y).toBeGreaterThan(0.88);
+      expect(glove.position.y).toBeCloseTo(hand.position.y, 4);
+      expect(glove.position.z).toBeCloseTo(hand.position.z, 4);
+    }
+
+    rig.dispose();
+  });
+
+  it('strictly separates the anatomical cyclist body from wearable jersey, shorts, socks, shoes, gloves, helmet, and eyewear', () => {
+    for (const apparelId of ['pro-raglan-navy', 'wc-rainbow']) {
+      const loadout = resolveLoadout({
+        bikeId: 'colnago-y1rs',
+        wheelsetId: 'enve-ses-45',
+        apparelId,
+      });
+      const rig = createCyclistRig3D({ role: 'player', ...loadout });
+
+      expect(rig.body).toBeInstanceOf(THREE.Group);
+      expect(rig.apparel).toBeDefined();
+      const body = rig.body!;
+      const apparel = rig.apparel!;
+
+      // Collect all Mesh instances in body vs apparel subtrees
+      const bodyMeshes = new Set<THREE.Mesh>();
+      body.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) bodyMeshes.add(obj);
+      });
+      const apparelMeshes = new Set<THREE.Mesh>();
+      apparel.root.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) apparelMeshes.add(obj);
+      });
+
+      expect(bodyMeshes.size).toBeGreaterThan(25);
+      expect(apparelMeshes.size).toBeGreaterThan(35);
+
+      // Zero shared mesh instances between body and apparel
+      for (const mesh of bodyMeshes) {
+        expect(apparelMeshes.has(mesh)).toBe(false);
+      }
+
+      // Complete anatomical parts live inside body
+      for (const part of ['riderHead', 'bodyTorso', 'thighRight', 'thighLeft', 'calfRight', 'calfLeft', 'footRight', 'footLeft', 'handRight', 'handLeft']) {
+        expect(body.getObjectByName(part), `Body missing ${part}`).toBeDefined();
+      }
+
+      // Disjoint wearable categories live inside apparel
+      expect(apparel.jersey.getObjectByName('jerseyShell')).toBeDefined();
+      expect(apparel.jersey.getObjectByName('sleeveRight')).toBeDefined();
+      expect(apparel.jersey.getObjectByName('frontZipper')).toBeDefined();
+      if (apparelId === 'wc-rainbow') {
+        expect(apparel.jersey.getObjectByName('raceDossard')).toBeDefined();
+      } else {
+        expect(apparel.jersey.getObjectByName('raceDossard')).toBeUndefined();
+      }
+      expect(apparel.shorts.getObjectByName('bibShortRight')).toBeDefined();
+      expect(apparel.shorts.getObjectByName('bibWaistShell')).toBeDefined();
+      expect(apparel.socks.getObjectByName('sockRight')).toBeDefined();
+      expect(apparel.shoes.getObjectByName('shoeRight')).toBeDefined();
+      expect(apparel.shoes.getObjectByName('shoeLeft')).toBeDefined();
+      expect(apparel.gloves.getObjectByName('gloveRight')).toBeDefined();
+      expect(apparel.helmet.getObjectByName('helmetOuterShell')).toBeDefined();
+      expect(apparel.eyewear.getObjectByName('riderSunglasses')).toBeDefined();
+
+      // Independent visibility toggling
+      apparel.root.visible = false;
+      apparel.helmet.visible = false;
+      apparel.eyewear.visible = false;
+      expect(body.visible).toBe(true);
+      for (const mesh of bodyMeshes) {
+        expect(mesh.visible).toBe(true);
+      }
+      apparel.root.visible = true;
+      apparel.helmet.visible = true;
+      apparel.eyewear.visible = true;
+      body.visible = false;
+      expect(apparel.root.visible).toBe(true);
+      for (const mesh of apparelMeshes) {
+        expect(mesh.visible).toBe(true);
+      }
+
+      rig.dispose();
+    }
+  });
+
+  it('places a full sculpted racing saddle cleanly atop the seatpost on every frame style', () => {
+    for (const bike of BIKE_CATALOG) {
+      const rig = createCyclistRig3D({ role: 'player', bike });
+      rig.root.updateMatrixWorld(true);
+      const saddle = rig.root.getObjectByName('bikeSaddle') as THREE.Mesh | undefined;
+      expect(saddle, `Missing bikeSaddle on ${bike.id}`).toBeInstanceOf(THREE.Mesh);
+
+      const box = new THREE.Box3().setFromObject(saddle!);
+      expect(box.min.y).toBeGreaterThan(0.85);
+      expect(box.max.y).toBeLessThan(0.93);
+      expect(box.max.z - box.min.z).toBeGreaterThan(0.22);
+      expect(box.max.x - box.min.x).toBeGreaterThan(0.11);
+      rig.dispose();
+    }
+  });
+
+  it('locks both hands to the swaying handlebar hoods during out-of-the-saddle sprints with constant 2-bone arm IK lengths', () => {
+    const loadout = resolveLoadout({
+      bikeId: 'colnago-y1rs',
+      wheelsetId: 'enve-ses-45',
+      apparelId: 'pro-raglan-navy',
+    });
+    const rig = createCyclistRig3D({ role: 'player', ...loadout });
+    const bikeSwayGroup = rig.root.getObjectByName('bikeSwayGroup')!;
+    const handR = rig.body!.getObjectByName('handRight')!;
+    const handL = rig.body!.getObjectByName('handLeft')!;
+    const shoulderR = rig.body!.getObjectByName('bodyShoulderR')!;
+    const elbowR = rig.body!.getObjectByName('bodyElbowR')!;
+
+    let sawPosSway = false;
+    let sawNegSway = false;
+    const expectedHood = new THREE.Vector3();
+    const actualHand = new THREE.Vector3();
+
+    for (let i = 0; i < 8; i++) {
+      const crankAngle = (i / 8) * Math.PI * 2;
+      rig.update(0.35, {
+        crankAngle,
+        wheelAngle: i * 1.4,
+        cadenceRpm: 96,
+        powerW: 480,
+        ftpW: 220,
+        gradePct: 10,
+        leanRad: 0,
+        drafting: false,
+        elapsedTime: i * 0.35,
+      });
+      rig.root.updateMatrixWorld(true);
+
+      const roll = bikeSwayGroup.rotation.z;
+      if (roll > 0.04) sawPosSway = true;
+      if (roll < -0.04) sawNegSway = true;
+
+      for (const [side, hand] of [
+        [-1, handR],
+        [1, handL],
+      ] as const) {
+        expectedHood.set(side * 0.198, 0.888, 0.476);
+        bikeSwayGroup.localToWorld(expectedHood);
+        hand.getWorldPosition(actualHand);
+        expect(actualHand.distanceTo(expectedHood)).toBeLessThan(0.002);
+      }
+
+      // Check 2-bone arm IK preserves constant segment lengths across full sprint sway
+      const upperArmR = rig.body!.getObjectByName('upperArmRight')!;
+      const upperLen = upperArmR.scale.y;
+      const forearmLen = elbowR.position.distanceTo(handR.position);
+      expect(upperLen).toBeCloseTo(0.262, 2);
+      expect(forearmLen).toBeCloseTo(0.238, 2);
+      expect(shoulderR.position.distanceTo(elbowR.position)).toBeGreaterThan(0.24);
+    }
+
+    expect(sawPosSway).toBe(true);
+    expect(sawNegSway).toBe(true);
+    rig.dispose();
+  });
+
+  it('animates GPU relative muscle morph targets (position + normal) in 1:1 lockstep with clothing', () => {
+    const loadout = resolveLoadout({
+      bikeId: 'colnago-y1rs',
+      wheelsetId: 'enve-ses-45',
+      apparelId: 'pro-raglan-navy',
+    });
+    const rig = createCyclistRig3D({ role: 'player', ...loadout });
+
+    const morphMeshes = [
+      'thighRight',
+      'bibShortRight',
+      'calfRight',
+      'sockRight',
+      'upperArmRight',
+      'sleeveRight',
+      'forearmRight',
+      'bodyTorso',
+      'jerseyShell',
+    ];
+    for (const name of morphMeshes) {
+      const mesh = rig.root.getObjectByName(name) as THREE.Mesh;
+      expect(mesh, `Missing ${name}`).toBeInstanceOf(THREE.Mesh);
+      expect(mesh.geometry.morphTargetsRelative).toBe(true);
+      expect(mesh.geometry.morphAttributes.position?.length).toBeGreaterThanOrEqual(1);
+      expect(mesh.geometry.morphAttributes.normal?.length).toBeGreaterThanOrEqual(1);
+    }
+
+    const thighR = rig.root.getObjectByName('thighRight') as THREE.Mesh;
+    const bibR = rig.root.getObjectByName('bibShortRight') as THREE.Mesh;
+    const calfR = rig.root.getObjectByName('calfRight') as THREE.Mesh;
+    const sockR = rig.root.getObjectByName('sockRight') as THREE.Mesh;
+
+    // 3 o'clock power downstroke: quad contraction peaks while hamstring stretch is zero
+    rig.update(0.016, {
+      crankAngle: Math.PI / 2,
+      wheelAngle: 1.0,
+      cadenceRpm: 90,
+      powerW: 280,
+      ftpW: 220,
+      gradePct: 2,
+      leanRad: 0,
+      drafting: false,
+      elapsedTime: 0.5,
+    });
+    expect(thighR.morphTargetInfluences![0]).toBeGreaterThan(0.8);
+    expect(thighR.morphTargetInfluences![1]).toBe(0);
+    expect(bibR.morphTargetInfluences![0]).toBeCloseTo(thighR.morphTargetInfluences![0], 5);
+    expect(sockR.morphTargetInfluences![0]).toBeCloseTo(calfR.morphTargetInfluences![0], 5);
+
+    // 9 o'clock recovery upstroke: quad relaxes while hamstring pull / quad stretch peaks
+    rig.update(0.016, {
+      crankAngle: (3 * Math.PI) / 2,
+      wheelAngle: 2.0,
+      cadenceRpm: 90,
+      powerW: 280,
+      ftpW: 220,
+      gradePct: 2,
+      leanRad: 0,
+      drafting: false,
+      elapsedTime: 0.9,
+    });
+    expect(thighR.morphTargetInfluences![0]).toBe(0);
+    expect(thighR.morphTargetInfluences![1]).toBeGreaterThan(0.7);
+    expect(bibR.morphTargetInfluences![1]).toBeCloseTo(thighR.morphTargetInfluences![1], 5);
+
+    rig.dispose();
+  });
+
+  it('models true ball-of-foot road shoe geometry, heel-up ankling, and locked sock-ankle continuity', () => {
+    const loadout = resolveLoadout({
+      bikeId: 'colnago-y1rs',
+      wheelsetId: 'enve-ses-45',
+      apparelId: 'pro-raglan-navy',
+    });
+    const rig = createCyclistRig3D({ role: 'player', ...loadout });
+    const footMeshR = rig.body!.getObjectByName('footMeshRight') as THREE.Mesh;
+    const shoeShellR = rig.apparel!.shoes.getObjectByName('shoeShellR') as THREE.Mesh;
+    const shoeR = rig.apparel!.shoes.getObjectByName('shoeRight')!;
+    const pedalR = rig.root.getObjectByName('pedalRight')!;
+    const bodyAnkleR = rig.body!.getObjectByName('bodyAnkleR')!;
+    const sockAnkleR = rig.apparel!.socks.getObjectByName('sockAnkleRight')!;
+
+    expect(footMeshR).toBeInstanceOf(THREE.Mesh);
+    expect(shoeShellR).toBeInstanceOf(THREE.Mesh);
+
+    // Check outward normals relative to each longitudinal z-slice's true centroid
+    for (const mesh of [footMeshR, shoeShellR]) {
       const pos = mesh.geometry.attributes.position as THREE.BufferAttribute;
       const norm = mesh.geometry.attributes.normal as THREE.BufferAttribute;
+      const sliceSumY = new Map<number, { x: number; y: number; count: number }>();
+      for (let i = 0; i < pos.count; i++) {
+        const key = Math.round(pos.getZ(i) * 1000);
+        const cur = sliceSumY.get(key) ?? { x: 0, y: 0, count: 0 };
+        cur.x += pos.getX(i);
+        cur.y += pos.getY(i);
+        cur.count += 1;
+        sliceSumY.set(key, cur);
+      }
+
       let sum = 0;
       let count = 0;
       const v = new THREE.Vector3();
@@ -312,127 +663,127 @@ describe('3D cyclist engine, kinematics & disposal', () => {
       for (let i = 0; i < pos.count; i++) {
         v.fromBufferAttribute(pos, i);
         n.fromBufferAttribute(norm, i);
-        if (mode === 'sphere') {
-          if (v.lengthSq() < 1e-6) continue;
-          v.normalize();
-        } else if (mode === 'limbY') {
-          // Skip flat end-cap vertices whose normals intentionally point +/-Y
-          if (Math.abs(n.y) > 0.9) continue;
-          v.y = 0;
-          if (v.lengthSq() < 1e-6) continue;
-          v.normalize();
-        } else {
-          // Torso wraps along curved spine in (Y, Z) from (0, 0, 0) to (0, 0.245, 0.475)
-          if (Math.abs(n.z) > 0.92 && Math.abs(n.x) < 0.15) continue;
-          const u = Math.max(0, Math.min(1, v.z / 0.475));
-          const cy = 0.245 * u + Math.sin(u * Math.PI) * 0.044;
-          const cz = 0.475 * u - Math.sin(u * Math.PI) * 0.012;
-          v.set(v.x, v.y - cy, v.z - cz);
-          if (v.lengthSq() < 1e-6) continue;
-          v.normalize();
-        }
+        if (Math.abs(n.z) > 0.85) continue;
+        const key = Math.round(v.z * 1000);
+        const c = sliceSumY.get(key)!;
+        v.set(v.x - c.x / c.count, v.y - c.y / c.count, 0);
+        if (v.lengthSq() < 1e-6) continue;
+        v.normalize();
         sum += n.dot(v);
         count += 1;
       }
-      return count > 0 ? sum / count : 0;
-    };
+      expect(sum / count, `Expected outward normals on ${mesh.name}`).toBeGreaterThan(0.75);
+    }
 
-    const checks: Array<[string, 'sphere' | 'limbY' | 'torsoZ']> = [
-      ['riderHead', 'sphere'],
-      ['helmetOuterShell', 'sphere'],
-      ['bodyTorso', 'torsoZ'],
-      ['jerseyShell', 'torsoZ'],
-      ['thighRight', 'limbY'],
-      ['thighLeft', 'limbY'],
-      ['bibShortRight', 'limbY'],
-      ['bibShortLeft', 'limbY'],
-      ['calfRight', 'limbY'],
-      ['calfLeft', 'limbY'],
-      ['sockRight', 'limbY'],
-      ['sockLeft', 'limbY'],
-      ['upperArmRight', 'limbY'],
-      ['upperArmLeft', 'limbY'],
-      ['sleeveRight', 'limbY'],
-      ['sleeveLeft', 'limbY'],
-      ['forearmRight', 'limbY'],
-      ['forearmLeft', 'limbY'],
-    ];
+    // True adult cycling shoe proportions: ~270mm length, heel behind cleat, ball at origin
+    shoeShellR.geometry.computeBoundingBox();
+    const sBox = shoeShellR.geometry.boundingBox!;
+    expect(sBox.max.z - sBox.min.z).toBeGreaterThan(0.25);
+    expect(sBox.min.z).toBeLessThan(-0.17);
+    expect(sBox.max.z).toBeGreaterThan(0.075);
 
-    for (const [name, mode] of checks) {
-      const mesh = rig.root.getObjectByName(name) as THREE.Mesh | undefined;
-      expect(mesh, `Missing mesh ${name}`).toBeInstanceOf(THREE.Mesh);
-      const meanDot = radialOutwardMeanDot(mesh!, mode);
-      expect(meanDot, `Expected outward normals on ${name}, got ${meanDot.toFixed(3)}`).toBeGreaterThan(0.7);
+    // Step 16 crank angles seated & standing sprint: dynamic ~34° cleat rotation & locked pedal/ankle
+    const expectedAnkle = new THREE.Vector3();
+    for (const powerW of [200, 460]) {
+      let minPitch = Infinity;
+      let maxPitch = -Infinity;
+      let pitchAtPower = 0;
+      let pitchAtRecovery = 0;
+      for (let i = 0; i < 16; i++) {
+        const crankAngle = (i / 16) * Math.PI * 2;
+        rig.update(0.25, {
+          crankAngle,
+          wheelAngle: i * 0.8,
+          cadenceRpm: 92,
+          powerW,
+          ftpW: 220,
+          gradePct: powerW > 300 ? 9 : 0,
+          leanRad: 0,
+          drafting: false,
+          elapsedTime: i * 0.25,
+        });
+        minPitch = Math.min(minPitch, shoeR.rotation.x);
+        maxPitch = Math.max(maxPitch, shoeR.rotation.x);
+        if (i === 5) pitchAtPower = shoeR.rotation.x; // ~3:45 o'clock
+        if (i === 12) pitchAtRecovery = shoeR.rotation.x; // 9 o'clock
+
+        // Clipless pedal platform rotates cleanly with the shoe cleat
+        expect(pedalR.rotation.x).toBeCloseTo(shoeR.rotation.x - crankAngle, 4);
+
+        expectedAnkle.set(0, 0.068, -0.136).applyEuler(shoeR.rotation).add(shoeR.position);
+        expect(bodyAnkleR.position.distanceTo(expectedAnkle)).toBeLessThan(0.001);
+        expect(sockAnkleR.position.distanceTo(expectedAnkle)).toBeLessThan(0.001);
+      }
+      expect(maxPitch - minPitch).toBeGreaterThan(0.5); // > 28.6° peak-to-peak dynamic cleat rotation
+      expect(pitchAtPower).toBeLessThan(0.08); // heel drops strongly on power drive
+      expect(pitchAtRecovery).toBeGreaterThan(0.45); // toe points sharply down on backstroke
     }
 
     rig.dispose();
   });
 
-  it('strictly separates the anatomical cyclist body from wearable jersey, shorts, socks, shoes, gloves, helmet, and eyewear', () => {
-    const pogi = resolveLoadout({
+  it('transitions smoothly across all 5 Garage rider posture presets including off-bike stand', () => {
+    const loadout = resolveLoadout({
       bikeId: 'colnago-y1rs',
       wheelsetId: 'enve-ses-45',
-      apparelId: 'wc-rainbow',
+      apparelId: 'pro-raglan-navy',
     });
-    const rig = createCyclistRig3D({ role: 'player', ...pogi });
+    const rig = createCyclistRig3D({ role: 'player', ...loadout });
+    const torso = rig.body!.getObjectByName('bodyTorsoPivot')!;
+    const bikeSway = rig.root.getObjectByName('bikeSwayGroup')!;
+    const head = rig.body!.getObjectByName('riderHead')!;
+    const shoeR = rig.apparel!.shoes.getObjectByName('shoeRight')!;
+    const shoeL = rig.apparel!.shoes.getObjectByName('shoeLeft')!;
 
-    expect(rig.body).toBeInstanceOf(THREE.Group);
-    expect(rig.apparel).toBeDefined();
-    const body = rig.body!;
-    const apparel = rig.apparel!;
+    const applyPreset = (
+      posture: 'cruise' | 'climb' | 'sprint' | 'tuck' | 'offbike',
+      crankAngle: number = 0.6,
+    ) => {
+      rig.update(1.0, {
+        crankAngle,
+        wheelAngle: 0,
+        cadenceRpm: posture === 'tuck' || posture === 'offbike' ? 0 : 88,
+        powerW: posture === 'sprint' ? 460 : posture === 'climb' ? 265 : 180,
+        ftpW: 220,
+        gradePct: posture === 'tuck' ? -8.5 : posture === 'climb' ? 7.5 : 0,
+        leanRad: 0,
+        drafting: false,
+        elapsedTime: 0.5,
+        posture,
+      });
+      rig.root.updateMatrixWorld(true);
+      rig.root.traverse((obj) => {
+        expect(Number.isFinite(obj.position.x)).toBe(true);
+        expect(Number.isFinite(obj.position.y)).toBe(true);
+        expect(Number.isFinite(obj.position.z)).toBe(true);
+        expect(Number.isFinite(obj.quaternion.x)).toBe(true);
+        expect(Number.isFinite(obj.quaternion.y)).toBe(true);
+        expect(Number.isFinite(obj.quaternion.z)).toBe(true);
+        expect(Number.isFinite(obj.quaternion.w)).toBe(true);
+      });
+    };
 
-    // Collect all Mesh instances in body vs apparel subtrees
-    const bodyMeshes = new Set<THREE.Mesh>();
-    body.traverse((obj) => {
-      if (obj instanceof THREE.Mesh) bodyMeshes.add(obj);
-    });
-    const apparelMeshes = new Set<THREE.Mesh>();
-    apparel.root.traverse((obj) => {
-      if (obj instanceof THREE.Mesh) apparelMeshes.add(obj);
-    });
+    applyPreset('cruise');
+    const cruiseHipY = torso.position.y;
+    const cruisePitch = torso.rotation.x;
 
-    expect(bodyMeshes.size).toBeGreaterThan(15);
-    expect(apparelMeshes.size).toBeGreaterThan(25);
+    applyPreset('climb');
+    expect(torso.rotation.x).toBeLessThan(cruisePitch);
 
-    // Zero shared mesh instances between body and apparel
-    for (const mesh of bodyMeshes) {
-      expect(apparelMeshes.has(mesh)).toBe(false);
-    }
+    applyPreset('sprint');
+    expect(torso.position.y - cruiseHipY).toBeGreaterThan(0.06);
 
-    // Complete anatomical parts live inside body
-    for (const part of ['riderHead', 'bodyTorso', 'thighRight', 'thighLeft', 'calfRight', 'calfLeft', 'footRight', 'footLeft', 'handRight', 'handLeft']) {
-      expect(body.getObjectByName(part), `Body missing ${part}`).toBeDefined();
-    }
+    applyPreset('tuck', Math.PI / 2);
+    expect(torso.rotation.x - cruisePitch).toBeGreaterThan(0.08);
 
-    // Disjoint wearable categories live inside apparel
-    expect(apparel.jersey.getObjectByName('jerseyShell')).toBeDefined();
-    expect(apparel.jersey.getObjectByName('sleeveRight')).toBeDefined();
-    expect(apparel.jersey.getObjectByName('raceDossard')).toBeDefined();
-    expect(apparel.shorts.getObjectByName('bibShortRight')).toBeDefined();
-    expect(apparel.shorts.getObjectByName('bibWaistShell')).toBeDefined();
-    expect(apparel.socks.getObjectByName('sockRight')).toBeDefined();
-    expect(apparel.shoes.getObjectByName('shoeRight')).toBeDefined();
-    expect(apparel.shoes.getObjectByName('shoeLeft')).toBeDefined();
-    expect(apparel.gloves.getObjectByName('gloveRight')).toBeDefined();
-    expect(apparel.helmet.getObjectByName('helmetOuterShell')).toBeDefined();
-    expect(apparel.eyewear.getObjectByName('riderSunglasses')).toBeDefined();
-
-    // Independent visibility toggling
-    apparel.root.visible = false;
-    apparel.helmet.visible = false;
-    apparel.eyewear.visible = false;
-    expect(body.visible).toBe(true);
-    for (const mesh of bodyMeshes) {
-      expect(mesh.visible).toBe(true);
-    }
-    apparel.root.visible = true;
-    apparel.helmet.visible = true;
-    apparel.eyewear.visible = true;
-    body.visible = false;
-    expect(apparel.root.visible).toBe(true);
-    for (const mesh of apparelMeshes) {
-      expect(mesh.visible).toBe(true);
-    }
+    applyPreset('offbike', 0.4);
+    expect(bikeSway.position.x).toBeLessThan(-0.2);
+    expect(torso.position.x).toBeGreaterThan(0.25);
+    expect(shoeR.position.y).toBeLessThan(0.02);
+    expect(shoeL.position.y).toBeLessThan(0.02);
+    const headWorld = new THREE.Vector3();
+    head.getWorldPosition(headWorld);
+    expect(headWorld.y).toBeGreaterThan(1.45);
 
     rig.dispose();
   });

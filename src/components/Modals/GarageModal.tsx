@@ -15,6 +15,7 @@ import {
   disposeObject3D,
   teardownRenderer,
   type CyclistRig3D,
+  type RiderPosturePreset,
 } from '../../engine3d';
 import { ModalShell } from './ModalShell';
 
@@ -27,6 +28,26 @@ interface GarageModalProps {
 }
 
 type GarageTab = 'bikes' | 'wheels' | 'apparel';
+type GaragePosture = Exclude<RiderPosturePreset, 'auto'>;
+
+const POSTURE_OPTIONS: Array<{ id: GaragePosture; label: string }> = [
+  { id: 'cruise', label: 'Cruise' },
+  { id: 'climb', label: 'Climb' },
+  { id: 'sprint', label: 'Sprint' },
+  { id: 'tuck', label: 'Aero Tuck' },
+  { id: 'offbike', label: 'Stand' },
+];
+
+const POSTURE_TELEMETRY: Record<
+  GaragePosture,
+  { cadenceRpm: number; powerW: number; gradePct: number; wheelSpeedMps: number }
+> = {
+  cruise: { cadenceRpm: 82, powerW: 180, gradePct: 0, wheelSpeedMps: 2.4 },
+  climb: { cadenceRpm: 74, powerW: 265, gradePct: 7.5, wheelSpeedMps: 1.9 },
+  sprint: { cadenceRpm: 96, powerW: 460, gradePct: 9.5, wheelSpeedMps: 3.4 },
+  tuck: { cadenceRpm: 0, powerW: 0, gradePct: -8.5, wheelSpeedMps: 6.5 },
+  offbike: { cadenceRpm: 0, powerW: 110, gradePct: 0, wheelSpeedMps: 0 },
+};
 
 function toCssHex(num: number): string {
   return `#${num.toString(16).padStart(6, '0')}`;
@@ -40,6 +61,9 @@ export function GarageModal({
   hasCustomGlb,
 }: GarageModalProps) {
   const [tab, setTab] = useState<GarageTab>('bikes');
+  const [posture, setPosture] = useState<GaragePosture>('cruise');
+  const postureRef = useRef<GaragePosture>('cruise');
+  postureRef.current = posture;
   const stageRef = useRef<HTMLDivElement | null>(null);
   const rigRef = useRef<CyclistRig3D | null>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
@@ -128,8 +152,9 @@ export function GarageModal({
     let rafId = 0;
     let lastNow = performance.now();
     let elapsed = 0;
-    let crank = 0;
+    let crank = 0.4;
     let wheel = 0;
+    let lookAtY = 0.76;
 
     const animate = (now: number) => {
       const dt = Math.min(0.05, (now - lastNow) / 1000);
@@ -138,21 +163,36 @@ export function GarageModal({
       if (!draggingRef.current) {
         yawRef.current += dt * 0.35;
       }
-      crank += (82 / 60) * Math.PI * 2 * dt;
-      wheel += (2.4 / WHEEL_OUTER_RADIUS_M) * dt;
+
+      const activePosture = postureRef.current;
+      const spec = POSTURE_TELEMETRY[activePosture];
+      if (activePosture === 'tuck') {
+        // Settle crank smoothly to level 3/9 o'clock pedals
+        const targetCrank = Math.PI / 2;
+        const delta = Math.atan2(Math.sin(targetCrank - crank), Math.cos(targetCrank - crank));
+        crank += delta * Math.min(1, dt * 6);
+      } else if (spec.cadenceRpm > 0) {
+        crank += (spec.cadenceRpm / 60) * Math.PI * 2 * dt;
+      }
+      wheel += (spec.wheelSpeedMps / WHEEL_OUTER_RADIUS_M) * dt;
+
+      const targetLookY = activePosture === 'offbike' || activePosture === 'sprint' ? 0.86 : 0.76;
+      lookAtY += (targetLookY - lookAtY) * Math.min(1, dt * 5);
+      camera.lookAt(0, lookAtY, 0);
 
       if (rigRef.current) {
         rigRef.current.root.rotation.y = yawRef.current;
         rigRef.current.update(dt, {
           crankAngle: crank,
           wheelAngle: wheel,
-          cadenceRpm: 82,
-          powerW: 180,
+          cadenceRpm: spec.cadenceRpm,
+          powerW: spec.powerW,
           ftpW: 220,
-          gradePct: 0,
+          gradePct: spec.gradePct,
           leanRad: 0,
           drafting: false,
           elapsedTime: elapsed,
+          posture: activePosture,
         });
       }
 
@@ -186,6 +226,20 @@ export function GarageModal({
       bike: resolved.bike,
       wheelset: resolved.wheelset,
       apparel: resolved.apparel,
+    });
+    const activePosture = postureRef.current;
+    const spec = POSTURE_TELEMETRY[activePosture];
+    nextRig.update(1.0, {
+      crankAngle: activePosture === 'tuck' ? Math.PI / 2 : 0.4,
+      wheelAngle: 0,
+      cadenceRpm: spec.cadenceRpm,
+      powerW: spec.powerW,
+      ftpW: 220,
+      gradePct: spec.gradePct,
+      leanRad: 0,
+      drafting: false,
+      elapsedTime: 0,
+      posture: activePosture,
     });
     nextRig.root.rotation.y = yawRef.current;
     scene.add(nextRig.root);
@@ -232,6 +286,19 @@ export function GarageModal({
               draggingRef.current = false;
             }}
           />
+          <div className="garage-posture-bar" role="group" aria-label="Rider posture">
+            {POSTURE_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                className={`garage-posture-pill ${posture === opt.id ? 'active' : ''}`}
+                aria-pressed={posture === opt.id}
+                onClick={() => setPosture(opt.id)}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
           <div className="garage-loadout-summary">
             <span>{resolved.bike.name}</span>
             <span>•</span>

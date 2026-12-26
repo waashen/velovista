@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { WheelsetStyle } from '../../types/ride';
 import { disposeObject3D } from '../core/disposeObject3D';
-import { solveLegIK } from '../kinematics/ikSolver';
+import { solveArmIK, solveLegIK } from '../kinematics/ikSolver';
 import { createHoloReplayMaterial } from '../shaders/holoReplayMaterial';
 import { getLensEnvMap } from '../textures/lensEnvTexture';
 import { getWheelTireTexture } from '../textures/tireTextures';
@@ -112,19 +112,38 @@ function buildCyclistMaterials(options: CreateCyclistRigOptions): CyclistMateria
     holoPrimary ??
     new THREE.MeshStandardMaterial({
       color: jerseyColor,
-      roughness: isRobo ? 0.26 : 0.52,
-      metalness: isRobo ? 0.72 : 0.12,
+      roughness: isRobo ? 0.26 : 0.62,
+      metalness: isRobo ? 0.72 : 0.06,
       side: THREE.DoubleSide,
+    });
+  const jerseyVertexMat =
+    holoPrimary ??
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: isRobo ? 0.26 : 0.64,
+      metalness: isRobo ? 0.72 : 0.05,
+      side: THREE.DoubleSide,
+      vertexColors: true,
     });
   const bibMat =
     holoPrimary ??
     new THREE.MeshStandardMaterial({
       color: bibColor,
       roughness: isRobo ? 0.3 : 0.68,
-      metalness: isRobo ? 0.65 : 0.08,
+      metalness: isRobo ? 0.65 : 0.05,
       side: THREE.DoubleSide,
     });
+  const bibVertexMat =
+    holoPrimary ??
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: isRobo ? 0.3 : 0.68,
+      metalness: isRobo ? 0.65 : 0.05,
+      side: THREE.DoubleSide,
+      vertexColors: true,
+    });
   const lensEnv = isHolo ? undefined : getLensEnvMap();
+  const baseSkinHex = 0xcf916c;
   const skinMat =
     holoPrimary ??
     (isRobo
@@ -134,51 +153,64 @@ function buildCyclistMaterials(options: CreateCyclistRigOptions): CyclistMateria
           metalness: 0.82,
         })
       : new THREE.MeshPhysicalMaterial({
-          color: 0xd8a084,
-          roughness: 0.54,
+          color: baseSkinHex,
+          roughness: 0.56,
           metalness: 0.01,
-          sheen: 0.22,
-          sheenRoughness: 0.68,
-          sheenColor: new THREE.Color(0xf5bfa8),
+          sheen: 0.24,
+          sheenRoughness: 0.65,
+          sheenColor: new THREE.Color(0xf2b595),
         }));
-  const headSkinMat =
+  const sculptedSkinMat =
     holoPrimary ??
     (isRobo
       ? skinMat
       : new THREE.MeshPhysicalMaterial({
-          color: 0xd8a084,
-          roughness: 0.54,
+          color: baseSkinHex,
+          roughness: 0.56,
           metalness: 0.01,
-          sheen: 0.22,
-          sheenRoughness: 0.68,
-          sheenColor: new THREE.Color(0xf5bfa8),
+          sheen: 0.24,
+          sheenRoughness: 0.65,
+          sheenColor: new THREE.Color(0xf2b595),
           vertexColors: true,
         }));
+  const headSkinMat = sculptedSkinMat;
   const sockMat =
     holoHelmet ??
     new THREE.MeshStandardMaterial({
       color: apparel?.sockHex ?? (isRobo ? 0x22d3ee : 0xf8fafc),
-      roughness: 0.45,
-      metalness: isRobo ? 0.5 : 0.05,
+      roughness: 0.52,
+      metalness: isRobo ? 0.5 : 0.04,
       emissive: isRobo ? new THREE.Color(0x0891b2) : new THREE.Color(0x000000),
       emissiveIntensity: isRobo ? 0.45 : 0,
       side: THREE.DoubleSide,
+    });
+  const sockVertexMat =
+    holoHelmet ??
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.54,
+      metalness: isRobo ? 0.5 : 0.04,
+      emissive: isRobo ? new THREE.Color(0x0891b2) : new THREE.Color(0x000000),
+      emissiveIntensity: isRobo ? 0.45 : 0,
+      side: THREE.DoubleSide,
+      vertexColors: true,
     });
   const stripeMat =
     holoHelmet ??
     new THREE.MeshStandardMaterial({
       color: stripeColor,
-      roughness: 0.42,
-      metalness: isRobo ? 0.5 : 0.08,
+      roughness: 0.48,
+      metalness: isRobo ? 0.5 : 0.06,
       side: THREE.DoubleSide,
     });
   const shoeMat =
     holoHelmet ??
     new THREE.MeshStandardMaterial({
-      color: apparel?.shoeHex ?? (isRobo ? 0x0f172a : 0xf1f5f9),
-      roughness: 0.28,
-      metalness: 0.25,
+      color: apparel?.shoeHex ?? (isRobo ? 0x0f172a : 0xf8fafc),
+      roughness: 0.36,
+      metalness: 0.12,
     });
+  const isLightHelmet = Boolean((apparel?.helmetHex ?? 0x232730) > 0x909090);
   const helmetMat =
     holoHelmet ??
     (isRobo
@@ -188,16 +220,16 @@ function buildCyclistMaterials(options: CreateCyclistRigOptions): CyclistMateria
           metalness: 0.75,
         })
       : new THREE.MeshPhysicalMaterial({
-          color: apparel?.helmetHex ?? (role === 'player' ? 0xf8fafc : 0xe2e8f0),
-          roughness: 0.18,
-          metalness: 0.12,
-          clearcoat: 0.85,
-          clearcoatRoughness: 0.1,
-          ...(lensEnv ? { envMap: lensEnv, envMapIntensity: 0.55 } : {}),
+          color: apparel?.helmetHex ?? (role === 'player' ? 0x232730 : 0xe2e8f0),
+          roughness: isLightHelmet ? 0.28 : 0.46,
+          metalness: 0.08,
+          clearcoat: isLightHelmet ? 0.45 : 0.18,
+          clearcoatRoughness: isLightHelmet ? 0.16 : 0.34,
+          ...(lensEnv ? { envMap: lensEnv, envMapIntensity: 0.45 } : {}),
         }));
-  const visorColor = isHolo ? 0x67e8f9 : (apparel?.visorHex ?? 0x0f172a);
+  const visorColor = isHolo ? 0x67e8f9 : (apparel?.visorHex ?? 0x18202a);
   const isColoredLens =
-    role === 'ghost' || Boolean(apparel?.visorHex && apparel.visorHex !== 0x090e1a);
+    role === 'ghost' || Boolean(apparel?.visorHex && apparel.visorHex !== 0x090e1a && apparel.visorHex !== 0x18202a);
   const visorMat = isHolo
     ? new THREE.MeshStandardMaterial({
         color: visorColor,
@@ -210,13 +242,15 @@ function buildCyclistMaterials(options: CreateCyclistRigOptions): CyclistMateria
     : new THREE.MeshPhysicalMaterial({
         color: visorColor,
         roughness: 0.06,
-        metalness: 0.35,
+        metalness: isColoredLens ? 0.4 : 0.28,
         clearcoat: 1.0,
         clearcoatRoughness: 0.04,
-        iridescence: 0.65,
+        iridescence: isColoredLens ? 0.65 : 0.35,
         iridescenceIOR: 1.38,
         reflectivity: 1.0,
-        ...(lensEnv ? { envMap: lensEnv, envMapIntensity: 1.75 } : {}),
+        transparent: true,
+        opacity: isColoredLens ? 0.9 : 0.82,
+        ...(lensEnv ? { envMap: lensEnv, envMapIntensity: isColoredLens ? 1.75 : 1.35 } : {}),
         emissive: new THREE.Color(isColoredLens ? visorColor : 0x000000),
         emissiveIntensity: role === 'ghost' ? 0.25 : isColoredLens ? 0.12 : 0,
         side: THREE.DoubleSide,
@@ -243,10 +277,14 @@ function buildCyclistMaterials(options: CreateCyclistRigOptions): CyclistMateria
     spokeMat,
     darkPartMat,
     jerseyMat,
+    jerseyVertexMat,
     bibMat,
+    bibVertexMat,
     skinMat,
+    sculptedSkinMat,
     headSkinMat,
     sockMat,
+    sockVertexMat,
     stripeMat,
     shoeMat,
     helmetMat,
@@ -272,6 +310,7 @@ export function createCyclistRig3D(options: CreateCyclistRigOptions): CyclistRig
   const root = new THREE.Group();
   const leanGroup = new THREE.Group();
   const bikeSwayGroup = new THREE.Group();
+  bikeSwayGroup.name = 'bikeSwayGroup';
   root.add(leanGroup);
   leanGroup.add(bikeSwayGroup);
 
@@ -325,7 +364,7 @@ export function createCyclistRig3D(options: CreateCyclistRigOptions): CyclistRig
     anchors,
   });
 
-  const { crankGroup } = buildFrameCockpit(
+  const { crankGroup, pedalR, pedalL } = buildFrameCockpit(
     bikeSwayGroup,
     materials,
     anchors.vBB,
@@ -340,14 +379,19 @@ export function createCyclistRig3D(options: CreateCyclistRigOptions): CyclistRig
   const vHip = new THREE.Vector3();
   const vKnee = new THREE.Vector3();
   const vAnkle = new THREE.Vector3();
+  const vAnkleOff = new THREE.Vector3();
   const vSh = new THREE.Vector3();
   const vEl = new THREE.Vector3();
   const vHand = new THREE.Vector3();
+  const vPole = new THREE.Vector3();
   const vHeadWorld = new THREE.Vector3();
 
   let standFactor = 0;
   let descentTuckFactor = 0;
   let climbShiftFactor = 0;
+  let offbikeFactor = 0;
+
+  const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
   const update = (dt: number, state: CyclistRigUpdateState) => {
     const {
@@ -360,6 +404,7 @@ export function createCyclistRig3D(options: CreateCyclistRigOptions): CyclistRig
       leanRad,
       drafting,
       elapsedTime,
+      posture = 'auto',
     } = state;
 
     // Spin wheels forward (+Z) and crankset
@@ -376,35 +421,63 @@ export function createCyclistRig3D(options: CreateCyclistRigOptions): CyclistRig
     // Pulse taillight
     materials.tailLightMat.emissiveIntensity = 1.6 + Math.sin(elapsedTime * 8) * 0.9;
 
-    // Smooth pro posture blending: flat aero / seated climb / standing sprint / downhill tuck
-    const wantsStand =
-      (powerW > ftpW * 1.32 || gradePct > 7.5) && cadenceRpm > 42 && role !== 'ambient';
-    standFactor += ((wantsStand ? 1 : 0) - standFactor) * Math.min(1, dt * 4);
+    // Smooth pro posture blending: auto road-driven or explicit Garage showroom presets
+    let targetStand = 0;
+    let targetTuck = 0;
+    let targetClimb = 0;
+    let targetOffbike = 0;
 
-    const targetTuck =
-      gradePct < -3.0 && standFactor < 0.2 ? clamp01((-gradePct - 3.0) / 5.0) : 0;
-    descentTuckFactor += (targetTuck - descentTuckFactor) * Math.min(1, dt * 3.5);
+    if (posture === 'cruise') {
+      // Relaxed seated hoods
+    } else if (posture === 'climb') {
+      targetClimb = 1;
+    } else if (posture === 'sprint') {
+      targetStand = 1;
+    } else if (posture === 'tuck') {
+      targetTuck = 1;
+    } else if (posture === 'offbike') {
+      targetOffbike = 1;
+    } else {
+      const wantsStand =
+        (powerW > ftpW * 1.32 || gradePct > 7.5) && cadenceRpm > 42 && role !== 'ambient';
+      targetStand = wantsStand ? 1 : 0;
+      targetTuck = gradePct < -3.0 && standFactor < 0.2 ? clamp01((-gradePct - 3.0) / 5.0) : 0;
+      targetClimb = gradePct > 3.0 && standFactor < 0.3 ? clamp01((gradePct - 3.0) / 6.0) : 0;
+    }
 
-    const targetClimbShift =
-      gradePct > 3.0 && standFactor < 0.3 ? clamp01((gradePct - 3.0) / 6.0) : 0;
-    climbShiftFactor += (targetClimbShift - climbShiftFactor) * Math.min(1, dt * 3);
+    const blend = dt >= 0.5 ? 1 : Math.min(1, dt * 5.5);
+    standFactor += (targetStand - standFactor) * blend;
+    descentTuckFactor += (targetTuck - descentTuckFactor) * blend;
+    climbShiftFactor += (targetClimb - climbShiftFactor) * blend;
+    offbikeFactor += (targetOffbike - offbikeFactor) * blend;
+    const ob = offbikeFactor;
 
-    // Bike corner lean + rhythmic out-of-the-saddle sway
-    leanGroup.rotation.z = leanRad;
-    bikeSwayGroup.rotation.z = -Math.sin(crankAngle) * 0.085 * standFactor;
+    // Bike corner lean, out-of-the-saddle sway, or parked alongside rider in off-bike showcase
+    const bikeRoll = -Math.sin(crankAngle) * 0.085 * standFactor * (1 - ob) + 0.04 * ob;
+    const cosB = Math.cos(bikeRoll);
+    const sinB = Math.sin(bikeRoll);
+    leanGroup.rotation.z = leanRad * (1 - ob);
+    bikeSwayGroup.position.x = -0.24 * ob;
+    bikeSwayGroup.rotation.z = bikeRoll;
 
-    // Pelvis position & subtle pro spine pitch
-    const hipBaseY = 0.888 + 0.095 * standFactor - 0.015 * descentTuckFactor;
+    // Pelvis position & subtle pro spine pitch (blends cleanly toward upright off-bike stand)
+    const hipBaseY = 0.914 + 0.088 * standFactor - 0.015 * descentTuckFactor;
     const hipBaseZ =
-      -0.236 + 0.022 * climbShiftFactor - 0.024 * descentTuckFactor + 0.195 * standFactor;
-    const rockX = Math.sin(crankAngle) * (0.012 + 0.028 * standFactor);
+      -0.24 + 0.022 * climbShiftFactor - 0.024 * descentTuckFactor + 0.19 * standFactor;
+    const rockX = Math.sin(crankAngle) * (0.012 + 0.028 * standFactor) * (1 - ob);
 
-    const torsoPitch =
-      0.1 * descentTuckFactor - 0.06 * climbShiftFactor - 0.08 * standFactor;
-    const torsoX = rockX * 0.48;
-    const torsoY = hipBaseY + Math.sin(crankAngle * 2) * 0.008 * standFactor;
-    const torsoZ = hipBaseZ;
-    const torsoRoll = -Math.sin(crankAngle) * 0.036 * standFactor;
+    const rideTorsoPitch =
+      0.04 + 0.1 * descentTuckFactor - 0.06 * climbShiftFactor - 0.09 * standFactor;
+    const rideTorsoX = rockX * 0.48;
+    const rideTorsoY = hipBaseY + Math.sin(crankAngle * 2) * 0.008 * standFactor;
+    const rideTorsoZ = hipBaseZ;
+    const rideTorsoRoll = -Math.sin(crankAngle) * 0.036 * standFactor;
+
+    const torsoX = lerp(rideTorsoX, 0.32, ob);
+    const torsoY = lerp(rideTorsoY, 0.908, ob);
+    const torsoZ = lerp(rideTorsoZ, -0.075, ob);
+    const torsoPitch = lerp(rideTorsoPitch, -1.07, ob);
+    const torsoRoll = lerp(rideTorsoRoll, 0, ob);
 
     anatomy.bodyTorsoGroup.position.set(torsoX, torsoY, torsoZ);
     anatomy.bodyTorsoGroup.rotation.set(torsoPitch, 0, torsoRoll);
@@ -413,14 +486,32 @@ export function createCyclistRig3D(options: CreateCyclistRigOptions): CyclistRig
     anatomy.shortsPelvisPivot.position.set(torsoX, torsoY, torsoZ);
     anatomy.shortsPelvisPivot.rotation.set(torsoPitch, 0, torsoRoll);
 
-    // Horizon-stabilized head counter-roll & subtle cornering apex gaze (Tom Pidcock style)
-    const headRotX = -0.06 - torsoPitch * 0.85;
-    const headRotY = -leanRad * 0.45;
-    const headRotZ = -leanRad * 0.62;
+    // Aerobic ribcage breathing morph target (1:1 synced on bare torso & jersey)
+    const ftpNorm = clamp01(powerW / Math.max(100, ftpW));
+    const effort = cadenceRpm > 5 ? Math.max(0.35, Math.min(1.55, powerW / Math.max(80, ftpW))) : 0.15;
+    const breathRate = 2.2 + 3.2 * ftpNorm;
+    const breathW = (0.5 + 0.5 * Math.sin(elapsedTime * breathRate)) * (0.28 + 0.62 * ftpNorm);
+    if (anatomy.bodyTorso.morphTargetInfluences) {
+      anatomy.bodyTorso.morphTargetInfluences[0] = breathW;
+    }
+    if (anatomy.jerseyShell.morphTargetInfluences) {
+      anatomy.jerseyShell.morphTargetInfluences[0] = breathW;
+    }
+
+    // Horizon-stabilized head counter-roll & smooth vertical neck alignment when off-bike
+    const headAnchorY = 0.312 - 0.038 * ob;
+    const headAnchorZ = 0.52 + 0.022 * ob;
+    anatomy.headAnchor.position.set(0, headAnchorY, headAnchorZ);
+    anatomy.neckMesh.position.set(0, -0.048 - 0.008 * ob, -0.042 * (1 - ob));
+    anatomy.neckMesh.rotation.x = 0.62 * (1 - ob);
+
+    const headRotX = lerp(-0.06 - rideTorsoPitch * 0.85, 1.07, ob);
+    const headRotY = lerp(-leanRad * 0.45, -0.08, ob);
+    const headRotZ = lerp(-leanRad * 0.62, 0, ob);
     anatomy.headAnchor.rotation.set(headRotX, headRotY, headRotZ);
 
     // Sync detached helmet & eyewear anchor identically to headAnchor inside bodyTorsoGroup
-    vHeadWorld.set(0, 0.312, 0.52);
+    vHeadWorld.set(0, headAnchorY, headAnchorZ);
     vHeadWorld.applyEuler(anatomy.bodyTorsoGroup.rotation);
     vHeadWorld.add(anatomy.bodyTorsoGroup.position);
     anatomy.headGearAnchor.position.copy(vHeadWorld);
@@ -430,92 +521,186 @@ export function createCyclistRig3D(options: CreateCyclistRigOptions): CyclistRig
       torsoRoll + headRotZ,
     );
 
-    // Arms: broad Tour de France shoulder yoke & natural ~30-35 deg soft elbow bend on the hoods
-    const cosP = Math.cos(torsoPitch);
-    const sinP = Math.sin(torsoPitch);
-    const localShY = 0.232;
-    const localShZ = 0.448;
+    // Arms: true glenohumeral socket (u≈0.80), adult 2-bone IK (0.262 / 0.238), hood-locked hands
+    const cosP = Math.cos(rideTorsoPitch);
+    const sinP = Math.sin(rideTorsoPitch);
+    const localShY = 0.214;
+    const localShZ = 0.392;
     const shOffY = localShY * cosP - localShZ * sinP;
     const shOffZ = localShY * sinP + localShZ * cosP;
 
     for (const arm of anatomy.armJoints) {
       const s = arm.side;
+      const rShX = s * 0.146 + rockX * 0.55;
+      const rShY = hipBaseY + shOffY - 0.018 * descentTuckFactor;
+      const rShZ = hipBaseZ + shOffZ;
       vSh.set(
-        s * 0.156 + rockX * 0.55,
-        hipBaseY + shOffY - 0.018 * descentTuckFactor,
-        hipBaseZ + shOffZ,
+        lerp(rShX, 0.32 + s * 0.144, ob),
+        lerp(rShY, 1.352, ob),
+        lerp(rShZ, -0.056, ob),
       );
-      vEl.set(
-        s * (0.17 - 0.02 * descentTuckFactor + 0.012 * standFactor) + rockX * 0.28,
-        0.968 - 0.058 * descentTuckFactor + 0.032 * standFactor,
-        0.338 - 0.035 * descentTuckFactor + 0.028 * standFactor,
-      );
-      vHand.set(s * 0.188, 0.868, 0.502);
 
-      // Bare body arm
-      arm.body.shoulderCap.position.copy(vSh);
+      // Rotate bike-local hood contact (s * 0.198, 0.888, 0.476) by bikeSwayGroup.rotation.z
+      const lx = s * 0.198;
+      const ly = 0.888;
+      const lz = 0.476;
+      const rHandX = lx * cosB - ly * sinB;
+      const rHandY = lx * sinB + ly * cosB;
+      const rHandZ = lz;
+
+      const sHandX = s === 1 ? 0.455 : 0.132;
+      const sHandY = s === 1 ? 1.032 : 0.942;
+      const sHandZ = s === 1 ? -0.055 : -0.048;
+      vHand.set(lerp(rHandX, sHandX, ob), lerp(rHandY, sHandY, ob), lerp(rHandZ, sHandZ, ob));
+
+      const rPoleX = s * (0.2 + 0.16 * standFactor);
+      const rPoleY = -0.78;
+      const rPoleZ = -0.58;
+      const sPoleX = s === 1 ? 0.88 : -0.65;
+      const sPoleY = s === 1 ? -0.15 : -0.35;
+      const sPoleZ = s === 1 ? -0.35 : -0.68;
+      vPole.set(lerp(rPoleX, sPoleX, ob), lerp(rPoleY, sPoleY, ob), lerp(rPoleZ, sPoleZ, ob));
+      solveArmIK(vSh, vHand, 0.262, 0.238, vPole, vEl);
+
+      const hRotX = lerp(0.34, s === 1 ? 1.15 : 1.45, ob);
+      const hRotY = lerp(s * -0.1, s === 1 ? -0.35 : 0.12, ob);
+      const hRotZ = lerp(s * -0.32 + bikeRoll, s === 1 ? 0.45 : 0.16, ob);
+
+      // Bare body arm (axillary bridge sphere tucked medial to vSh; upper arm has integrated deltoid dome)
+      arm.body.shoulderCap.position.set(vSh.x - s * 0.012, vSh.y, vSh.z);
       alignLimbBetween(arm.body.upper, vSh, vEl, 1);
       arm.body.elbow.position.copy(vEl);
       alignLimbBetween(arm.body.forearm, vEl, vHand, 1);
       arm.body.hand.position.copy(vHand);
-      arm.body.hand.rotation.x = 0.18;
+      arm.body.hand.rotation.set(hRotX, hRotY, hRotZ);
 
-      // Separated jersey sleeve, cuff & fingerless glove (identical anchor pair -> zero clipping)
-      arm.apparel.shoulderCap.position.copy(vSh);
+      // Separated jersey sleeve (closed deltoid dome) & pebbled fingerless glove
+      arm.apparel.shoulderCap.position.set(vSh.x - s * 0.012, vSh.y, vSh.z);
       alignLimbBetween(arm.apparel.sleeve, vSh, vEl, 1);
-      alignLimbBetween(arm.apparel.sleeveCuff, vSh, vEl, 1);
       arm.apparel.glove.position.copy(vHand);
-      arm.apparel.glove.rotation.x = 0.18;
+      arm.apparel.glove.rotation.set(hRotX, hRotY, hRotZ);
+
+      // Dynamic arm contraction (pumps harder when pulling bars opposite the downstroke sprint!)
+      const pullPhase = Math.max(0, -s * Math.sin(crankAngle));
+      const armW =
+        (0.18 + 0.25 * effort + standFactor * (0.35 + 0.55 * pullPhase)) * (1 - ob) +
+        0.18 * ob;
+      if (arm.body.upper.morphTargetInfluences) arm.body.upper.morphTargetInfluences[0] = armW;
+      if (arm.apparel.sleeve.morphTargetInfluences) arm.apparel.sleeve.morphTargetInfluences[0] = armW;
+      if (arm.body.forearm.morphTargetInfluences) arm.body.forearm.morphTargetInfluences[0] = armW;
     }
 
-    // Legs: true pro Q-factor (+/-0.102m), narrow knee tracking (+/-0.082m), and realistic ankling
-    // a = 0 (12 o'clock top) -> forward (+Z); a = pi/2 (3 o'clock front) -> pushes DOWN (-Y)
+    // Legs: sway-locked pedals, dynamic ~35-38° cleat rotation (heel-drop power drive, toe-down backstroke),
+    // clip-free ball-and-socket hip domes, or planted athletic stance on y=0 off-bike
     for (const leg of anatomy.legJoints) {
       const s = leg.side;
       const a = s === -1 ? crankAngle : crankAngle + Math.PI;
       const crankR = 0.172;
-      const pedalX = s * 0.102;
-      const pedalY = anchors.vBB.y + Math.cos(a) * crankR;
-      const pedalZ = anchors.vBB.z + Math.sin(a) * crankR;
+      const rawPedalX = s * 0.106;
+      const rawPedalY = anchors.vBB.y + Math.cos(a) * crankR + 0.01;
+      const rawPedalZ = anchors.vBB.z + Math.sin(a) * crankR;
 
-      // Positive pitch = toe down around 1 o'clock (+8.5 deg), slight heel drop past 6 o'clock (-4 deg)
-      const shoePitch = Math.cos(a - 0.35) * 0.11 + 0.04;
-      const shoePosY = pedalY + 0.012;
-      const shoePosZ = pedalZ;
+      // Asymmetric pro ankling pivoting cleanly around the ball-of-foot cleat (0, 0, 0)
+      const ankPhase = a - 1.8; // 0 at ~3:25 o'clock power drive
+      const rShoePitch =
+        0.24 - 0.3 * Math.cos(ankPhase) + 0.05 * Math.sin(2 * ankPhase) + 0.06 * standFactor;
 
-      leg.body.foot.position.set(pedalX, shoePosY, shoePosZ);
-      leg.body.foot.rotation.x = shoePitch;
-      leg.apparel.shoe.position.set(pedalX, shoePosY, shoePosZ);
-      leg.apparel.shoe.rotation.x = shoePitch;
+      // Rotate clipless pedal platform with the cleat (cancel crankGroup.rotation.x)
+      const targetPedalRotX = lerp(rShoePitch, 0, ob) - crankAngle;
+      if (s === -1) {
+        pedalR.rotation.x = targetPedalRotX;
+      } else {
+        pedalL.rotation.x = targetPedalRotX;
+      }
 
-      // Exact rotated ankle cuff socket from shoe local (0, 0.052, -0.095) so sock stays 100% locked
-      const cuffY = 0.052;
-      const cuffZ = -0.095;
-      const ankleY = shoePosY + cuffY * Math.cos(shoePitch) - cuffZ * Math.sin(shoePitch);
-      const ankleZ = shoePosZ + cuffY * Math.sin(shoePitch) + cuffZ * Math.cos(shoePitch);
+      // Rotate bike-local pedal position by bikeSwayGroup.rotation.z so shoes stay locked to pedals
+      const rPedalX = rawPedalX * cosB - rawPedalY * sinB;
+      const rShoePosY = rawPedalX * sinB + rawPedalY * cosB;
 
-      const hipX = s * 0.092 + rockX * 0.32;
-      const hipY = hipBaseY + Math.sin(a + Math.PI * 0.5) * 0.008;
-      const hipZ = hipBaseZ;
+      const pedalX = lerp(rPedalX, 0.32 + s * 0.112, ob);
+      const shoePosY = lerp(rShoePosY, 0.008, ob);
+      const pedalZ = lerp(rawPedalZ, 0.042, ob);
+      const footRotX = lerp(rShoePitch, 0, ob);
+      const footRotY = lerp(0, s * 0.1, ob);
+      const footRotZ = lerp(bikeRoll, 0, ob);
+
+      leg.body.foot.position.set(pedalX, shoePosY, pedalZ);
+      leg.body.foot.rotation.set(footRotX, footRotY, footRotZ);
+      leg.apparel.shoe.position.set(pedalX, shoePosY, pedalZ);
+      leg.apparel.shoe.rotation.set(footRotX, footRotY, footRotZ);
+
+      // True anatomical talocrural ankle center in shoe local space (0, 0.068, -0.136)
+      vAnkleOff.set(0, 0.068, -0.136).applyEuler(leg.body.foot.rotation);
+      const ankleX = pedalX + vAnkleOff.x;
+      const ankleY = shoePosY + vAnkleOff.y;
+      const ankleZ = pedalZ + vAnkleOff.z;
+
+      const hipX = lerp(s * 0.086 + rockX * 0.32, 0.32 + s * 0.094, ob);
+      const hipY = lerp(hipBaseY + Math.sin(a + Math.PI * 0.5) * 0.008, 0.908, ob);
+      const hipZ = lerp(hipBaseZ, -0.075, ob);
 
       const { kneeY, kneeZ } = solveLegIK(hipY, hipZ, ankleY, ankleZ, 0.43, 0.42);
-      const kneeX = s * (0.082 + 0.006 * Math.cos(a)) + rockX * 0.18;
+      const kneeX = lerp(s * (0.082 + 0.006 * Math.cos(a)) + rockX * 0.18, 0.32 + s * 0.104, ob);
 
       vHip.set(hipX, hipY, hipZ);
       vKnee.set(kneeX, kneeY, kneeZ);
-      vAnkle.set(pedalX, ankleY, ankleZ);
+      vAnkle.set(ankleX, ankleY, ankleZ);
 
-      // Bare body leg
+      // Bare body leg + seamless talocrural ankle sphere
       alignLimbBetween(leg.body.thigh, vHip, vKnee, 1);
       leg.body.knee.position.copy(vKnee);
       alignLimbBetween(leg.body.calf, vKnee, vAnkle, 1);
+      leg.body.ankle.position.copy(vAnkle);
+      leg.body.ankle.rotation.copy(leg.body.foot.rotation);
 
-      // Separated bib shorts, hip cap, gripper band, tall aero sock & cuff (identical anchor pair -> zero clipping)
+      // Separated bib shorts (closed hip dome), hip cap, gripper band & seamless sock-ankle-collar bridge
       leg.apparel.bibHipCap.position.copy(vHip);
       alignLimbBetween(leg.apparel.bibLeg, vHip, vKnee, 1);
       alignLimbBetween(leg.apparel.bibGripperBand, vHip, vKnee, 1);
       alignLimbBetween(leg.apparel.sock, vKnee, vAnkle, 1);
-      alignLimbBetween(leg.apparel.sockCuff, vKnee, vAnkle, 1);
+      leg.apparel.sockAnkle.position.copy(vAnkle);
+      leg.apparel.sockAnkle.rotation.copy(leg.apparel.shoe.rotation);
+
+      vAnkleOff.set(0, 0.052, -0.136).applyEuler(leg.apparel.shoe.rotation);
+      leg.apparel.sockFootBridge.position.set(
+        pedalX + vAnkleOff.x,
+        shoePosY + vAnkleOff.y,
+        pedalZ + vAnkleOff.z,
+      );
+      leg.apparel.sockFootBridge.rotation.copy(leg.apparel.shoe.rotation);
+
+      // Dynamic muscle contraction & stretching synced to pedal phase & ankling plantarflexion
+      const quadW =
+        Math.pow(Math.max(0, Math.sin(a - 0.15)), 1.25) * (0.55 + 0.55 * effort) * (1 - ob) +
+        0.2 * ob;
+      const hamStretchW =
+        Math.pow(Math.max(0, -Math.sin(a - 0.15)), 1.25) * (0.48 + 0.45 * effort) * (1 - ob);
+      const calfContractW =
+        Math.pow(Math.max(0, -Math.cos(ankPhase - 0.25)), 1.2) * (0.55 + 0.55 * effort) * (1 - ob) +
+        0.22 * ob;
+      const calfStretchW =
+        Math.pow(Math.max(0, Math.cos(ankPhase)), 1.2) * (0.48 + 0.42 * effort) * (1 - ob);
+
+      if (leg.body.thigh.morphTargetInfluences) {
+        leg.body.thigh.morphTargetInfluences[0] = quadW;
+        leg.body.thigh.morphTargetInfluences[1] = hamStretchW;
+      }
+      if (leg.apparel.bibLeg.morphTargetInfluences) {
+        leg.apparel.bibLeg.morphTargetInfluences[0] = quadW;
+        leg.apparel.bibLeg.morphTargetInfluences[1] = hamStretchW;
+      }
+      if (leg.apparel.bibGripperBand.morphTargetInfluences) {
+        leg.apparel.bibGripperBand.morphTargetInfluences[0] = quadW;
+        leg.apparel.bibGripperBand.morphTargetInfluences[1] = hamStretchW;
+      }
+      if (leg.body.calf.morphTargetInfluences) {
+        leg.body.calf.morphTargetInfluences[0] = calfContractW;
+        leg.body.calf.morphTargetInfluences[1] = calfStretchW;
+      }
+      if (leg.apparel.sock.morphTargetInfluences) {
+        leg.apparel.sock.morphTargetInfluences[0] = calfContractW;
+        leg.apparel.sock.morphTargetInfluences[1] = calfStretchW;
+      }
     }
 
     // Floating beacon spin & draft tint

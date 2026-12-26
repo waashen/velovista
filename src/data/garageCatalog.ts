@@ -112,6 +112,20 @@ export const WHEELSET_CATALOG: WheelsetCatalogItem[] = [
 
 export const APPAREL_CATALOG: ApparelCatalogItem[] = [
   {
+    id: 'pro-raglan-navy',
+    name: 'Aero Pro Navy & Orange',
+    tagline: 'Navy raglan jersey with white gussets, orange shoulders, chevron shorts & matte helmet.',
+    badge: 'Pro Raglan',
+    jerseyHex: 0x1b3764,
+    stripeHex: 0xe8772e,
+    gussetHex: 0xeef2f6,
+    bibHex: 0x183159,
+    helmetHex: 0x232730,
+    sockHex: 0xf8fafc,
+    shoeHex: 0xf8fafc,
+    visorHex: 0x18202a,
+  },
+  {
     id: 'wc-rainbow',
     name: 'World Champion Rainbow',
     tagline: 'Crisp white pro jersey wrapped in the 5-color UCI World Champion chest bands.',
@@ -131,7 +145,8 @@ export const APPAREL_CATALOG: ApparelCatalogItem[] = [
     tagline: 'High-vis blaze orange pro jersey paired with crisp white aero accents.',
     badge: 'Pro Team',
     jerseyHex: 0xf97316,
-    stripeHex: 0xf8fafc,
+    stripeHex: 0x1e293b,
+    gussetHex: 0xf8fafc,
     bibHex: 0x111827,
     helmetHex: 0xf8fafc,
     sockHex: 0xf8fafc,
@@ -145,6 +160,7 @@ export const APPAREL_CATALOG: ApparelCatalogItem[] = [
     badge: 'Stealth',
     jerseyHex: 0x0f172a,
     stripeHex: 0xa3e635,
+    gussetHex: 0x1e293b,
     bibHex: 0x090d16,
     helmetHex: 0x1e293b,
     sockHex: 0x111827,
@@ -158,6 +174,7 @@ export const APPAREL_CATALOG: ApparelCatalogItem[] = [
     badge: 'Edition',
     jerseyHex: 0xf43f5e,
     stripeHex: 0xffe4e6,
+    gussetHex: 0xffffff,
     bibHex: 0x3b0764,
     helmetHex: 0xf8fafc,
     sockHex: 0xffe4e6,
@@ -169,7 +186,7 @@ export const APPAREL_CATALOG: ApparelCatalogItem[] = [
 export const DEFAULT_LOADOUT: RiderLoadout = {
   bikeId: 'velo-sl8',
   wheelsetId: 'aero-60',
-  apparelId: 'sunset-factory',
+  apparelId: 'pro-raglan-navy',
 };
 
 export function resolveLoadout(loadout: RiderLoadout): {

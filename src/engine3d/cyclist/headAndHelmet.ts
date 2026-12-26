@@ -14,12 +14,12 @@ function lerpNum(a: number, b: number, t: number): number {
 
 /**
  * Generates a smooth, outward-wound sculpted athlete head & face geometry
- * (facing +Z, +Y up) with subtle facial vertex colors (eyebrows, eyes, lips,
- * nostril & submental shading) so the bare head reads human even with eyewear hidden.
+ * (facing +Z, +Y up) with CGTrader-inspired chiseled jawline, defined nose bridge,
+ * philtrum, confident dark eyebrows, almond eyes, and neutral athletic lips.
  */
 function buildSculptedHeadGeometry(): THREE.BufferGeometry {
-  const latSegs = 44;
-  const lonSegs = 48;
+  const latSegs = 46;
+  const lonSegs = 52;
   const positions: number[] = [];
   const uvs: number[] = [];
   const colors: number[] = [];
@@ -31,30 +31,29 @@ function buildSculptedHeadGeometry(): THREE.BufferGeometry {
     const sinP = Math.sin(phi);
     const cosP = Math.cos(phi);
 
-    // Taper lower half into a lean endurance-cyclist jawline & athletic chin
+    // Chiseled endurance-cyclist jawline & athletic square chin
     const lowerT = Math.max(0, -cosP);
-    const jawNarrow = 1 - lowerT * lowerT * 0.44;
+    const jawNarrow = 1 - lowerT * lowerT * 0.42;
 
     for (let j = 0; j <= lonSegs; j++) {
       const u = j / lonSegs;
-      // Warp [-1, 1] with power 1.35 to cluster extra vertices around theta = 0 (+Z face)
       const s = u * 2 - 1;
       const theta = Math.sign(s) * Math.pow(Math.abs(s), 1.35) * Math.PI;
       const sinT = Math.sin(theta);
       const cosT = Math.cos(theta);
 
-      let rx = 0.074 * jawNarrow;
-      const ry = cosP >= 0 ? 0.095 : 0.084;
-      const rz = cosT >= 0 ? 0.084 : 0.095;
+      let rx = 0.075 * jawNarrow;
+      const ry = cosP >= 0 ? 0.096 : 0.085;
+      const rz = cosT >= 0 ? 0.085 : 0.096;
 
       // Subtle temple flattening
-      rx -= gauss(cosP, 0.28, 0.26) * Math.pow(Math.abs(sinT), 2.5) * 0.0035;
+      rx -= gauss(cosP, 0.28, 0.26) * Math.pow(Math.abs(sinT), 2.5) * 0.0038;
 
       let x = rx * sinP * sinT;
       let y = ry * cosP;
       let z = rz * sinP * cosT;
 
-      // Smooth vertex color modulation (multiplied by warm base skin hex 0xd8a084)
+      // Vertex color modulation (multiplied by warm athletic skin hex 0xcf916c)
       let cr = 1.0;
       let cg = 1.0;
       let cb = 1.0;
@@ -64,90 +63,103 @@ function buildSculptedHeadGeometry(): THREE.BufferGeometry {
         const absX = Math.abs(sinT * sinP);
         const ax = Math.abs(x);
 
-        // Smooth forehead/brow plane framed cleanly beneath helmet & behind sunglasses
-        z += gauss(y, 0.024, 0.014) * gauss(absX, 0.3, 0.36) * frontMask * 0.004;
+        // Defined supraorbital brow ridge framing shield eyewear
+        z += gauss(y, 0.023, 0.013) * gauss(absX, 0.29, 0.34) * frontMask * 0.0052;
 
-        // Gentle orbital softness behind shield lens
-        z -= gauss(y, 0.009, 0.015) * gauss(absX, 0.36, 0.19) * frontMask * 0.0055;
+        // Clean orbital socket recess
+        z -= gauss(y, 0.009, 0.014) * gauss(absX, 0.36, 0.19) * frontMask * 0.006;
 
-        // Clean lean cheekbones
-        const cheek = gauss(y, -0.01, 0.024) * gauss(absX, 0.62, 0.24) * frontMask;
-        z += cheek * 0.0045;
-        x += Math.sign(x || 1) * cheek * 0.0035;
+        // Athletic zygomatic cheekbone plane
+        const cheek = gauss(y, -0.01, 0.023) * gauss(absX, 0.6, 0.23) * frontMask;
+        z += cheek * 0.005;
+        x += Math.sign(x || 1) * cheek * 0.004;
 
-        // Smooth straight nose bridge -> rounded nasal tip projecting under lens cutout
-        const noseCenter = gauss(x, 0, 0.014) * Math.pow(cosT, 4);
-        const noseBridge = gauss(y, 0.008, 0.022) * noseCenter * 0.01;
-        const noseTip = gauss(y, -0.012, 0.0125) * gauss(x, 0, 0.0145) * Math.pow(cosT, 5) * 0.019;
-        const subnasal = gauss(y, -0.026, 0.0075) * gauss(x, 0, 0.019) * Math.pow(cosT, 4) * 0.0045;
-        z += noseBridge + noseTip - subnasal;
+        // Straight athletic nose bridge, defined tip & nostril alae
+        const noseCenter = gauss(x, 0, 0.0135) * Math.pow(cosT, 4);
+        const noseBridge = gauss(y, 0.009, 0.021) * noseCenter * 0.011;
+        const noseTip = gauss(y, -0.012, 0.012) * gauss(x, 0, 0.014) * Math.pow(cosT, 5) * 0.02;
+        const alae = gauss(y, -0.02, 0.007) * gauss(ax, 0.01, 0.006) * Math.pow(cosT, 4) * 0.0045;
+        const subnasal = gauss(y, -0.026, 0.007) * gauss(x, 0, 0.018) * Math.pow(cosT, 4) * 0.005;
+        z += noseBridge + noseTip + alae - subnasal;
 
-        // Smooth, understated neutral closed lips (wide sigmas prevent crinkle aliasing)
-        const mouthW = gauss(x, 0, 0.028) * Math.pow(cosT, 3.5);
-        const upperLip = gauss(y, -0.036, 0.007) * mouthW * 0.0042;
-        const mouthLine = gauss(y, -0.043, 0.0065) * mouthW * 0.0038;
-        const lowerLip = gauss(y, -0.05, 0.0075) * mouthW * 0.004;
-        const mentoCrease = gauss(y, -0.059, 0.007) * mouthW * 0.0032;
-        z += upperLip - mouthLine + lowerLip - mentoCrease;
+        // Subtle philtrum dip & neutral determined lips
+        const philtrum = gauss(y, -0.03, 0.006) * gauss(x, 0, 0.005) * Math.pow(cosT, 4) * 0.0018;
+        const mouthW = gauss(x, 0, 0.027) * Math.pow(cosT, 3.5);
+        const upperLip = gauss(y, -0.036, 0.0065) * mouthW * 0.0044;
+        const mouthLine = gauss(y, -0.043, 0.006) * mouthW * 0.0042;
+        const lowerLip = gauss(y, -0.05, 0.007) * mouthW * 0.0042;
+        const mentoCrease = gauss(y, -0.059, 0.007) * mouthW * 0.0036;
+        z += upperLip - mouthLine + lowerLip - mentoCrease - philtrum;
 
-        // Clean athletic chin projection
-        z += gauss(y, -0.072, 0.018) * gauss(x, 0, 0.028) * Math.pow(cosT, 3) * 0.009;
+        // Strong athletic chin projection
+        z += gauss(y, -0.072, 0.018) * gauss(x, 0, 0.029) * Math.pow(cosT, 3) * 0.0105;
 
-        // Facial shading & tones (visible when eyewear is off and beneath lens cutout)
         const faceMask = Math.pow(cosT, 2.2);
 
-        // Subtle warm eyebrows (y ≈ 0.021, |x| ∈ [0.014, 0.038])
+        // Confident dark eyebrows
         const browMask =
-          gauss(y, 0.021 - (ax - 0.024) * 0.08, 0.0045) *
-          gauss(ax, 0.026, 0.0115) *
+          gauss(y, 0.021 - (ax - 0.024) * 0.1, 0.0042) *
+          gauss(ax, 0.026, 0.012) *
           faceMask *
-          0.72;
-        cr = lerpNum(cr, 0.55, browMask);
-        cg = lerpNum(cg, 0.42, browMask);
-        cb = lerpNum(cb, 0.36, browMask);
+          0.84;
+        cr = lerpNum(cr, 0.34, browMask);
+        cg = lerpNum(cg, 0.25, browMask);
+        cb = lerpNum(cb, 0.21, browMask);
 
-        // Calm almond eyes / lash line (y ≈ 0.009, |x| = 0.025)
-        const eyeMask =
-          gauss(y, 0.009, 0.0042) * gauss(ax, 0.025, 0.0072) * faceMask * 0.78;
-        cr = lerpNum(cr, 0.38, eyeMask);
-        cg = lerpNum(cg, 0.3, eyeMask);
-        cb = lerpNum(cb, 0.28, eyeMask);
+        // Almond eyes / dark iris + lash line visible gently through smoke shield glass
+        const eyeWhiteMask =
+          gauss(y, 0.009, 0.0038) * gauss(ax, 0.025, 0.0068) * faceMask * 0.65;
+        cr = lerpNum(cr, 0.94, eyeWhiteMask);
+        cg = lerpNum(cg, 0.9, eyeWhiteMask);
+        cb = lerpNum(cb, 0.87, eyeWhiteMask);
 
-        // Soft nostril shadow beneath nose tip
+        const pupilMask =
+          gauss(y, 0.009, 0.0032) * gauss(ax, 0.025, 0.0032) * faceMask * 0.9;
+        cr = lerpNum(cr, 0.18, pupilMask);
+        cg = lerpNum(cg, 0.16, pupilMask);
+        cb = lerpNum(cb, 0.15, pupilMask);
+
+        const lashMask =
+          gauss(y, 0.0122, 0.0018) * gauss(ax, 0.025, 0.0074) * faceMask * 0.85;
+        cr = lerpNum(cr, 0.22, lashMask);
+        cg = lerpNum(cg, 0.17, lashMask);
+        cb = lerpNum(cb, 0.16, lashMask);
+
+        // Soft nostril shadow
         const nostrilMask =
-          gauss(y, -0.024, 0.004) * gauss(ax, 0.0075, 0.0045) * Math.pow(cosT, 3) * 0.42;
-        cr = lerpNum(cr, 0.62, nostrilMask);
-        cg = lerpNum(cg, 0.46, nostrilMask);
-        cb = lerpNum(cb, 0.42, nostrilMask);
+          gauss(y, -0.0235, 0.0038) * gauss(ax, 0.0075, 0.0042) * Math.pow(cosT, 3) * 0.55;
+        cr = lerpNum(cr, 0.5, nostrilMask);
+        cg = lerpNum(cg, 0.36, nostrilMask);
+        cb = lerpNum(cb, 0.32, nostrilMask);
 
-        // Subtle muted rose-terracotta lips across y ∈ [-0.050, -0.033], |x| < 0.022
+        // Subtle muted lips + crisp lip-part line
         const lipMask =
-          gauss(y, -0.042, 0.0078) * gauss(ax, 0, 0.017) * Math.pow(cosT, 3) * 0.75;
-        cr = lerpNum(cr, 0.84, lipMask);
-        cg = lerpNum(cg, 0.62, lipMask);
-        cb = lerpNum(cb, 0.58, lipMask);
+          gauss(y, -0.042, 0.0075) * gauss(ax, 0, 0.0165) * Math.pow(cosT, 3) * 0.72;
+        cr = lerpNum(cr, 0.82, lipMask);
+        cg = lerpNum(cg, 0.59, lipMask);
+        cb = lerpNum(cb, 0.54, lipMask);
 
-        // Soft lip-part crease at y = -0.042
         const lipLineMask =
-          gauss(y, -0.0425, 0.0024) * gauss(ax, 0, 0.0145) * Math.pow(cosT, 3.5) * 0.7;
-        cr = lerpNum(cr, 0.64, lipLineMask);
-        cg = lerpNum(cg, 0.45, lipLineMask);
-        cb = lerpNum(cb, 0.43, lipLineMask);
+          gauss(y, -0.0425, 0.0022) * gauss(ax, 0, 0.0145) * Math.pow(cosT, 3.5) * 0.78;
+        cr = lerpNum(cr, 0.52, lipLineMask);
+        cg = lerpNum(cg, 0.35, lipLineMask);
+        cb = lerpNum(cb, 0.32, lipLineMask);
 
-        // Faint athletic cheek warmth
-        const blushMask = gauss(y, -0.013, 0.018) * gauss(ax, 0.041, 0.016) * faceMask * 0.22;
-        cr = lerpNum(cr, 1.0, blushMask);
-        cg = lerpNum(cg, 0.86, blushMask);
-        cb = lerpNum(cb, 0.82, blushMask);
+        // Faint cheekbones / jawline sculpting shadow
+        const jawShadow =
+          gauss(y, -0.038, 0.018) * gauss(ax, 0.056, 0.016) * Math.pow(cosT, 1.8) * 0.14;
+        cr = lerpNum(cr, 0.84, jawShadow);
+        cg = lerpNum(cg, 0.78, jawShadow);
+        cb = lerpNum(cb, 0.74, jawShadow);
       }
 
-      // Clean submental underside tucking into neck with soft jaw shadow
+      // Clean submental underside tucking into neck with soft shadow
       if (y < -0.068 && z < 0.035) {
         y += (0.035 - z) * 0.14;
-        const underShadow = Math.min(1, (-0.068 - y) * 35) * 0.22;
-        cr = lerpNum(cr, 0.74, underShadow);
-        cg = lerpNum(cg, 0.68, underShadow);
-        cb = lerpNum(cb, 0.66, underShadow);
+        const underShadow = Math.min(1, (-0.068 - y) * 35) * 0.28;
+        cr = lerpNum(cr, 0.68, underShadow);
+        cg = lerpNum(cg, 0.62, underShadow);
+        cb = lerpNum(cb, 0.6, underShadow);
       }
 
       positions.push(x, y, z);
@@ -179,19 +191,20 @@ function buildSculptedHeadGeometry(): THREE.BufferGeometry {
 }
 
 /**
- * Generates a neat cropped rear-only hair/nape cap strictly on the back hemisphere
- * (`|theta| >= 0.58 * PI`), mathematically guaranteeing zero overlap with the front face.
+ * Generates a neat short dark brown hair cap strictly on the rear/crown hemisphere
+ * (`z < 0.018` everywhere so it never covers the front face!) rising cleanly inside
+ * the helmet liner (`phiStart = 0.16 * PI`) for a natural bare-head profile.
  */
 function buildRearHairGeometry(): THREE.BufferGeometry {
-  const latSegs = 10;
-  const lonSegs = 18;
+  const latSegs = 14;
+  const lonSegs = 22;
   const positions: number[] = [];
   const uvs: number[] = [];
   const indices: number[] = [];
 
-  const thetaStart = Math.PI * 0.58;
-  const thetaEnd = Math.PI * 1.42;
-  const phiStart = Math.PI * 0.34;
+  const thetaStart = Math.PI * 0.54;
+  const thetaEnd = Math.PI * 1.46;
+  const phiStart = Math.PI * 0.16;
   const phiEnd = Math.PI * 0.72;
 
   for (let i = 0; i <= latSegs; i++) {
@@ -206,11 +219,11 @@ function buildRearHairGeometry(): THREE.BufferGeometry {
       const u = j / lonSegs;
       const theta = thetaStart + (thetaEnd - thetaStart) * u;
       const sinT = Math.sin(theta);
-      const cosT = Math.cos(theta); // always < -0.24 (strictly behind ears)
+      const cosT = Math.cos(theta); // strictly negative (behind temples/ears)
 
-      const x = 0.077 * taper * sinP * sinT;
-      const y = (cosP >= 0 ? 0.097 : 0.086) * cosP;
-      const z = 0.098 * sinP * cosT;
+      const x = 0.0755 * taper * sinP * sinT;
+      const y = (cosP >= 0 ? 0.095 : 0.085) * cosP;
+      const z = Math.min(0.016, 0.0965 * sinP * cosT);
 
       positions.push(x, y, z);
       uvs.push(u, v);
@@ -238,16 +251,20 @@ function buildRearHairGeometry(): THREE.BufferGeometry {
 }
 
 /**
- * Generates an open-bottom WorldTour Kamm-tail aero road helmet shell
- * with real ~22-24 cm EPS volume (`halfW = 0.099m`), sitting low (`rimY_front = 0.031m`)
- * just 1-2 mm above the sunglasses brow bar with zero forehead gap.
+ * Generates an open-bottom deeply-vented road cycling helmet shell inspired by
+ * CGTrader Slide 10 & 15: 7 physically carved longitudinal airflow channels across
+ * the front/crown/sides with darkened recessed troughs and raised structural ribs.
  */
-function buildAeroHelmetShellGeometry(inflate: number = 0): THREE.BufferGeometry {
-  const latSegs = 20;
-  const lonSegs = 40;
+function buildAeroHelmetShellGeometry(inflate: number = 0, carveVents: boolean = true): THREE.BufferGeometry {
+  const latSegs = 28;
+  const lonSegs = 56;
   const positions: number[] = [];
   const uvs: number[] = [];
+  const colors: number[] = [];
   const indices: number[] = [];
+
+  // 7 parallel longitudinal vent centerlines across the front/crown/sides
+  const ventCentersX = [-0.075, -0.052, -0.027, 0.0, 0.027, 0.052, 0.075];
 
   for (let i = 0; i <= latSegs; i++) {
     const v = i / latSegs;
@@ -275,7 +292,7 @@ function buildAeroHelmetShellGeometry(inflate: number = 0): THREE.BufferGeometry
       const frontZ = 0.105 + inflate;
       const rearZ = 0.146 + inflate;
 
-      const x = halfW * sinP * sinT;
+      let x = halfW * sinP * sinT;
       let y = rimY + (crownY + inflate - rimY) * cosP;
       let z = (cosT >= 0 ? frontZ : rearZ) * sinP * cosT;
 
@@ -288,12 +305,48 @@ function buildAeroHelmetShellGeometry(inflate: number = 0): THREE.BufferGeometry
         }
       }
 
-      if (cosP > 0.72 && Math.abs(sinT) < 0.25) {
-        y -= (cosP - 0.72) * 0.01;
+      let shadeR = 1.0;
+      let shadeG = 1.0;
+      let shadeB = 1.0;
+
+      if (carveVents) {
+        const phiEnv =
+          phi > Math.PI * 0.1 && phi < Math.PI * 0.45
+            ? Math.sin(((phi - Math.PI * 0.1) / (Math.PI * 0.35)) * Math.PI)
+            : 0;
+        const fwdBias = cosT > -0.68 ? Math.min(1, (cosT + 0.68) * 2.2) : 0;
+        let ventMask = 0;
+        if (phiEnv > 0 && fwdBias > 0) {
+          for (const vx of ventCentersX) {
+            const d = (x - vx) / 0.0085;
+            const slot = Math.exp(-d * d * d * d); // flat-bottom crisp channel profile
+            if (slot > ventMask) ventMask = slot;
+          }
+          ventMask *= phiEnv * fwdBias;
+        }
+
+        // Subtle recessed eyebrow intake band right above the front rim
+        const browSlot =
+          cosT > 0.55 && phi > Math.PI * 0.42 && phi < Math.PI * 0.49
+            ? gauss(Math.abs(x), 0.029, 0.013) * Math.pow(cosT, 2)
+            : 0;
+        const totalVent = Math.min(1, ventMask + browSlot * 0.8);
+
+        if (totalVent > 0.01) {
+          const carve = totalVent * 0.0082;
+          const rLen = Math.hypot(x, y - 0.03, z) || 1;
+          x -= (x / rLen) * carve;
+          y -= ((y - 0.03) / rLen) * carve;
+          z -= (z / rLen) * carve;
+          shadeR = lerpNum(1.0, 0.12, totalVent);
+          shadeG = lerpNum(1.0, 0.14, totalVent);
+          shadeB = lerpNum(1.0, 0.17, totalVent);
+        }
       }
 
       positions.push(x, y, z);
       uvs.push(u, v);
+      colors.push(shadeR, shadeG, shadeB);
     }
   }
 
@@ -313,14 +366,15 @@ function buildAeroHelmetShellGeometry(inflate: number = 0): THREE.BufferGeometry
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geo.setIndex(indices);
   geo.computeVertexNormals();
   return geo;
 }
 
 /**
- * Generates an Oakley Sutro / Scicon Aeroshade-style oversized curved shield lens
- * with a clean inverted-V nose bridge cutout clearing the sculpted nose tip.
+ * Generates an oversized sporty shield cycling lens with inverted-V nose cutout
+ * matching CGTrader Slide 10.
  */
 function buildShieldLensGeometry(): THREE.BufferGeometry {
   const cols = 30;
@@ -343,7 +397,7 @@ function buildShieldLensGeometry(): THREE.BufferGeometry {
       const topY = 0.029 - absN * absN * 0.005;
       const noseArch = gauss(absN, 0, 0.2) * 0.024;
       const cheekSweep = Math.pow(absN, 2.2) * 0.011;
-      const botY = -0.015 + noseArch + cheekSweep;
+      const botY = -0.016 + noseArch + cheekSweep;
 
       const y = topY + (botY - topY) * v;
       const toricBulge = Math.sin(v * Math.PI) * 0.0026;
@@ -380,16 +434,16 @@ function buildShieldLensGeometry(): THREE.BufferGeometry {
 export interface SeparatedHeadGear {
   headAnchor: THREE.Group;
   headBodyGroup: THREE.Group;
+  neckMesh: THREE.Mesh;
   helmetGroup: THREE.Group;
   eyewearGroup: THREE.Group;
 }
 
 /**
  * Builds the cyclist's bare head/neck/hair body group cleanly separated from the
- * wearable aero helmet (with 5 longitudinal Venturi vents, rear exhausts, optional
- * UCI rainbow stripes & Y-straps) and wrap-around shield eyewear.
- * All three attach to `headAnchor` so head tracking moves them together while
- * allowing helmet and eyewear to be toggled or swapped independently.
+ * deeply-vented matte road helmet (7 carved Venturi channels, rear exhausts,
+ * Y-straps with ear/chin buckles) and two-tone shield sunglasses (white nose bridge
+ * & corner temple lugs, thin dark lower rim, semi-transparent smoke lens).
  */
 export function buildSeparatedHeadGear(
   role: 'player' | 'ghost' | 'ambient',
@@ -412,7 +466,7 @@ export function buildSeparatedHeadGear(
   headAnchor.name = 'headAnchor';
   headAnchor.position.set(0, 0.312, 0.52);
 
-  // 1. BARE HEAD BODY (neck, sculpted face with vertex colors, ears, rear hair)
+  // 1. BARE HEAD BODY (neck, sculpted face with vertex colors, ears, short rear/crown hair)
   const headBodyGroup = new THREE.Group();
   headBodyGroup.name = 'bodyHead';
   headAnchor.add(headBodyGroup);
@@ -444,11 +498,11 @@ export function buildSeparatedHeadGear(
     headBodyGroup.add(earLobe);
   }
 
-  // Strictly rear-only cropped dark hair cap (all vertices satisfy z < -0.015)
+  // Strictly rear/crown dark brown hair cap (every vertex satisfies z < 0.018)
   if (!isHolo && !isRobo) {
     const hairMat = new THREE.MeshStandardMaterial({
       color: 0x241a14,
-      roughness: 0.88,
+      roughness: 0.86,
       metalness: 0.02,
       side: THREE.DoubleSide,
     });
@@ -457,7 +511,7 @@ export function buildSeparatedHeadGear(
     headBodyGroup.add(hairMesh);
   }
 
-  // 2. WEARABLE AERO HELMET (5 longitudinal Venturi vents, rear exhausts, Y-straps)
+  // 2. WEARABLE DEEPLY-VENTED ROAD HELMET
   const epsMat = isHolo
     ? darkPartMat
     : new THREE.MeshStandardMaterial({
@@ -471,10 +525,18 @@ export function buildSeparatedHeadGear(
   const strapMat = isHolo
     ? darkPartMat
     : new THREE.MeshStandardMaterial({
-        color: isLightHelmet ? 0xf1f5f9 : 0x1e293b,
+        color: isLightHelmet ? 0xf1f5f9 : 0x161920,
         roughness: 0.72,
         metalness: 0.05,
       });
+
+  // Dedicated vertex-colored helmet shell material so carved vent channels darken crisply
+  let shellMat: THREE.Material = helmetMat;
+  if (!isHolo && !isRobo && helmetMat instanceof THREE.MeshStandardMaterial) {
+    const cloned = helmetMat.clone();
+    cloned.vertexColors = true;
+    shellMat = cloned;
+  }
 
   const helmetGroup = new THREE.Group();
   helmetGroup.name = 'apparelHelmet';
@@ -482,47 +544,28 @@ export function buildSeparatedHeadGear(
   helmetGroup.rotation.x = -0.05;
   headAnchor.add(helmetGroup);
 
-  const outerShell = new THREE.Mesh(buildAeroHelmetShellGeometry(0), helmetMat);
+  const outerShell = new THREE.Mesh(buildAeroHelmetShellGeometry(0, true), shellMat);
   outerShell.name = 'helmetOuterShell';
   outerShell.castShadow = castShadow;
   helmetGroup.add(outerShell);
 
   // Inset EPS foam liner cleanly inside shell (never pokes through skin or outer shell)
-  const epsLiner = new THREE.Mesh(buildAeroHelmetShellGeometry(-0.009), epsMat);
+  const epsLiner = new THREE.Mesh(buildAeroHelmetShellGeometry(-0.0095, false), epsMat);
   epsLiner.name = 'helmetEpsLiner';
   helmetGroup.add(epsLiner);
 
-  // Flush contoured crown accent stripe
-  const stripeCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 0.044, 0.102),
-    new THREE.Vector3(0, 0.102, 0.05),
-    new THREE.Vector3(0, 0.116, -0.025),
-    new THREE.Vector3(0, 0.101, -0.1),
-    new THREE.Vector3(0, 0.06, -0.141),
-  ]);
-  const stripeGeo = new THREE.TubeGeometry(stripeCurve, 22, 0.0085, 8, false);
-  stripeGeo.scale(1.0, 0.36, 1);
-  helmetGroup.add(new THREE.Mesh(stripeGeo, frameAccentMat));
-
-  // 5 sleek parallel longitudinal Venturi vent slots curving over the crown
-  const ventOffsets = [-0.054, -0.028, 0, 0.028, 0.054];
-  for (const ox of ventOffsets) {
-    const absNorm = Math.abs(ox) / 0.06;
-    const crownDrop = absNorm * absNorm * 0.014;
-    const frontDrop = absNorm * absNorm * 0.011;
-    const sidePull = 1 - absNorm * 0.18;
-
-    const ventCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(ox * 0.86, 0.05 - frontDrop, 0.097 * sidePull),
-      new THREE.Vector3(ox * 0.96, 0.092 - crownDrop, 0.058 * sidePull),
-      new THREE.Vector3(ox, 0.113 - crownDrop * 1.15, 0.004),
-      new THREE.Vector3(ox * 0.94, 0.106 - crownDrop * 1.08, -0.064),
+  // Optional subtle center stripe on World Champion light helmets only
+  if (apparel?.rainbowBands) {
+    const stripeCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.044, 0.102),
+      new THREE.Vector3(0, 0.102, 0.05),
+      new THREE.Vector3(0, 0.116, -0.025),
+      new THREE.Vector3(0, 0.101, -0.1),
+      new THREE.Vector3(0, 0.06, -0.141),
     ]);
-    const ventGeo = new THREE.TubeGeometry(ventCurve, 18, 0.0052, 6, false);
-    ventGeo.scale(1.05, 0.42, 1);
-    const ventStrip = new THREE.Mesh(ventGeo, epsMat);
-    ventStrip.position.y += 0.0012;
-    helmetGroup.add(ventStrip);
+    const stripeGeo = new THREE.TubeGeometry(stripeCurve, 22, 0.0075, 8, false);
+    stripeGeo.scale(1.0, 0.34, 1);
+    helmetGroup.add(new THREE.Mesh(stripeGeo, frameAccentMat));
   }
 
   // 3 vertical rear Kamm-tail exhaust channels
@@ -567,46 +610,58 @@ export function buildSeparatedHeadGear(
   dial.position.set(0, -0.026, -0.11);
   helmetGroup.add(dial);
 
-  // Ultra-slim flat webbing Y-split chinstraps attached to helmetGroup (so hiding helmet hides straps!)
+  // Flat webbing Y-split chinstraps with ear-level Y-buckles & under-chin buckle
   for (const s of [-1, 1]) {
     const frontAnchor = new THREE.Vector3(s * 0.074, 0.018, 0.021);
     const rearAnchor = new THREE.Vector3(s * 0.072, 0.006, -0.029);
-    const splitter = new THREE.Vector3(s * 0.067, -0.032, -0.004);
-    const underChin = new THREE.Vector3(s * 0.014, -0.082, 0.027);
+    const splitter = new THREE.Vector3(s * 0.068, -0.032, -0.004);
+    const underChin = new THREE.Vector3(s * 0.012, -0.082, 0.027);
 
     helmetGroup.add(
       buildAeroTubeSegment(frontAnchor, splitter, 0.001, 0.0068, 0.0068, strapMat, false, 6),
       buildAeroTubeSegment(rearAnchor, splitter, 0.001, 0.0068, 0.0068, strapMat, false, 6),
       buildAeroTubeSegment(splitter, underChin, 0.001, 0.0072, 0.0072, strapMat, false, 6),
     );
-  }
 
-  // 3. WEARABLE SHIELD EYEWEAR (sits 1-2 mm below helmet brow with zero forehead gap)
+    const earBuckle = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.012, 0.011), darkPartMat);
+    earBuckle.position.copy(splitter);
+    helmetGroup.add(earBuckle);
+  }
+  const chinBuckle = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.008, 0.013), darkPartMat);
+  chinBuckle.position.set(0, -0.082, 0.027);
+  helmetGroup.add(chinBuckle);
+
+  // 3. TWO-TONE SPORT SHIELD SUNGLASSES (CGTrader Slide 10 style)
   const eyewearGroup = new THREE.Group();
   eyewearGroup.name = 'apparelEyewear';
   headAnchor.add(eyewearGroup);
 
-  const frameBarMat = isHolo
+  const whiteFrameMat = isHolo
     ? darkPartMat
     : new THREE.MeshStandardMaterial({
-        color:
-          apparel?.helmetHex && apparel.helmetHex > 0x808080
-            ? 0xf8fafc
-            : role === 'player'
-              ? 0x0f172a
-              : 0x1e293b,
-        roughness: 0.34,
-        metalness: 0.16,
+        color: 0xf1f5f9,
+        roughness: 0.28,
+        metalness: 0.14,
+      });
+
+  const rimDarkMat = isHolo
+    ? darkPartMat
+    : new THREE.MeshStandardMaterial({
+        color: role === 'player' ? 0x111827 : 0x1e293b,
+        roughness: 0.36,
+        metalness: 0.2,
       });
 
   const lensMesh = new THREE.Mesh(buildShieldLensGeometry(), visorMat);
   lensMesh.name = 'riderSunglasses';
   eyewearGroup.add(lensMesh);
 
-  // Molded curved upper brow frame bar hugging top of shield lens
+  // Upper brow bar (crisp white outer corner lugs + dark center bar)
   const browPts: THREE.Vector3[] = [];
-  for (let i = 0; i <= 16; i++) {
-    const u = i / 16;
+  const lowerRimPts: THREE.Vector3[] = [];
+  const nosePts: THREE.Vector3[] = [];
+  for (let i = 0; i <= 20; i++) {
+    const u = i / 20;
     const theta = (u * 2 - 1) * 1.0;
     const absN = Math.abs(u * 2 - 1);
     const r = 0.0965;
@@ -617,32 +672,71 @@ export function buildSeparatedHeadGear(
         0.004 + Math.cos(theta) * r,
       ),
     );
+    const noseArch = gauss(absN, 0, 0.2) * 0.024;
+    const cheekSweep = Math.pow(absN, 2.2) * 0.011;
+    lowerRimPts.push(
+      new THREE.Vector3(
+        Math.sin(theta) * r * 0.91,
+        -0.016 + noseArch + cheekSweep,
+        0.004 + Math.cos(theta) * r,
+      ),
+    );
+    if (absN <= 0.25) {
+      nosePts.push(
+        new THREE.Vector3(
+          Math.sin(theta) * (r + 0.0018) * 0.91,
+          -0.016 + noseArch + cheekSweep,
+          0.004 + Math.cos(theta) * (r + 0.0018),
+        ),
+      );
+    }
   }
   eyewearGroup.add(
     new THREE.Mesh(
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(browPts), 22, 0.0044, 8, false),
-      frameBarMat,
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(browPts), 22, 0.004, 8, false),
+      whiteFrameMat,
+    ),
+    new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(lowerRimPts), 22, 0.0028, 6, false),
+      rimDarkMat,
     ),
   );
+  // Crisp white inverted-V nose bridge frame (Slide 10 signature)
+  if (nosePts.length >= 2) {
+    eyewearGroup.add(
+      new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(nosePts), 14, 0.0036, 8, false),
+        whiteFrameMat,
+      ),
+    );
+  }
 
-  // Subtle dark nosepiece tucked strictly behind the lens resting on nasal bridge
+  // Hidden dark nosepiece behind bridge
   const nosePad = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.01, 0.008), darkPartMat);
   nosePad.position.set(0, 0.011, 0.086);
   eyewearGroup.add(nosePad);
 
-  // Tapered temple arms routing cleanly outside the flat webbing straps over the ears
+  // White upper-corner temple lugs transitioning to matte-black temple arms over ears
   for (const s of [-1, 1]) {
-    const templeCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(s * 0.079, 0.023, 0.048),
-      new THREE.Vector3(s * 0.082, 0.018, 0.01),
-      new THREE.Vector3(s * 0.078, 0.008, -0.026),
+    const lugCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(s * 0.075, 0.025, 0.056),
+      new THREE.Vector3(s * 0.081, 0.022, 0.036),
     ]);
     eyewearGroup.add(
-      new THREE.Mesh(new THREE.TubeGeometry(templeCurve, 10, 0.0038, 6, false), frameBarMat),
+      new THREE.Mesh(new THREE.TubeGeometry(lugCurve, 6, 0.0052, 6, false), whiteFrameMat),
+    );
+
+    const templeCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(s * 0.081, 0.022, 0.036),
+      new THREE.Vector3(s * 0.082, 0.017, 0.008),
+      new THREE.Vector3(s * 0.078, 0.008, -0.028),
+    ]);
+    eyewearGroup.add(
+      new THREE.Mesh(new THREE.TubeGeometry(templeCurve, 10, 0.0036, 6, false), rimDarkMat),
     );
   }
 
-  return { headAnchor, headBodyGroup, helmetGroup, eyewearGroup };
+  return { headAnchor, headBodyGroup, neckMesh: neck, helmetGroup, eyewearGroup };
 }
 
 /** Convenience wrapper returning the unified `headAnchor` group. */

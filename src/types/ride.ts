@@ -166,6 +166,7 @@ export interface ApparelCatalogItem {
   badge: string;
   jerseyHex: number;
   stripeHex: number;
+  gussetHex?: number;
   bibHex: number;
   helmetHex: number;
   sockHex: number;

@@ -6,6 +6,8 @@ import type {
   WheelsetCatalogItem,
 } from '../../types/ride';
 
+export type RiderPosturePreset = 'auto' | 'cruise' | 'climb' | 'sprint' | 'tuck' | 'offbike';
+
 export interface CyclistRigUpdateState {
   crankAngle: number;
   wheelAngle: number;
@@ -16,6 +18,7 @@ export interface CyclistRigUpdateState {
   leanRad: number;
   drafting: boolean;
   elapsedTime: number;
+  posture?: RiderPosturePreset;
 }
 
 export interface CyclistApparelGroups {
@@ -64,10 +67,14 @@ export interface CyclistMaterials {
   spokeMat: THREE.Material;
   darkPartMat: THREE.Material;
   jerseyMat: THREE.Material;
+  jerseyVertexMat: THREE.Material;
   bibMat: THREE.Material;
+  bibVertexMat: THREE.Material;
   skinMat: THREE.Material;
+  sculptedSkinMat: THREE.Material;
   headSkinMat: THREE.Material;
   sockMat: THREE.Material;
+  sockVertexMat: THREE.Material;
   stripeMat: THREE.Material;
   shoeMat: THREE.Material;
   helmetMat: THREE.Material;

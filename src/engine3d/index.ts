@@ -5,7 +5,7 @@ export {
   type ConfiguredRendererOptions,
 } from './core/webGlUtils';
 
-export { solveLegIK } from './kinematics/ikSolver';
+export { solveLegIK, solveArmIK } from './kinematics/ikSolver';
 
 export { createHoloReplayMaterial } from './shaders/holoReplayMaterial';
 
@@ -23,6 +23,8 @@ export {
   buildCyclistCalfGeometry,
   buildCyclistUpperArmGeometry,
   buildCyclistForearmGeometry,
+  buildAnatomicalFootGeometry,
+  buildRoadShoeShellGeometry,
   buildAnatomicalLimbGeometry,
   buildSculptedLimbGeometry,
   buildCurvedTorsoGeometry,
@@ -48,6 +50,7 @@ export {
 export {
   UCI_RAINBOW_COLORS,
   type CyclistApparelGroups,
+  type RiderPosturePreset,
   type CyclistRigUpdateState,
   type CyclistRig3D,
   type CreateCyclistRigOptions,

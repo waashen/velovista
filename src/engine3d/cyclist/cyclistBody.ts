@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { ApparelCatalogItem } from '../../types/ride';
 import { buildSeparatedHeadGear } from './headAndHelmet';
 import {
+  buildAnatomicalFootGeometry,
   buildCurvedTorsoGeometry,
   buildCyclistCalfGeometry,
   buildCyclistForearmGeometry,
@@ -24,72 +25,121 @@ export interface BodyLegRefs {
   thigh: THREE.Mesh;
   knee: THREE.Mesh;
   calf: THREE.Mesh;
+  ankle: THREE.Mesh;
   foot: THREE.Group;
 }
 
 export interface CyclistBodyRefs {
   bodyGroup: THREE.Group;
   bodyTorsoGroup: THREE.Group;
+  bodyTorso: THREE.Mesh;
   headAnchor: THREE.Group;
   headBodyGroup: THREE.Group;
+  neckMesh: THREE.Mesh;
   helmetGroup: THREE.Group;
   eyewearGroup: THREE.Group;
   arms: BodyArmRefs[];
   legs: BodyLegRefs[];
 }
 
-/** Builds a bare anatomical hand contoured to grip a brake hood. */
-function buildBareHoodHand(side: -1 | 1, skinMat: THREE.Material): THREE.Group {
+/**
+ * Builds an articulated adult bare hand contoured to rest ON TOP of the STI brake hood
+ * with wrist bridge, broad metacarpal palm (~8.2 cm wide), 4 distinct bare fingers
+ * curling downward around the front of the hood/brake lever, and opposable bare thumb.
+ */
+function buildBareHoodHand(side: -1 | 1, skinMat: THREE.Material, castShadow: boolean): THREE.Group {
   const hand = new THREE.Group();
   hand.name = side === -1 ? 'handRight' : 'handLeft';
 
-  const palm = new THREE.Mesh(new THREE.CapsuleGeometry(0.0145, 0.029, 6, 10), skinMat);
-  palm.rotation.x = Math.PI / 2 - 0.15;
-  palm.scale.set(0.86, 1, 1.12);
+  // Sculpted wrist bridge joining cleanly into forearm oval wrist
+  const wrist = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.017, 0.02), skinMat);
+  wrist.name = side === -1 ? 'wristRight' : 'wristLeft';
+  wrist.position.set(0, 0.001, -0.022);
+  hand.add(wrist);
 
-  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.008, 0.022, 6, 8), skinMat);
-  thumb.position.set(-side * 0.014, 0.008, 0.012);
-  thumb.rotation.set(0.45, 0, side * 0.35);
+  // Broad rounded metacarpal palm resting across top/ramp of hood
+  const palm = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.016, 0.046), skinMat);
+  palm.name = side === -1 ? 'palmRight' : 'palmLeft';
+  palm.position.set(0, 0.002, 0.004);
+  palm.castShadow = castShadow;
+  hand.add(palm);
 
-  const fingers = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.028, 6, 8), skinMat);
-  fingers.position.set(-side * 0.01, -0.011, 0.024);
-  fingers.rotation.set(0.28, 0, side * 0.14);
-  fingers.scale.set(0.82, 1, 1.15);
+  // 4 distinct articulated bare fingers (index -> little from inboard to outboard)
+  const fingerSpecs: Array<{ name: string; lenProx: number; lenDist: number; r: number; t: number }> = [
+    { name: 'index', lenProx: 0.024, lenDist: 0.022, r: 0.0056, t: -0.78 },
+    { name: 'middle', lenProx: 0.027, lenDist: 0.024, r: 0.0058, t: -0.26 },
+    { name: 'ring', lenProx: 0.025, lenDist: 0.022, r: 0.0054, t: 0.26 },
+    { name: 'little', lenProx: 0.02, lenDist: 0.018, r: 0.0046, t: 0.78 },
+  ];
 
-  hand.add(palm, thumb, fingers);
+  for (const spec of fingerSpecs) {
+    // Inboard is -side (toward bike centerline x=0)
+    const fx = -side * (-spec.t) * 0.0185;
+    const fingerGroup = new THREE.Group();
+    fingerGroup.name = `${spec.name}${side === -1 ? 'R' : 'L'}`;
+    fingerGroup.position.set(fx, 0.002, 0.027);
+
+    // Proximal phalanx extending forward over the top edge of the hood
+    const prox = new THREE.Mesh(
+      new THREE.CapsuleGeometry(spec.r, spec.lenProx, 5, 8),
+      skinMat,
+    );
+    prox.rotation.x = Math.PI / 2 + 0.14;
+    prox.position.set(0, -0.001, spec.lenProx * 0.5);
+    prox.castShadow = castShadow;
+
+    // Curled middle/distal phalanx wrapping downward around the hood front / lever
+    const dist = new THREE.Mesh(
+      new THREE.CapsuleGeometry(spec.r * 0.88, spec.lenDist, 5, 8),
+      skinMat,
+    );
+    dist.rotation.x = 0.28;
+    dist.position.set(
+      -side * 0.002,
+      -0.005 - spec.lenDist * 0.48,
+      spec.lenProx + 0.005,
+    );
+    dist.castShadow = castShadow;
+
+    fingerGroup.add(prox, dist);
+    hand.add(fingerGroup);
+  }
+
+  // Articulated opposable bare thumb hooking inboard around the inner hood horn
+  const thumbGroup = new THREE.Group();
+  thumbGroup.name = side === -1 ? 'thumbR' : 'thumbL';
+  thumbGroup.position.set(-side * 0.021, 0.001, 0.002);
+
+  const thumbMeta = new THREE.Mesh(new THREE.CapsuleGeometry(0.0066, 0.022, 5, 8), skinMat);
+  thumbMeta.rotation.set(Math.PI / 2 - 0.12, 0, side * 0.72);
+  thumbMeta.position.set(-side * 0.01, -0.002, 0.011);
+
+  const thumbDist = new THREE.Mesh(new THREE.CapsuleGeometry(0.0058, 0.018, 5, 8), skinMat);
+  thumbDist.rotation.set(0.42, 0, side * 0.22);
+  thumbDist.position.set(-side * 0.019, -0.011, 0.024);
+
+  thumbGroup.add(thumbMeta, thumbDist);
+  hand.add(thumbGroup);
+
   return hand;
 }
 
 /**
- * Builds a bare anatomical foot pivoted directly on the pedal spindle `(0, 0, 0)`
- * so it nests cleanly (~4.5 mm clearance) inside the separate road shoe shell.
+ * Builds a single sculpted 260 mm bare anatomical foot pivoted directly on the
+ * metatarsal ball-of-foot cleat axis `(0, 0, 0)` with ankle at `(0, 0.068, -0.136)`.
  */
 function buildBareFoot(
   side: -1 | 1,
-  skinMat: THREE.Material,
+  sculptedSkinMat: THREE.Material,
   castShadow: boolean,
 ): THREE.Group {
   const foot = new THREE.Group();
   foot.name = side === -1 ? 'footRight' : 'footLeft';
 
-  const heel = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 10), skinMat);
-  heel.scale.set(0.84, 1.0, 0.98);
-  heel.position.set(0, 0.028, -0.104);
-  heel.castShadow = castShadow;
-  foot.add(heel);
-
-  const midfoot = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.03, 0.108, 12), skinMat);
-  midfoot.rotation.x = Math.PI / 2 - 0.08;
-  midfoot.scale.set(0.92, 1, 0.68);
-  midfoot.position.set(0, 0.024, -0.028);
-  midfoot.castShadow = castShadow;
-  foot.add(midfoot);
-
-  const forefoot = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 10), skinMat);
-  forefoot.scale.set(0.9, 0.54, 1.32);
-  forefoot.position.set(0, 0.014, 0.04);
-  forefoot.castShadow = castShadow;
-  foot.add(forefoot);
+  const footMesh = new THREE.Mesh(buildAnatomicalFootGeometry(side), sculptedSkinMat);
+  footMesh.name = side === -1 ? 'footMeshRight' : 'footMeshLeft';
+  footMesh.castShadow = castShadow;
+  foot.add(footMesh);
 
   return foot;
 }
@@ -97,15 +147,15 @@ function buildBareFoot(
 /**
  * Builds the cyclist's standalone anatomical body (`cyclistBody`) containing
  * 100% skin/hair/body meshes only — completely separated from wearable apparel.
- * Note: `helmetGroup` and `eyewearGroup` are returned detached so `buildCyclistApparel`
- * owns them inside `apparel.root`.
+ * Parametric meshes use `sculptedSkinMat` (`vertexColors: true`) while primitive
+ * joints/hands/feet use plain `skinMat` (`vertexColors: false`).
  */
 export function buildCyclistBody(
   role: 'player' | 'ghost' | 'ambient',
   materials: CyclistMaterials,
   apparel?: ApparelCatalogItem,
 ): CyclistBodyRefs {
-  const { castShadow, skinMat } = materials;
+  const { castShadow, skinMat, sculptedSkinMat } = materials;
 
   const bodyGroup = new THREE.Group();
   bodyGroup.name = 'cyclistBody';
@@ -115,24 +165,24 @@ export function buildCyclistBody(
   bodyTorsoGroup.name = 'bodyTorsoPivot';
   bodyGroup.add(bodyTorsoGroup);
 
-  // Bare pelvis & glutes (inset ~5 mm inside bib shorts shell)
-  const pelvisCore = new THREE.Mesh(new THREE.SphereGeometry(0.107, 16, 12), skinMat);
+  // Bare pelvis & glutes (true trochanter width inside shorts)
+  const pelvisCore = new THREE.Mesh(new THREE.SphereGeometry(0.112, 16, 12), skinMat);
   pelvisCore.name = 'bodyPelvis';
-  pelvisCore.scale.set(1.04, 0.77, 1.07);
-  pelvisCore.position.set(0, 0.008, 0.01);
+  pelvisCore.scale.set(1.32, 0.64, 0.96);
+  pelvisCore.position.set(0, 0.012, -0.006);
   pelvisCore.castShadow = castShadow;
   bodyTorsoGroup.add(pelvisCore);
 
   for (const s of [-1, 1]) {
-    const glute = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 10), skinMat);
+    const glute = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 10), skinMat);
     glute.name = s === -1 ? 'bodyGluteR' : 'bodyGluteL';
-    glute.scale.set(0.92, 0.86, 1.0);
-    glute.position.set(s * 0.05, 0.004, -0.018);
+    glute.scale.set(0.96, 0.84, 0.98);
+    glute.position.set(s * 0.064, 0.014, -0.026);
     glute.castShadow = castShadow;
     bodyTorsoGroup.add(glute);
   }
 
-  // Pure anatomical arched torso (closed ends, NO jersey rear pockets)
+  // Pure anatomical arched torso (pectorals, sternum, latissimus, spinal groove, NO pockets)
   const bodyTorso = new THREE.Mesh(
     buildCurvedTorsoGeometry({
       sliceStart: 0,
@@ -141,51 +191,50 @@ export function buildCyclistBody(
       closeEnds: true,
       includePockets: false,
     }),
-    skinMat,
+    sculptedSkinMat,
   );
   bodyTorso.name = 'bodyTorso';
   bodyTorso.castShadow = castShadow;
   bodyTorsoGroup.add(bodyTorso);
 
-  // Head body (neck, sculpted face with vertex colors, ears, rear hair)
+  // Head body (neck, sculpted face with vertex colors, ears, short rear/crown hair)
   const headGear = buildSeparatedHeadGear(role, materials, apparel);
-  // Detach wearable helmet & eyewear so buildCyclistApparel owns them under apparel.root
   headGear.headAnchor.remove(headGear.helmetGroup);
   headGear.headAnchor.remove(headGear.eyewearGroup);
   bodyTorsoGroup.add(headGear.headAnchor);
 
-  // Bare sculpted arms & hands
-  const upperArmGeo = buildCyclistUpperArmGeometry(0, 0, 1, true);
+  // Bare sculpted arms with integrated deltoid dome (tStart = -0.14) & articulated 5-digit hands
+  const upperArmGeo = buildCyclistUpperArmGeometry(0, -0.14, 1, true);
   const forearmGeo = buildCyclistForearmGeometry(0);
   const arms: BodyArmRefs[] = [];
 
   for (const side of [-1, 1] as const) {
-    const shoulderCap = new THREE.Mesh(new THREE.SphereGeometry(0.044, 14, 10), skinMat);
+    const shoulderCap = new THREE.Mesh(new THREE.SphereGeometry(0.041, 14, 10), skinMat);
     shoulderCap.name = side === -1 ? 'bodyShoulderR' : 'bodyShoulderL';
-    shoulderCap.scale.set(0.9, 0.94, 1.04);
+    shoulderCap.scale.set(0.92, 0.92, 1.02);
     shoulderCap.castShadow = castShadow;
 
-    const upper = new THREE.Mesh(upperArmGeo, skinMat);
+    const upper = new THREE.Mesh(upperArmGeo, sculptedSkinMat);
     upper.name = side === -1 ? 'upperArmRight' : 'upperArmLeft';
     upper.castShadow = castShadow;
 
     const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 10), skinMat);
     elbow.name = side === -1 ? 'bodyElbowR' : 'bodyElbowL';
 
-    const forearm = new THREE.Mesh(forearmGeo, skinMat);
+    const forearm = new THREE.Mesh(forearmGeo, sculptedSkinMat);
     forearm.name = side === -1 ? 'forearmRight' : 'forearmLeft';
     forearm.castShadow = castShadow;
 
-    const hand = buildBareHoodHand(side, skinMat);
+    const hand = buildBareHoodHand(side, skinMat, castShadow);
 
     bodyGroup.add(shoulderCap, upper, elbow, forearm, hand);
     arms.push({ side, shoulderCap, upper, elbow, forearm, hand });
   }
 
-  // Bare sculpted legs & feet
+  // Bare sculpted legs with integrated femoral-head dome (tStart = -0.14) & feet
   const legs: BodyLegRefs[] = [];
   for (const side of [-1, 1] as const) {
-    const thigh = new THREE.Mesh(buildCyclistThighGeometry(side, 0, 0, 1, true), skinMat);
+    const thigh = new THREE.Mesh(buildCyclistThighGeometry(side, 0, -0.14, 1, true), sculptedSkinMat);
     thigh.name = side === -1 ? 'thighRight' : 'thighLeft';
     thigh.castShadow = castShadow;
 
@@ -193,21 +242,28 @@ export function buildCyclistBody(
     knee.name = side === -1 ? 'bodyKneeR' : 'bodyKneeL';
     knee.scale.set(0.9, 1.04, 1.12);
 
-    const calf = new THREE.Mesh(buildCyclistCalfGeometry(side, 0, 0, 1, true), skinMat);
+    const calf = new THREE.Mesh(buildCyclistCalfGeometry(side, 0, 0, 1, true), sculptedSkinMat);
     calf.name = side === -1 ? 'calfRight' : 'calfLeft';
     calf.castShadow = castShadow;
 
-    const foot = buildBareFoot(side, skinMat, castShadow);
+    const ankle = new THREE.Mesh(new THREE.SphereGeometry(0.0285, 14, 12), skinMat);
+    ankle.name = side === -1 ? 'bodyAnkleR' : 'bodyAnkleL';
+    ankle.scale.set(0.88, 1.12, 1.08);
+    ankle.castShadow = castShadow;
 
-    bodyGroup.add(thigh, knee, calf, foot);
-    legs.push({ side, thigh, knee, calf, foot });
+    const foot = buildBareFoot(side, sculptedSkinMat, castShadow);
+
+    bodyGroup.add(thigh, knee, calf, ankle, foot);
+    legs.push({ side, thigh, knee, calf, ankle, foot });
   }
 
   return {
     bodyGroup,
     bodyTorsoGroup,
+    bodyTorso,
     headAnchor: headGear.headAnchor,
     headBodyGroup: headGear.headBodyGroup,
+    neckMesh: headGear.neckMesh,
     helmetGroup: headGear.helmetGroup,
     eyewearGroup: headGear.eyewearGroup,
     arms,

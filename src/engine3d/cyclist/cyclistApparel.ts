@@ -5,10 +5,17 @@ import {
   buildCyclistCalfGeometry,
   buildCyclistThighGeometry,
   buildCyclistUpperArmGeometry,
+  buildRoadShoeShellGeometry,
+  type SurfaceColorSampler,
 } from './meshPrimitives';
 import { UCI_RAINBOW_COLORS, type CyclistApparelGroups, type CyclistMaterials } from './types';
 
 let cachedDossardTex: THREE.Texture | null = null;
+
+function toLinearRGB(hex: number): [number, number, number] {
+  const c = new THREE.Color(hex);
+  return [c.r, c.g, c.b];
+}
 
 /**
  * Shared cached `#1` Tour de France lower-back race number dossard texture.
@@ -29,7 +36,6 @@ function getRaceDossardTexture(): THREE.Texture {
       ctx.lineWidth = 4;
       ctx.strokeRect(4, 4, 120, 88);
 
-      // Subtle Tour header bar
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(4, 4, 120, 18);
       ctx.fillStyle = '#facc15';
@@ -38,7 +44,6 @@ function getRaceDossardTexture(): THREE.Texture {
       ctx.textBaseline = 'middle';
       ctx.fillText('VELOVISTA', 64, 13);
 
-      // Bold #1 race numeral
       ctx.fillStyle = '#0f172a';
       ctx.font = '900 58px system-ui, sans-serif';
       ctx.textAlign = 'center';
@@ -66,7 +71,6 @@ export interface ApparelArmRefs {
   side: -1 | 1;
   shoulderCap: THREE.Mesh;
   sleeve: THREE.Mesh;
-  sleeveCuff: THREE.Mesh;
   glove: THREE.Group;
 }
 
@@ -76,13 +80,15 @@ export interface ApparelLegRefs {
   bibLeg: THREE.Mesh;
   bibGripperBand: THREE.Mesh;
   sock: THREE.Mesh;
-  sockCuff: THREE.Mesh;
+  sockAnkle: THREE.Mesh;
+  sockFootBridge: THREE.Mesh;
   shoe: THREE.Group;
 }
 
 export interface CyclistApparelRefs {
   groups: CyclistApparelGroups;
   jerseyTorsoPivot: THREE.Group;
+  jerseyShell: THREE.Mesh;
   shortsPelvisPivot: THREE.Group;
   headGearAnchor: THREE.Group;
   arms: ApparelArmRefs[];
@@ -90,78 +96,139 @@ export interface CyclistApparelRefs {
 }
 
 /**
- * Builds a sleek, low-profile cleat-pivoted Tour de France road cycling shoe
- * with carbon sole plate, tapered aero toe box, arched instep, low-cut heel cup,
- * and dual metallic BOA retention dials (+4.5 mm outside the bare anatomical foot).
+ * Builds a sleek 270 mm sculpted matte-white pro road cycling shoe pivoted on
+ * the ball-of-foot SPD-SL cleat axis `(0, 0, 0)` with ankle collar at `(0, 0.052, -0.136)`,
+ * contoured carbon outsole, heel counter tab, dark ankle liner, steep ramped tongue
+ * with crossing BOA lace wires, and dual flush black BOA Li2 dials.
  */
 function buildProRoadShoe(
   side: -1 | 1,
   shoeMat: THREE.Material,
   darkPartMat: THREE.Material,
-  accentMat: THREE.Material,
   castShadow: boolean,
 ): THREE.Group {
   const shoe = new THREE.Group();
   shoe.name = side === -1 ? 'shoeRight' : 'shoeLeft';
 
-  // Thin stiff carbon sole centered directly on pedal spindle (0, 0, 0)
-  const sole = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.01, 0.214), darkPartMat);
-  sole.position.set(0, -0.005, -0.025);
-  shoe.add(sole);
+  // Single sculpted parametric road shoe upper wrapping bare foot (+4.5mm clearance)
+  const shoeUpper = new THREE.Mesh(buildRoadShoeShellGeometry(side), shoeMat);
+  shoeUpper.name = side === -1 ? 'shoeShellR' : 'shoeShellL';
+  shoeUpper.castShadow = castShadow;
+  shoe.add(shoeUpper);
 
-  // Seamless low-profile upper shell wrapping bare foot with ~4.5mm clearance
-  const toe = new THREE.Mesh(new THREE.SphereGeometry(0.0345, 14, 10), shoeMat);
-  toe.scale.set(0.94, 0.58, 1.38);
-  toe.position.set(0, 0.015, 0.044);
-  toe.castShadow = castShadow;
-  shoe.add(toe);
+  // Stiff low-profile carbon outsole + 3-bolt cleat plate centered on spindle (0, 0, 0) + rear heel pad
+  const soleMain = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.007, 0.242), darkPartMat);
+  soleMain.position.set(-side * 0.001, 0.001, -0.05);
+  shoe.add(soleMain);
 
-  const midfoot = new THREE.Mesh(new THREE.CylinderGeometry(0.0315, 0.0345, 0.114, 14), shoeMat);
-  midfoot.rotation.x = Math.PI / 2 - 0.08;
-  midfoot.scale.set(0.96, 1, 0.72);
-  midfoot.position.set(0, 0.025, -0.028);
-  midfoot.castShadow = castShadow;
-  shoe.add(midfoot);
+  const cleat = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.008, 0.058), darkPartMat);
+  cleat.position.set(0, -0.005, 0);
+  shoe.add(cleat);
 
-  const heelCup = new THREE.Mesh(new THREE.SphereGeometry(0.0325, 14, 10), shoeMat);
-  heelCup.scale.set(0.86, 0.98, 1.0);
-  heelCup.position.set(0, 0.029, -0.107);
-  heelCup.castShadow = castShadow;
-  shoe.add(heelCup);
+  const heelPad = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.007, 0.026), darkPartMat);
+  heelPad.position.set(0, 0.003, -0.168);
+  shoe.add(heelPad);
 
-  // Dual outer-instep BOA dials (side = -1 right shoe -> outboard is -X)
-  const dialGeo = new THREE.CylinderGeometry(0.0082, 0.0082, 0.0075, 10);
+  // Dark padded ankle collar liner framing the white sock entry cleanly
+  const collarLiner = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.0325, 0.031, 0.016, 16),
+    darkPartMat,
+  );
+  collarLiner.scale.set(0.9, 1, 1.12);
+  collarLiner.position.set(0, 0.053, -0.136);
+  shoe.add(collarLiner);
+
+  // Black rear Achilles heel counter cup / tab
+  const heelTab = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.036, 0.014), darkPartMat);
+  heelTab.position.set(0, 0.036, -0.183);
+  heelTab.rotation.x = 0.16;
+  shoe.add(heelTab);
+
+  // Steeply ramped upper tongue & 4 crossing dark BOA lace wires
+  const tongue = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.008, 0.072), darkPartMat);
+  tongue.position.set(0, 0.051, -0.064);
+  tongue.rotation.x = 0.44;
+  shoe.add(tongue);
+
+  for (let i = 0; i < 4; i++) {
+    const lz = -0.09 + i * 0.018;
+    const ly = 0.066 - i * 0.0082;
+    const wire = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.0028, 0.0032), darkPartMat);
+    wire.position.set(0, ly, lz);
+    wire.rotation.set(0.42, i % 2 === 0 ? 0.34 : -0.34, 0);
+    shoe.add(wire);
+  }
+
+  // Dual outer-instep matte black BOA Li2 dials tilted flush to the shoe upper
+  const dialGeo = new THREE.CylinderGeometry(0.0095, 0.0095, 0.0085, 12);
   dialGeo.rotateZ(Math.PI / 2);
-  for (const [dy, dz] of [
-    [0.038, -0.048],
-    [0.029, -0.012],
+  for (const [dy, dz, rx] of [
+    [0.051, -0.082, 0.38],
+    [0.039, -0.044, 0.32],
   ]) {
-    const dial = new THREE.Mesh(dialGeo, accentMat);
-    dial.position.set(side * 0.031, dy, dz);
+    const dial = new THREE.Mesh(dialGeo, darkPartMat);
+    dial.position.set(side * 0.033, dy, dz);
+    dial.rotation.set(rx, 0, side * -0.18);
     shoe.add(dial);
   }
 
   return shoe;
 }
 
-/** Builds a sleek fingerless aero cycling mitt wrapping the bare hand palm (+2.5 mm). */
+/**
+ * Builds CGTrader Slide 17 pebbled charcoal-black fingerless cycling gloves:
+ * dorsal leather shell wrapping the bare palm, stitched knuckle reinforcement pad,
+ * Velcro wrist closure tab, and 4 short finger cuffs + thumb cuff leaving all
+ * bare tanned distal fingers and thumb tip clearly exposed.
+ */
 function buildFingerlessGlove(
   side: -1 | 1,
-  gloveMat: THREE.Material,
-  stripeMat: THREE.Material,
+  leatherMat: THREE.Material,
+  padMat: THREE.Material,
 ): THREE.Group {
   const glove = new THREE.Group();
   glove.name = side === -1 ? 'gloveRight' : 'gloveLeft';
 
-  const dorsal = new THREE.Mesh(new THREE.CapsuleGeometry(0.017, 0.026, 6, 10), gloveMat);
-  dorsal.rotation.x = Math.PI / 2 - 0.15;
-  dorsal.scale.set(0.92, 1, 1.15);
-  glove.add(dorsal);
+  // Contoured dorsal leather shell wrapping metacarpal palm (+2 mm over bare hand)
+  const shell = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.019, 0.047), leatherMat);
+  shell.name = side === -1 ? 'gloveShellR' : 'gloveShellL';
+  shell.position.set(0, 0.0025, 0.003);
+  glove.add(shell);
 
-  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.0185, 0.018, 0.014, 12), stripeMat);
-  cuff.rotation.x = Math.PI / 2 - 0.15;
-  cuff.position.set(0, 0.002, -0.018);
-  glove.add(cuff);
+  // Stitched backhand reinforcement pad
+  const pad = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.0045, 0.026), padMat);
+  pad.position.set(0, 0.0125, 0.006);
+  glove.add(pad);
+
+  // Raised Velcro wrist closure strap tab across wrist top
+  const wristStrap = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.0065, 0.016), padMat);
+  wristStrap.name = side === -1 ? 'gloveStrapR' : 'gloveStrapL';
+  wristStrap.position.set(0, 0.011, -0.016);
+  glove.add(wristStrap);
+
+  const cuffCollar = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.02, 0.015), leatherMat);
+  cuffCollar.position.set(0, 0.002, -0.018);
+  glove.add(cuffCollar);
+
+  // 4 distinct short finger-stall cuffs wrapping only the proximal finger base
+  const fingerT = [-0.78, -0.26, 0.26, 0.78];
+  const fingerR = [0.0069, 0.0072, 0.0068, 0.006];
+  for (let i = 0; i < 4; i++) {
+    const fx = -side * (-fingerT[i]) * 0.0185;
+    const stall = new THREE.Mesh(
+      new THREE.CylinderGeometry(fingerR[i], fingerR[i] * 0.96, 0.015, 8),
+      leatherMat,
+    );
+    stall.rotation.x = Math.PI / 2 + 0.14;
+    stall.position.set(fx, 0.001, 0.031);
+    glove.add(stall);
+  }
+
+  // Short thumb-stall cuff leaving bare thumb tip exposed
+  const thumbCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.0076, 0.015, 8), leatherMat);
+  thumbCuff.rotation.set(Math.PI / 2 - 0.12, 0, side * 0.72);
+  thumbCuff.position.set(-side * 0.027, -0.001, 0.009);
+  glove.add(thumbCuff);
 
   return glove;
 }
@@ -170,10 +237,6 @@ function buildFingerlessGlove(
  * Builds the cyclist's standalone wearable apparel hierarchy (`cyclistApparel`)
  * organized into independently toggleable/swappable sub-groups:
  * `jersey`, `shorts`, `socks`, `shoes`, `gloves`, `helmet`, and `eyewear`.
- *
- * Every garment loft evaluates the exact same parametric limb/torso cross-section
- * over its sub-slice `[tStart, tEnd]` plus `+3.8..5.5 mm` radial clearance so zero
- * skin clips through fabric under any pedaling or sprinting posture.
  */
 export function buildCyclistApparel(
   role: 'player' | 'ghost' | 'ambient',
@@ -187,14 +250,28 @@ export function buildCyclistApparel(
     isRobo,
     castShadow,
     jerseyMat,
+    jerseyVertexMat,
     bibMat,
-    stripeMat,
-    frameAccentMat,
+    bibVertexMat,
+    sockVertexMat,
     sockMat,
     shoeMat,
     darkPartMat,
-    spokeMat,
   } = materials;
+
+  const isRainbow = Boolean(apparel?.rainbowBands && !isHolo);
+  const baseJerseyHex = apparel?.jerseyHex ?? (role === 'player' ? 0x1b3764 : 0x0284c7);
+  const accentHex = apparel?.stripeHex ?? 0xe8772e;
+  const gussetHex = apparel?.gussetHex ?? 0xeef2f6;
+  const baseBibHex = apparel?.bibHex ?? 0x183159;
+  const baseSockHex = apparel?.sockHex ?? 0xf8fafc;
+
+  const cBase = toLinearRGB(baseJerseyHex);
+  const cAccent = toLinearRGB(accentHex);
+  const cGusset = toLinearRGB(gussetHex);
+  const cBib = toLinearRGB(baseBibHex);
+  const cSock = toLinearRGB(baseSockHex);
+  const cRainbow = UCI_RAINBOW_COLORS.map((hex) => toLinearRGB(hex));
 
   const root = new THREE.Group();
   root.name = 'cyclistApparel';
@@ -210,74 +287,122 @@ export function buildCyclistApparel(
   const gloves = new THREE.Group();
   gloves.name = 'apparelGloves';
 
-  // Mirror headAnchor inside apparel.root so hiding apparel hides helmet & eyewear too
   const headGearAnchor = new THREE.Group();
   headGearAnchor.name = 'apparelHeadGearAnchor';
   headGearAnchor.add(helmetGroup, eyewearGroup);
 
   root.add(jersey, shorts, socks, shoes, gloves, headGearAnchor);
 
-  // --- 1. JERSEY (torso shell with 3 rear pockets, collar, rainbow bands, #1 dossard, long aero sleeves) ---
+  // --- 1. RAGLAN / RAINBOW ZIP-FRONT JERSEY ---
   const jerseyTorsoPivot = new THREE.Group();
   jerseyTorsoPivot.name = 'jerseyTorsoPivot';
   jersey.add(jerseyTorsoPivot);
 
+  const jerseyColorSampler: SurfaceColorSampler = (u, theta) => {
+    const cosT = Math.cos(theta);
+    const sinT = Math.sin(theta);
+    const absX = Math.abs(cosT);
+
+    // Subtle fabric crease shading on waist for woven realism
+    const waistCrease =
+      sinT < 0 && u >= 0.1 && u <= 0.36
+        ? 1 + Math.sin(u * Math.PI * 24) * 0.055 * -sinT
+        : 1;
+
+    if (isRainbow) {
+      if (u >= 0.44 && u <= 0.69) {
+        const bandIdx = Math.min(4, Math.floor(((u - 0.44) / 0.25) * 5));
+        const b = cRainbow[bandIdx];
+        return [b[0] * waistCrease, b[1] * waistCrease, b[2] * waistCrease];
+      }
+      return [cBase[0] * waistCrease, cBase[1] * waistCrease, cBase[2] * waistCrease];
+    }
+
+    // CGTrader Raglan color-blocking: sleek navy core, orange shoulders + slim side flanks, white armpit gussets
+    let col = cBase;
+    if (u > 0.68 && absX > 0.5) {
+      col = cAccent;
+    } else if (u > 0.6 && u <= 0.86 && absX > 0.56 && sinT < 0.35) {
+      col = cGusset;
+    } else if (u >= 0.14 && u <= 0.6 && absX > 0.9) {
+      col = cAccent;
+    } else if (u >= 0.14 && u <= 0.6 && absX > 0.85 && absX <= 0.9 && sinT < 0.18) {
+      col = cGusset;
+    }
+
+    return [col[0] * waistCrease, col[1] * waistCrease, col[2] * waistCrease];
+  };
+
   const jerseyShell = new THREE.Mesh(
     buildCurvedTorsoGeometry({
-      sliceStart: 0.06,
+      sliceStart: 0.12,
       sliceEnd: 0.985,
       radialInflate: 0.0055,
       closeEnds: false,
       includePockets: true,
+      colorSample: isHolo ? () => [1, 1, 1] : jerseyColorSampler,
     }),
-    jerseyMat,
+    jerseyVertexMat,
   );
   jerseyShell.name = 'jerseyShell';
   jerseyShell.castShadow = castShadow;
   jerseyTorsoPivot.add(jerseyShell);
 
+  // Full-length dark front zipper track + metallic silver pull tab at collar throat
+  if (!isHolo) {
+    const zipMat = new THREE.MeshStandardMaterial({
+      color: 0x0f172a,
+      roughness: 0.45,
+      metalness: 0.35,
+    });
+    const zipPullMat = new THREE.MeshStandardMaterial({
+      color: 0xcbd5e1,
+      roughness: 0.22,
+      metalness: 0.88,
+    });
+    const zipPts: THREE.Vector3[] = [];
+    for (let i = 0; i <= 14; i++) {
+      const u = 0.125 + (i / 14) * 0.845;
+      const cy = 0.245 * u + Math.sin(u * Math.PI) * 0.044;
+      const cz = 0.475 * u - Math.sin(u * Math.PI) * 0.012;
+      const uPrev = Math.max(0, u - 0.02);
+      const uNext = Math.min(1, u + 0.02);
+      const ty = 0.245 * (uNext - uPrev) + (Math.sin(uNext * Math.PI) - Math.sin(uPrev * Math.PI)) * 0.044;
+      const tz = 0.475 * (uNext - uPrev) - (Math.sin(uNext * Math.PI) - Math.sin(uPrev * Math.PI)) * 0.012;
+      const tLen = Math.hypot(ty, tz) || 1;
+      const dy = tz / tLen;
+      const dz = -ty / tLen;
+      const baseDepth =
+        u < 0.78
+          ? 0.088 + Math.sin(Math.min(1, u / 0.78) * Math.PI * 0.78) * 0.032
+          : 0.106 - ((u - 0.78) / 0.22) * 0.056;
+      const rV = baseDepth * 0.92 + 0.0058;
+      zipPts.push(new THREE.Vector3(0, cy - dy * rV, cz - dz * rV));
+    }
+    const frontZipper = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(zipPts), 16, 0.0028, 6, false),
+      zipMat,
+    );
+    frontZipper.name = 'frontZipper';
+    jerseyTorsoPivot.add(frontZipper);
+
+    const pullPos = zipPts[zipPts.length - 1];
+    const zipPull = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.011, 0.004), zipPullMat);
+    zipPull.position.set(pullPos.x, pullPos.y - 0.003, pullPos.z + 0.002);
+    jerseyTorsoPivot.add(zipPull);
+  }
+
   const collar = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.054, 0.064, 0.026, 18, 1, true),
-    apparel?.rainbowBands ? jerseyMat : stripeMat,
+    new THREE.CylinderGeometry(0.054, 0.064, 0.028, 18, 1, true),
+    jerseyMat,
   );
   collar.name = 'jerseyCollar';
   collar.position.set(0, 0.246, 0.468);
   collar.rotation.x = 0.62;
   jerseyTorsoPivot.add(collar);
 
-  if (apparel?.rainbowBands && !isHolo) {
-    UCI_RAINBOW_COLORS.forEach((hex, idx) => {
-      const u0 = 0.44 + (idx / 5) * 0.25;
-      const u1 = 0.44 + ((idx + 1) / 5) * 0.25;
-      const bandGeo = buildCurvedTorsoGeometry({
-        sliceStart: u0,
-        sliceEnd: u1,
-        radialInflate: 0.0085,
-        closeEnds: false,
-        includePockets: false,
-      });
-      const bandMat = new THREE.MeshStandardMaterial({
-        color: hex,
-        roughness: 0.44,
-        metalness: 0.08,
-        side: THREE.DoubleSide,
-      });
-      jerseyTorsoPivot.add(new THREE.Mesh(bandGeo, bandMat));
-    });
-  } else {
-    const stripeGeo = buildCurvedTorsoGeometry({
-      sliceStart: 0.5,
-      sliceEnd: 0.6,
-      radialInflate: 0.0082,
-      closeEnds: false,
-      includePockets: false,
-    });
-    jerseyTorsoPivot.add(new THREE.Mesh(stripeGeo, stripeMat));
-  }
-
-  // Lower-back #1 Tour de France race number dossard (player only, non-holo)
-  // Built as a curved dorsal patch outside the 3-pocket lower-back contour (u = 0.14..0.34)
-  if (role === 'player' && !isHolo) {
+  // Lower-back #1 Tour de France race number dossard (World Champion race kit only)
+  if (role === 'player' && isRainbow) {
     const dossardMat = new THREE.MeshStandardMaterial({
       map: getRaceDossardTexture(),
       roughness: 0.72,
@@ -292,7 +417,7 @@ export function buildCyclistApparel(
     const dIdx: number[] = [];
     const uMin = 0.15;
     const uMax = 0.36;
-    const thSpan = 0.42; // radians around dorsal center (theta = PI/2)
+    const thSpan = 0.42;
 
     const pPrev = new THREE.Vector3();
     const pNext = new THREE.Vector3();
@@ -303,7 +428,7 @@ export function buildCyclistApparel(
       new THREE.Vector3(0, 0.245 * u + Math.sin(u * Math.PI) * 0.044, 0.475 * u - Math.sin(u * Math.PI) * 0.012);
 
     for (let r = 0; r <= dRows; r++) {
-      const v = r / dRows; // 0 = bottom (lower back), 1 = top (mid back)
+      const v = r / dRows;
       const u = uMin + (uMax - uMin) * v;
       const center = sp(u);
       pPrev.copy(sp(Math.max(0, u - 0.02)));
@@ -311,15 +436,17 @@ export function buildCyclistApparel(
       tang.subVectors(pNext, pPrev).normalize();
       dors.crossVectors(tang, sideV).normalize();
 
-      const halfX = u < 0.22 ? 0.124 - (u / 0.22) * 0.01 : 0.114 + Math.sin(Math.min(1, ((u - 0.22) / 0.6) / 0.9) * Math.PI * 0.54) * 0.054;
+      const halfX =
+        u < 0.22
+          ? 0.124 - (u / 0.22) * 0.01
+          : 0.114 + Math.sin(Math.min(1, (u - 0.22) / 0.6 / 0.9) * Math.PI * 0.54) * 0.054;
       const pocketSwell = Math.exp(-Math.pow((u - 0.25) / 0.095, 2)) * 0.014;
       const baseDepth = 0.088 + Math.sin(Math.min(1, u / 0.78) * Math.PI * 0.78) * 0.032;
-      const yR = baseDepth * 0.96 + pocketSwell + 0.011; // 5.5mm jersey + 5.5mm proud of pockets
+      const yR = baseDepth * 0.96 + pocketSwell + 0.011;
       const xR = halfX + 0.011;
 
       for (let c = 0; c <= dCols; c++) {
         const uu = c / dCols;
-        // Chase camera behind rider (-Z looking +Z) has +X on viewer LEFT and -X on viewer RIGHT
         const theta = Math.PI * 0.5 + (uu - 0.5) * 2 * thSpan;
         const cosT = Math.cos(theta);
         const sinT = Math.sin(theta);
@@ -334,7 +461,6 @@ export function buildCyclistApparel(
         const b = a + 1;
         const d0 = a + dStride;
         const d1 = d0 + 1;
-        // Outward CCW winding: (-X) x tangent = +dorsalAxis
         dIdx.push(a, b, d0, b, d1, d0);
       }
     }
@@ -363,7 +489,7 @@ export function buildCyclistApparel(
     jerseyTorsoPivot.add(core);
   }
 
-  // --- 2. BIB SHORTS (waist overlap tucked inside jersey, pelvis/glute shell, zero-clip thigh sub-slices) ---
+  // --- 2. BIB SHORTS WITH OUTER-THIGH CHEVRON STRIPES ---
   const shortsPelvisPivot = new THREE.Group();
   shortsPelvisPivot.name = 'shortsPelvisPivot';
   shorts.add(shortsPelvisPivot);
@@ -371,10 +497,11 @@ export function buildCyclistApparel(
   const bibWaistShell = new THREE.Mesh(
     buildCurvedTorsoGeometry({
       sliceStart: 0.0,
-      sliceEnd: 0.14,
-      radialInflate: 0.0038,
+      sliceEnd: 0.18,
+      radialInflate: 0.0042,
       closeEnds: false,
       includePockets: false,
+      colorSample: () => [1, 1, 1],
     }),
     bibMat,
   );
@@ -384,89 +511,153 @@ export function buildCyclistApparel(
 
   const bibPelvisShell = new THREE.Mesh(new THREE.SphereGeometry(0.118, 16, 12), bibMat);
   bibPelvisShell.name = 'bibPelvisShell';
-  bibPelvisShell.scale.set(1.12, 0.88, 1.12);
-  bibPelvisShell.position.set(0, 0.008, 0.006);
+  bibPelvisShell.scale.set(1.34, 0.68, 0.98);
+  bibPelvisShell.position.set(0, 0.012, -0.006);
   bibPelvisShell.castShadow = castShadow;
   shortsPelvisPivot.add(bibPelvisShell);
 
   for (const s of [-1, 1]) {
-    const bibGlute = new THREE.Mesh(new THREE.SphereGeometry(0.084, 14, 12), bibMat);
+    const bibGlute = new THREE.Mesh(new THREE.SphereGeometry(0.076, 14, 12), bibMat);
     bibGlute.name = s === -1 ? 'bibGluteR' : 'bibGluteL';
-    bibGlute.scale.set(0.95, 0.94, 1.04);
-    bibGlute.position.set(s * 0.056, 0.002, -0.02);
+    bibGlute.scale.set(0.98, 0.84, 1.02);
+    bibGlute.position.set(s * 0.068, 0.014, -0.028);
     bibGlute.castShadow = castShadow;
     shortsPelvisPivot.add(bibGlute);
   }
 
-  // --- 3. ARMS: LONG 80% AERO SLEEVES, CUFF BANDS & FINGERLESS GLOVES ---
-  const sleeveGeo = buildCyclistUpperArmGeometry(0.0045, 0, 0.8, false);
-  const sleeveCuffGeo = buildCyclistUpperArmGeometry(0.0053, 0.755, 0.805, false);
-  const gloveMat = isHolo
+  // --- 3. ARMS: MID-BICEP RAGLAN SLEEVES & PEBBLED FINGERLESS GLOVES ---
+  const gloveLeatherMat = isHolo
     ? darkPartMat
     : new THREE.MeshStandardMaterial({
-        color: apparel?.bibHex ?? 0x0f172a,
-        roughness: 0.62,
+        color: 0x222730,
+        roughness: 0.66,
         metalness: 0.08,
+      });
+  const glovePadMat = isHolo
+    ? darkPartMat
+    : new THREE.MeshStandardMaterial({
+        color: 0x2f3642,
+        roughness: 0.58,
+        metalness: 0.1,
       });
 
   const arms: ApparelArmRefs[] = [];
   for (const side of [-1, 1] as const) {
-    const shoulderCap = new THREE.Mesh(new THREE.SphereGeometry(0.049, 14, 10), jerseyMat);
+    const shoulderCapMat = isRainbow ? jerseyMat : new THREE.MeshStandardMaterial({
+      color: isHolo ? 0x38bdf8 : accentHex,
+      roughness: 0.52,
+      metalness: 0.1,
+      side: THREE.DoubleSide,
+    });
+    const shoulderCap = new THREE.Mesh(new THREE.SphereGeometry(0.044, 14, 10), shoulderCapMat);
     shoulderCap.name = side === -1 ? 'jerseyShoulderR' : 'jerseyShoulderL';
-    shoulderCap.scale.set(0.9, 0.94, 1.06);
+    shoulderCap.scale.set(0.92, 0.92, 1.02);
     shoulderCap.castShadow = castShadow;
 
-    const sleeve = new THREE.Mesh(sleeveGeo, jerseyMat);
+    const sleeveColorSampler: SurfaceColorSampler = (t, theta) => {
+      if (isHolo) return [1, 1, 1];
+      if (isRainbow) {
+        if (t >= 0.58) return cRainbow[0];
+        return cBase;
+      }
+      const sinT = Math.sin(theta); // +Z posterior, -Z anterior
+      const inboard = -side * Math.cos(theta);
+      // Crisp cuff band at bottom of mid-bicep sleeve
+      if (t >= 0.57) return cBase;
+      // White raglan gusset tucked cleanly at inner-front armpit; orange over top/outer deltoid dome
+      if (t >= 0 && t < 0.48 && sinT < -0.25 && inboard > 0.1) return cGusset;
+      return cAccent;
+    };
+
+    const sleeve = new THREE.Mesh(
+      buildCyclistUpperArmGeometry(0.0048, -0.15, 0.66, { start: true, end: false }, sleeveColorSampler),
+      jerseyVertexMat,
+    );
     sleeve.name = side === -1 ? 'sleeveRight' : 'sleeveLeft';
     sleeve.castShadow = castShadow;
 
-    const sleeveCuff = new THREE.Mesh(sleeveCuffGeo, stripeMat);
-    sleeveCuff.name = side === -1 ? 'sleeveCuffRight' : 'sleeveCuffLeft';
+    const glove = buildFingerlessGlove(side, gloveLeatherMat, glovePadMat);
 
-    const glove = buildFingerlessGlove(side, gloveMat, stripeMat);
-
-    jersey.add(shoulderCap, sleeve, sleeveCuff);
+    jersey.add(shoulderCap, sleeve);
     gloves.add(glove);
-    arms.push({ side, shoulderCap, sleeve, sleeveCuff, glove });
+    arms.push({ side, shoulderCap, sleeve, glove });
   }
 
-  // --- 4. LEGS: BIB LEGS, GRIPPER BANDS, TALL AERO SOCKS & BOA ROAD SHOES ---
+  // --- 4. LEGS: CHEVRON SHORTS, DUAL-STRIPE SOCKS & DUAL-BOA LACED SHOES ---
   const legs: ApparelLegRefs[] = [];
-  const sockCuffMat = apparel?.rainbowBands && !isHolo ? stripeMat : sockMat;
+  const stripeAccentHex = apparel?.rainbowBands ? 0xef4444 : accentHex;
+  const sockStripeColor = isRainbow ? cRainbow[0] : cBase;
 
   for (const side of [-1, 1] as const) {
-    // Hip socket cap wraps the top end of the bare thigh mesh cleanly across every crank angle
-    const bibHipCap = new THREE.Mesh(new THREE.SphereGeometry(0.088, 14, 12), bibMat);
+    const bibHipCap = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 12), bibMat);
     bibHipCap.name = side === -1 ? 'bibHipCapRight' : 'bibHipCapLeft';
-    bibHipCap.scale.set(0.93, 0.88, 1.09);
+    bibHipCap.scale.set(0.93, 0.82, 1.06);
     bibHipCap.castShadow = castShadow;
 
-    const bibLeg = new THREE.Mesh(buildCyclistThighGeometry(side, 0.0048, -0.03, 0.74, false), bibMat);
+    const bibColorSampler: SurfaceColorSampler = (t, theta) => {
+      if (isHolo || isRainbow) return cBib;
+      const outboard = side * Math.cos(theta);
+      if (outboard < 0.15) return cBib;
+      // Diagonal chevron sweeping down toward outer thigh (CGTrader Slide 1 & 2)
+      const diag = t + outboard * 0.22;
+      if (diag >= 0.5 && diag < 0.555) return cGusset;
+      if (diag >= 0.555 && diag < 0.615) return cAccent;
+      return cBib;
+    };
+
+    const bibLeg = new THREE.Mesh(
+      buildCyclistThighGeometry(side, 0.0052, -0.15, 0.69, { start: true, end: false }, bibColorSampler),
+      bibVertexMat,
+    );
     bibLeg.name = side === -1 ? 'bibShortRight' : 'bibShortLeft';
     bibLeg.castShadow = castShadow;
 
     const bibGripperBand = new THREE.Mesh(
-      buildCyclistThighGeometry(side, 0.0056, 0.685, 0.742, false),
-      frameAccentMat,
+      buildCyclistThighGeometry(side, 0.0056, 0.648, 0.695, false),
+      new THREE.MeshStandardMaterial({
+        color: isHolo ? 0x38bdf8 : stripeAccentHex,
+        roughness: 0.48,
+        metalness: 0.1,
+        side: THREE.DoubleSide,
+      }),
     );
     bibGripperBand.name = side === -1 ? 'bibBandRight' : 'bibBandLeft';
 
-    const sock = new THREE.Mesh(buildCyclistCalfGeometry(side, 0.0038, 0.48, 1.0, false), sockMat);
+    // Mid-calf white athletic socks with two crisp horizontal navy stripes (CGTrader Slide 1 & 2)
+    const sockColorSampler: SurfaceColorSampler = (t) => {
+      if (isHolo) return [1, 1, 1];
+      if ((t >= 0.585 && t <= 0.606) || (t >= 0.625 && t <= 0.646)) {
+        return sockStripeColor;
+      }
+      return cSock;
+    };
+
+    const sock = new THREE.Mesh(
+      buildCyclistCalfGeometry(side, 0.0038, 0.54, 1.0, false, sockColorSampler),
+      sockVertexMat,
+    );
     sock.name = side === -1 ? 'sockRight' : 'sockLeft';
     sock.castShadow = castShadow;
 
-    const sockCuff = new THREE.Mesh(
-      buildCyclistCalfGeometry(side, 0.0044, 0.48, 0.515, false),
-      sockCuffMat,
-    );
-    sockCuff.name = side === -1 ? 'sockCuffRight' : 'sockCuffLeft';
+    // Seamless rounded sock ankle joint & collar bridge plunging cleanly inside shoe collar
+    const sockAnkle = new THREE.Mesh(new THREE.SphereGeometry(0.0318, 14, 12), sockMat);
+    sockAnkle.name = side === -1 ? 'sockAnkleRight' : 'sockAnkleLeft';
+    sockAnkle.scale.set(0.89, 1.14, 1.08);
+    sockAnkle.castShadow = castShadow;
 
-    const shoe = buildProRoadShoe(side, shoeMat, darkPartMat, spokeMat, castShadow);
+    const sockFootBridge = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.0295, 0.0315, 0.038, 14),
+      sockMat,
+    );
+    sockFootBridge.name = side === -1 ? 'sockBridgeRight' : 'sockBridgeLeft';
+    sockFootBridge.scale.set(0.88, 1, 1.06);
+
+    const shoe = buildProRoadShoe(side, shoeMat, darkPartMat, castShadow);
 
     shorts.add(bibHipCap, bibLeg, bibGripperBand);
-    socks.add(sock, sockCuff);
+    socks.add(sock, sockAnkle, sockFootBridge);
     shoes.add(shoe);
-    legs.push({ side, bibHipCap, bibLeg, bibGripperBand, sock, sockCuff, shoe });
+    legs.push({ side, bibHipCap, bibLeg, bibGripperBand, sock, sockAnkle, sockFootBridge, shoe });
   }
 
   return {
@@ -481,6 +672,7 @@ export function buildCyclistApparel(
       eyewear: eyewearGroup,
     },
     jerseyTorsoPivot,
+    jerseyShell,
     shortsPelvisPivot,
     headGearAnchor,
     arms,

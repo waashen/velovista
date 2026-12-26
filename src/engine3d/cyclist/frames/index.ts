@@ -35,6 +35,108 @@ export const FRAME_BUILDERS: Record<BikeFrameStyle, FrameBuilder> = {
 };
 
 /**
+ * Builds a sculpted pro road racing saddle shell authored around local `y = 0`
+ * (`z ∈ [-0.362, -0.098]`, 264 mm long, 142 mm rear sit-bone wing tapering via
+ * smooth S-curve to a 40 mm nose, subtle rear tail kick, central relief channel).
+ */
+function buildRacingSaddleGeometry(): THREE.BufferGeometry {
+  const slices = 22;
+  const radialSegs = 20;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const zMin = -0.362;
+  const zMax = -0.098;
+
+  const sampleProfile = (t: number, theta: number): [number, number, number] => {
+    const z = zMin + (zMax - zMin) * t;
+    // Rounded end caps at rear tail & nose tip without collapsing to zero
+    const endRound = Math.pow(Math.max(0.08, Math.sin(t * Math.PI)), 0.22);
+    // Smooth S-curve width: wide 142mm rear wing (t=0.20) -> 40mm nose (t=0.72..1.0)
+    const wingBlend = Math.exp(-Math.pow((t - 0.2) / 0.22, 2));
+    const noseRamp = 1 - Math.max(0, Math.min(1, (t - 0.16) / 0.54));
+    const halfX = (0.02 + 0.048 * noseRamp * noseRamp + 0.016 * wingBlend) * endRound;
+
+    // Subtle upward tail kick & supportive center cradle
+    const tailKick = Math.pow(Math.max(0, 1 - t / 0.18), 1.8) * 0.013;
+    const noseDip = Math.pow(Math.max(0, (t - 0.72) / 0.28), 1.6) * -0.004;
+    const baseY = tailKick + noseDip;
+
+    const cosT = Math.cos(theta);
+    const sinT = Math.sin(theta);
+    const halfThick = (0.0068 + 0.003 * wingBlend) * endRound;
+
+    let yOff = sinT * halfThick;
+    // Ergonomic central pressure-relief channel along the top deck
+    if (sinT > 0.15 && t > 0.2 && t < 0.74) {
+      const chEnv = Math.sin(((t - 0.2) / 0.54) * Math.PI);
+      const chCenter = Math.exp(-Math.pow(cosT / 0.26, 2));
+      yOff -= chEnv * chCenter * sinT * 0.0045;
+    }
+
+    return [cosT * halfX, baseY + yOff, z];
+  };
+
+  for (let i = 0; i <= slices; i++) {
+    const t = i / slices;
+    for (let j = 0; j <= radialSegs; j++) {
+      const u = j / radialSegs;
+      const theta = u * Math.PI * 2;
+      const [vx, vy, vz] = sampleProfile(t, theta);
+      positions.push(vx, vy, vz);
+      uvs.push(u, t);
+    }
+  }
+
+  const stride = radialSegs + 1;
+  for (let i = 0; i < slices; i++) {
+    for (let j = 0; j < radialSegs; j++) {
+      const a = i * stride + j;
+      const b = a + 1;
+      const c = a + stride;
+      const d = c + 1;
+      // Outward CCW winding: at theta=0 (+X), (b - a) x (c - a) = (+Y) x (+Z) = +X
+      indices.push(a, b, c, b, d, c);
+    }
+  }
+
+  // Rear cap (outward normal -Z)
+  const rearIdx = positions.length / 3;
+  positions.push(0, 0.013, zMin);
+  uvs.push(0.5, 0.5);
+  const rearRing = positions.length / 3;
+  for (let j = 0; j <= radialSegs; j++) {
+    const [vx, vy, vz] = sampleProfile(0, (j / radialSegs) * Math.PI * 2);
+    positions.push(vx, vy, vz);
+    uvs.push(0.5, 0.5);
+  }
+  for (let j = 0; j < radialSegs; j++) {
+    indices.push(rearIdx, rearRing + j + 1, rearRing + j);
+  }
+
+  // Nose cap (outward normal +Z)
+  const noseIdx = positions.length / 3;
+  positions.push(0, -0.004, zMax);
+  uvs.push(0.5, 0.5);
+  const noseRing = positions.length / 3;
+  for (let j = 0; j <= radialSegs; j++) {
+    const [vx, vy, vz] = sampleProfile(1, (j / radialSegs) * Math.PI * 2);
+    positions.push(vx, vy, vz);
+    uvs.push(0.5, 0.5);
+  }
+  for (let j = 0; j < radialSegs; j++) {
+    indices.push(noseIdx, noseRing + j, noseRing + j + 1);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
  * Adds shared bike cockpit, drivetrain, and brake components:
  * sculpted racing saddle + rails, Varia radar taillight, aligned bottle cage
  * (skipped for 'y1rs' which mounts its integrated Elite aero bottle),
@@ -46,27 +148,28 @@ export function buildFrameCockpit(
   vBB: THREE.Vector3,
   frameStyle: BikeFrameStyle = 'aero',
   anchors?: FrameAnchors,
-): { crankGroup: THREE.Group } {
-  const { darkPartMat, rearCarbonMat, tailLightMat, spokeMat, castShadow } = materials;
+): { crankGroup: THREE.Group; pedalR: THREE.Mesh; pedalL: THREE.Mesh } {
+  const { isHolo, darkPartMat, rearCarbonMat, tailLightMat, spokeMat, castShadow } = materials;
 
-  // Sculpted slim racing saddle shell + twin metallic rails + head clamp
-  const saddleCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 0.888, -0.345),
-    new THREE.Vector3(0, 0.882, -0.255),
-    new THREE.Vector3(0, 0.88, -0.155),
-    new THREE.Vector3(0, 0.876, -0.115),
-  ]);
-  const saddleGeo = new THREE.TubeGeometry(saddleCurve, 14, 0.018, 10, false);
-  saddleGeo.scale(3.6, 0.48, 1);
-  const saddle = new THREE.Mesh(saddleGeo, darkPartMat);
+  // Sculpted pro racing saddle placed properly atop the seatpost (y = 0.884m)
+  const saddleMat = isHolo
+    ? darkPartMat
+    : new THREE.MeshStandardMaterial({
+        color: 0x1e2636,
+        roughness: 0.52,
+        metalness: 0.16,
+      });
+  const saddle = new THREE.Mesh(buildRacingSaddleGeometry(), saddleMat);
+  saddle.name = 'bikeSaddle';
+  saddle.position.set(0, 0.884, 0);
   saddle.castShadow = castShadow;
   target.add(saddle);
 
   for (const s of [-1, 1]) {
     target.add(
       buildTubeSegment(
-        new THREE.Vector3(s * 0.022, 0.862, -0.278),
-        new THREE.Vector3(s * 0.022, 0.868, -0.205),
+        new THREE.Vector3(s * 0.022, 0.874, -0.305),
+        new THREE.Vector3(s * 0.022, 0.864, -0.18),
         0.0038,
         0.0038,
         spokeMat,
@@ -75,8 +178,8 @@ export function buildFrameCockpit(
       ),
     );
   }
-  const seatClamp = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.02, 0.04), darkPartMat);
-  seatClamp.position.set(0, 0.865, -0.246);
+  const seatClamp = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.022, 0.044), darkPartMat);
+  seatClamp.position.set(0, 0.866, -0.246);
   target.add(seatClamp);
 
   // Varia-style radar taillight on rear of seatpost
@@ -151,6 +254,7 @@ export function buildFrameCockpit(
   crankGroup.add(crankR);
 
   const pedalR = new THREE.Mesh(pedalSpindleGeo, spokeMat);
+  pedalR.name = 'pedalRight';
   pedalR.position.set(-0.115, 0.172, 0);
   crankGroup.add(pedalR);
 
@@ -159,8 +263,9 @@ export function buildFrameCockpit(
   crankGroup.add(crankL);
 
   const pedalL = new THREE.Mesh(pedalSpindleGeo, spokeMat);
+  pedalL.name = 'pedalLeft';
   pedalL.position.set(0.115, -0.172, 0);
   crankGroup.add(pedalL);
 
-  return { crankGroup };
+  return { crankGroup, pedalR, pedalL };
 }

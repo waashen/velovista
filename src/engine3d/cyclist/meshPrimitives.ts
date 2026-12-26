@@ -117,23 +117,86 @@ export function buildAeroTubeSegment(
   return mesh;
 }
 
+export type SurfaceColorSampler = (t: number, theta: number) => [number, number, number];
+export type MorphDeltaSampler = (t: number, theta: number) => [number, number, number];
+
+/**
+ * Attaches GPU relative morph targets (`position` AND `normal` deltas) so muscles
+ * visibly bulge/shorten on contraction and slim/elongate on stretch with crisp
+ * dynamic lighting at 60 fps and zero CPU buffer re-uploads.
+ */
+function attachRelativeMorphTargets(
+  baseGeo: THREE.BufferGeometry,
+  targetPositions: Float32Array[],
+): void {
+  if (targetPositions.length === 0) return;
+  const basePos = baseGeo.attributes.position as THREE.BufferAttribute;
+  const baseNorm = baseGeo.attributes.normal as THREE.BufferAttribute;
+  const idx = baseGeo.getIndex();
+  const count = basePos.array.length;
+
+  baseGeo.morphTargetsRelative = true;
+  baseGeo.morphAttributes.position = [];
+  baseGeo.morphAttributes.normal = [];
+
+  for (const tPos of targetPositions) {
+    const tmpGeo = new THREE.BufferGeometry();
+    tmpGeo.setAttribute('position', new THREE.BufferAttribute(tPos, 3));
+    if (idx) tmpGeo.setIndex(idx);
+    tmpGeo.computeVertexNormals();
+    const tNorm = tmpGeo.attributes.normal as THREE.BufferAttribute;
+
+    const deltaPos = new Float32Array(count);
+    const deltaNorm = new Float32Array(count);
+    for (let i = 0; i < count; i++) {
+      deltaPos[i] = tPos[i] - basePos.array[i];
+      deltaNorm[i] = tNorm.array[i] - baseNorm.array[i];
+    }
+
+    baseGeo.morphAttributes.position.push(new THREE.Float32BufferAttribute(deltaPos, 3));
+    baseGeo.morphAttributes.normal.push(new THREE.Float32BufferAttribute(deltaNorm, 3));
+    tmpGeo.dispose();
+  }
+}
+
 /**
  * Helper to loft an outward-wound anatomical limb or garment sub-slice
  * (`y ∈ [-0.5 + tStart, -0.5 + tEnd]`, `t ∈ [tStart, tEnd]`).
- * Keeps full anatomical cross-section radii at both ends (zero cone pinching)
+ * Keeps full anatomical cross-section radii at both ends (zero cone pinching),
+ * always emits a vertex `color` attribute for seamless muscle/panel shading,
+ * optionally attaches relative GPU muscle morph targets (`position` + `normal`),
  * and optionally adds separate flat end caps so wall normals stay smooth.
  */
+export type LimbCapOptions = boolean | { start: boolean; end: boolean };
+
 function loftLimb(
   slices: number,
   radialSegs: number,
   sample: (t: number, theta: number) => [number, number],
   tStart: number = 0,
   tEnd: number = 1,
-  closeEnds: boolean = true,
+  closeEnds: LimbCapOptions = true,
+  colorSample?: SurfaceColorSampler,
+  morphSamplers?: MorphDeltaSampler[],
 ): THREE.BufferGeometry {
   const positions: number[] = [];
   const uvs: number[] = [];
+  const colors: number[] = [];
   const indices: number[] = [];
+  const morphCoords: number[][] = (morphSamplers ?? []).map(() => []);
+
+  const pushVertex = (x: number, y: number, z: number, u: number, v: number, t: number, theta: number) => {
+    const [cr, cg, cb] = colorSample ? colorSample(t, theta) : [1, 1, 1];
+    positions.push(x, y, z);
+    uvs.push(u, v);
+    colors.push(cr, cg, cb);
+    if (morphSamplers) {
+      for (let m = 0; m < morphSamplers.length; m++) {
+        const [dx, dy, dz] = morphSamplers[m](t, theta);
+        morphCoords[m].push(x + dx, y + dy, z + dz);
+      }
+    }
+  };
 
   for (let i = 0; i <= slices; i++) {
     const f = i / slices;
@@ -144,8 +207,7 @@ function loftLimb(
       const u = j / radialSegs;
       const theta = u * Math.PI * 2;
       const [x, z] = sample(t, theta);
-      positions.push(x, y, z);
-      uvs.push(u, f);
+      pushVertex(x, y, z, u, f, t, theta);
     }
   }
 
@@ -161,36 +223,37 @@ function loftLimb(
     }
   }
 
-  if (closeEnds) {
-    // Bottom cap (y = -0.5 + tStart, outward normal -Y)
+  const closeStart = typeof closeEnds === 'boolean' ? closeEnds : closeEnds.start;
+  const closeEnd = typeof closeEnds === 'boolean' ? closeEnds : closeEnds.end;
+
+  if (closeStart) {
+    // Bottom / proximal cap (y = -0.5 + tStart, outward normal -Y)
     const botCenterIdx = positions.length / 3;
     const yBot = -0.5 + tStart;
-    positions.push(0, yBot, 0);
-    uvs.push(0.5, 0.5);
+    pushVertex(0, yBot, 0, 0.5, 0.5, tStart, 0);
     const botRingStart = positions.length / 3;
     for (let j = 0; j <= radialSegs; j++) {
       const u = j / radialSegs;
       const theta = u * Math.PI * 2;
       const [x, z] = sample(tStart, theta);
-      positions.push(x, yBot, z);
-      uvs.push(0.5 + Math.cos(theta) * 0.5, 0.5 + Math.sin(theta) * 0.5);
+      pushVertex(x, yBot, z, 0.5 + Math.cos(theta) * 0.5, 0.5 + Math.sin(theta) * 0.5, tStart, theta);
     }
     for (let j = 0; j < radialSegs; j++) {
       indices.push(botCenterIdx, botRingStart + j, botRingStart + j + 1);
     }
+  }
 
-    // Top cap (y = -0.5 + tEnd, outward normal +Y)
+  if (closeEnd) {
+    // Top / distal cap (y = -0.5 + tEnd, outward normal +Y)
     const topCenterIdx = positions.length / 3;
     const yTop = -0.5 + tEnd;
-    positions.push(0, yTop, 0);
-    uvs.push(0.5, 0.5);
+    pushVertex(0, yTop, 0, 0.5, 0.5, tEnd, 0);
     const topRingStart = positions.length / 3;
     for (let j = 0; j <= radialSegs; j++) {
       const u = j / radialSegs;
       const theta = u * Math.PI * 2;
       const [x, z] = sample(tEnd, theta);
-      positions.push(x, yTop, z);
-      uvs.push(0.5 + Math.cos(theta) * 0.5, 0.5 + Math.sin(theta) * 0.5);
+      pushVertex(x, yTop, z, 0.5 + Math.cos(theta) * 0.5, 0.5 + Math.sin(theta) * 0.5, tEnd, theta);
     }
     for (let j = 0; j < radialSegs; j++) {
       indices.push(topCenterIdx, topRingStart + j + 1, topRingStart + j);
@@ -200,26 +263,91 @@ function loftLimb(
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geo.setIndex(indices);
   geo.computeVertexNormals();
+
+  if (morphSamplers && morphSamplers.length > 0) {
+    attachRelativeMorphTargets(
+      geo,
+      morphCoords.map((arr) => new Float32Array(arr)),
+    );
+  }
   return geo;
 }
 
 /**
- * Tour de France sculpted pro cyclist thigh (`y = -0.5` hip -> `+0.5` knee).
- * With `alignLimbBetween`: `-Z` is anterior (Rectus Femoris / VMO), `+Z` is posterior (hamstrings),
- * `+X` is bike-left so `outboard = max(0, side * cosT)` and `inboard = max(0, -side * cosT)`.
- * Passing `[tStart, tEnd]` and `inflate` builds an exact zero-clip bib-short or gripper overlay.
+ * CGTrader-inspired sculpted pro cyclist thigh (`y = -0.5` hip -> `+0.5` knee)
+ * with 2 relative GPU morph targets shared 1:1 with bib shorts:
+ * - Target 0 (`quadContract`): Rectus Femoris / Vastus Lateralis / VMO bulge & shorten proximally
+ * - Target 1 (`hamstringPullAndQuadStretch`): quads slim & stretch distally while hamstrings swell & shorten
  */
 export function buildCyclistThighGeometry(
   side: -1 | 1,
   inflate: number = 0,
   tStart: number = 0,
   tEnd: number = 1,
-  closeEnds: boolean = true,
+  closeEnds: LimbCapOptions = true,
+  colorSample?: SurfaceColorSampler,
 ): THREE.BufferGeometry {
   const span = Math.max(0.01, tEnd - tStart);
   const slices = Math.max(4, Math.round(24 * span));
+  const defaultColor: SurfaceColorSampler =
+    inflate > 0
+      ? () => [1, 1, 1]
+      : (t, theta) => {
+          const cosT = Math.cos(theta);
+          const sinT = Math.sin(theta);
+          const anterior = Math.max(0, -sinT);
+          const outboard = Math.max(0, side * cosT);
+          const inboard = Math.max(0, -side * cosT);
+          const sartoriusGroove =
+            gauss(t, 0.72, 0.16) * gauss(inboard, 0.45, 0.16) * anterior * 0.08;
+          const itGroove = gauss(t, 0.56, 0.24) * gauss(outboard, 0.72, 0.16) * 0.07;
+          const quadPeak =
+            gauss(t, 0.52, 0.22) * Math.pow(anterior, 1.4) * 0.045 +
+            gauss(t, 0.74, 0.11) * inboard * anterior * 0.04;
+          const patellarShadow = gauss(t, 0.94, 0.08) * 0.06;
+          const s = Math.max(0.84, Math.min(1.06, 1 + quadPeak - sartoriusGroove - itGroove - patellarShadow));
+          return [s, s * (1 - (sartoriusGroove + itGroove) * 0.15), s * (1 - (sartoriusGroove + itGroove) * 0.25)];
+        };
+
+  const quadContract: MorphDeltaSampler = (t, theta) => {
+    const cosT = Math.cos(theta);
+    const sinT = Math.sin(theta);
+    const anterior = Math.max(0, -sinT);
+    const posterior = Math.max(0, sinT);
+    const outboard = Math.max(0, side * cosT);
+    const inboard = Math.max(0, -side * cosT);
+    const env = Math.sin(Math.max(0, Math.min(1, t)) * Math.PI);
+
+    const dr =
+      (gauss(t, 0.4, 0.22) * Math.pow(anterior, 1.2) * 0.0115 +
+        gauss(t, 0.44, 0.21) * Math.pow(outboard, 1.3) * 0.009 +
+        gauss(t, 0.73, 0.12) * Math.pow(inboard, 1.1) * Math.pow(anterior, 0.7) * 0.0085 -
+        gauss(t, 0.44, 0.22) * posterior * 0.0025) *
+      env;
+    const dy = -0.024 * gauss(t, 0.48, 0.24) * env * (0.45 + 0.55 * anterior);
+    return [cosT * dr * 0.92, dy, sinT * dr * 1.1];
+  };
+
+  const hamstringPullAndQuadStretch: MorphDeltaSampler = (t, theta) => {
+    const cosT = Math.cos(theta);
+    const sinT = Math.sin(theta);
+    const anterior = Math.max(0, -sinT);
+    const posterior = Math.max(0, sinT);
+    const outboard = Math.max(0, side * cosT);
+    const env = Math.sin(Math.max(0, Math.min(1, t)) * Math.PI);
+
+    const dr =
+      (gauss(t, 0.44, 0.22) * Math.pow(posterior, 1.25) * 0.0095 -
+        gauss(t, 0.46, 0.24) * (anterior * 0.65 + outboard * 0.35) * 0.006) *
+      env;
+    const dy =
+      (0.016 * gauss(t, 0.48, 0.24) * anterior - 0.018 * gauss(t, 0.44, 0.22) * posterior) * env;
+    return [cosT * dr * 0.92, dy, sinT * dr * 1.1];
+  };
+
   return loftLimb(
     slices,
     24,
@@ -231,35 +359,35 @@ export function buildCyclistThighGeometry(
       const outboard = Math.max(0, side * cosT);
       const inboard = Math.max(0, -side * cosT);
 
-      // Athletic taper from hip (0.081m) down to knee (0.046m)
-      const baseR = 0.081 * (1 - t * 0.43) + inflate;
-
-      // Quadriceps / Rectus Femoris anterior sweep
+      const baseR = 0.081 * (1 - Math.max(0, t) * 0.43) + inflate;
       const rectus = gauss(t, 0.42, 0.24) * Math.pow(anterior, 1.4) * 0.012;
-      // Vastus Lateralis bold outer-thigh contour
       const vastusLat = gauss(t, 0.46, 0.22) * Math.pow(outboard, 1.5) * 0.01;
-      // VMO (Vastus Medialis Obliquus) inner-lower teardrop just above the knee
       const vmo = gauss(t, 0.74, 0.13) * Math.pow(inboard, 1.3) * Math.pow(anterior, 0.75) * 0.011;
-      // Hamstrings posterior fullness
       const hamstring = gauss(t, 0.44, 0.24) * Math.pow(posterior, 1.5) * 0.0085;
 
-      const r = baseR + rectus + vastusLat + vmo + hamstring;
-      // Slight athletic lateral compression (deeper front-to-back)
-      const x = cosT * r * 0.92;
-      const z = sinT * r * 1.1;
-      return [x, z];
+      // Smooth hemispherical femoral-head dome when t < 0 (ball-and-socket hip joint!)
+      let domeScale = 1;
+      if (tStart < -0.01 && t < 0.03) {
+        const dT = Math.max(0, Math.min(1, (t - tStart) / (0.03 - tStart)));
+        domeScale = 0.22 + 0.78 * Math.sin(dT * Math.PI * 0.5);
+      }
+
+      const r = (baseR + rectus + vastusLat + vmo + hamstring) * domeScale;
+      return [cosT * r * 0.92, sinT * r * 1.1];
     },
     tStart,
     tEnd,
     closeEnds,
+    colorSample ?? defaultColor,
+    [quadContract, hamstringPullAndQuadStretch],
   );
 }
 
 /**
- * Tour de France sculpted pro cyclist calf (`y = -0.5` knee -> `+0.5` ankle).
- * Straight anterior shin crest (`-Z`) paired with high twin-headed diamond Gastrocnemius
- * (`+Z`, medial lower & fuller, lateral higher) tapering into a corded Achilles tendon.
- * Passing `[tStart, tEnd]` and `inflate` builds an exact zero-clip tall aero sock overlay.
+ * CGTrader-inspired sculpted pro cyclist calf (`y = -0.5` knee -> `+0.5` ankle)
+ * with 2 relative GPU morph targets shared 1:1 with socks:
+ * - Target 0 (`calfContract`): twin Gastrocnemius heads bulge & hike proximally upward, Achilles tightens
+ * - Target 1 (`calfStretch`): Gastrocnemius slims & stretches downward while anterior tibialis swells
  */
 export function buildCyclistCalfGeometry(
   side: -1 | 1,
@@ -267,9 +395,62 @@ export function buildCyclistCalfGeometry(
   tStart: number = 0,
   tEnd: number = 1,
   closeEnds: boolean = true,
+  colorSample?: SurfaceColorSampler,
 ): THREE.BufferGeometry {
   const span = Math.max(0.01, tEnd - tStart);
-  const slices = Math.max(4, Math.round(24 * span));
+  const slices = Math.max(6, Math.round(28 * span));
+  const defaultColor: SurfaceColorSampler =
+    inflate > 0
+      ? () => [1, 1, 1]
+      : (t, theta) => {
+          const cosT = Math.cos(theta);
+          const sinT = Math.sin(theta);
+          const anterior = Math.max(0, -sinT);
+          const posterior = Math.max(0, sinT);
+          const calfSplit = gauss(t, 0.36, 0.14) * Math.pow(posterior, 3.2) * gauss(cosT, 0, 0.22) * 0.1;
+          const achillesBorder =
+            gauss(t, 0.78, 0.16) * posterior * gauss(Math.abs(cosT), 0.45, 0.2) * 0.08;
+          const shinHighlight = gauss(t, 0.45, 0.28) * Math.pow(anterior, 2.2) * 0.045;
+          const calfHighlight = gauss(t, 0.32, 0.14) * posterior * (1 - gauss(cosT, 0, 0.25)) * 0.04;
+          const s = Math.max(0.84, Math.min(1.06, 1 + shinHighlight + calfHighlight - calfSplit - achillesBorder));
+          return [s, s * 0.99, s * 0.97];
+        };
+
+  const calfContract: MorphDeltaSampler = (t, theta) => {
+    const cosT = Math.cos(theta);
+    const sinT = Math.sin(theta);
+    const posterior = Math.max(0, sinT);
+    const outboard = Math.max(0, side * cosT);
+    const inboard = Math.max(0, -side * cosT);
+    const env = Math.sin(Math.max(0, Math.min(1, t)) * Math.PI);
+
+    const gastro =
+      (gauss(t, 0.35, 0.14) * (0.45 + 0.55 * inboard) +
+        gauss(t, 0.28, 0.13) * (0.45 + 0.55 * outboard)) *
+      0.55 *
+      Math.pow(posterior, 1.05) *
+      0.0145;
+    const achilles = t > 0.6 ? -gauss(t, 0.78, 0.14) * 0.0024 : 0;
+    const dr = (gastro + achilles) * env;
+    const dy = -0.028 * gauss(t, 0.34, 0.18) * env * (0.35 + 0.65 * posterior);
+    return [cosT * dr * 0.89, dy, sinT * dr * 1.08];
+  };
+
+  const calfStretch: MorphDeltaSampler = (t, theta) => {
+    const cosT = Math.cos(theta);
+    const sinT = Math.sin(theta);
+    const anterior = Math.max(0, -sinT);
+    const posterior = Math.max(0, sinT);
+    const env = Math.sin(Math.max(0, Math.min(1, t)) * Math.PI);
+
+    const dr =
+      (gauss(t, 0.34, 0.18) * Math.pow(anterior, 1.2) * 0.0042 -
+        gauss(t, 0.34, 0.16) * Math.pow(posterior, 1.1) * 0.0052) *
+      env;
+    const dy = 0.022 * gauss(t, 0.36, 0.18) * env * (0.35 + 0.65 * posterior);
+    return [cosT * dr * 0.89, dy, sinT * dr * 1.04];
+  };
+
   return loftLimb(
     slices,
     24,
@@ -281,25 +462,15 @@ export function buildCyclistCalfGeometry(
       const outboard = Math.max(0, side * cosT);
       const inboard = Math.max(0, -side * cosT);
 
-      // Lean structural taper from knee (0.045m) to ankle (0.0275m)
       const baseR = 0.045 * (1 - t * 0.39);
-
-      // Twin-headed Gastrocnemius calf belly projecting rearward (+Z local)
       const medialHead =
         gauss(t, 0.36, 0.145) * Math.pow(posterior, 1.1) * Math.pow(0.45 + 0.55 * inboard, 1.2) * 0.021;
       const lateralHead =
         gauss(t, 0.29, 0.13) * Math.pow(posterior, 1.1) * Math.pow(0.45 + 0.55 * outboard, 1.2) * 0.017;
-      // Subtle central split groove between the two gastrocnemius heads
       const splitGroove =
         gauss(t, 0.38, 0.12) * Math.pow(posterior, 4) * gauss(cosT, 0, 0.22) * 0.004;
-
-      // Slight medial/lateral ankle malleolus bone contour near t = 0.90
       const malleolus = gauss(t, 0.9, 0.06) * Math.pow(Math.abs(cosT), 2) * 0.003;
-
-      // Keep anterior shin crest crisp and flat/straight
       const shinFlat = anterior > 0.4 ? -anterior * gauss(t, 0.35, 0.25) * 0.003 : 0;
-
-      // Corded Achilles tendon pinch on rear of lower calf (t = 0.62..0.95)
       const achillesPinch =
         t > 0.55 ? gauss(t, 0.78, 0.16) * (1 - posterior * 0.65) * 0.004 : 0;
 
@@ -315,18 +486,50 @@ export function buildCyclistCalfGeometry(
     tStart,
     tEnd,
     closeEnds,
+    colorSample ?? defaultColor,
+    [calfContract, calfStretch],
   );
 }
 
-/** Sculpted pro upper arm with deltoid tie-in & posterior triceps horseshoe (`+Z`). */
+/** Sculpted pro upper arm with deltoid tie-in, bicep & posterior triceps horseshoe (`+Z`) + `armFlex` morph target. */
 export function buildCyclistUpperArmGeometry(
   inflate: number = 0,
   tStart: number = 0,
   tEnd: number = 1,
-  closeEnds: boolean = true,
+  closeEnds: LimbCapOptions = true,
+  colorSample?: SurfaceColorSampler,
 ): THREE.BufferGeometry {
   const span = Math.max(0.01, tEnd - tStart);
-  const slices = Math.max(4, Math.round(16 * span));
+  const slices = Math.max(4, Math.round(18 * span));
+  const defaultColor: SurfaceColorSampler =
+    inflate > 0
+      ? () => [1, 1, 1]
+      : (t, theta) => {
+          const sinT = Math.sin(theta);
+          const cosT = Math.cos(theta);
+          const sulcus = gauss(cosT, 0, 0.18) * gauss(t, 0.5, 0.28) * 0.08;
+          const deltoidPeak = gauss(t, 0.22, 0.15) * (1 - Math.abs(sinT) * 0.4) * 0.04;
+          const tricepsPeak = gauss(t, 0.5, 0.18) * Math.max(0, sinT) * 0.045;
+          const s = Math.max(0.86, Math.min(1.06, 1 + deltoidPeak + tricepsPeak - sulcus));
+          return [s, s * 0.99, s * 0.97];
+        };
+
+  const armFlex: MorphDeltaSampler = (t, theta) => {
+    const cosT = Math.cos(theta);
+    const sinT = Math.sin(theta);
+    const anterior = Math.max(0, -sinT);
+    const posterior = Math.max(0, sinT);
+    const env = Math.sin(Math.max(0, Math.min(1, t)) * Math.PI);
+
+    const dr =
+      (gauss(t, 0.44, 0.18) * Math.pow(anterior, 1.2) * 0.0065 +
+        gauss(t, 0.48, 0.19) * Math.pow(posterior, 1.2) * 0.007 +
+        gauss(t, 0.2, 0.15) * 0.0045) *
+      env;
+    const dy = -0.014 * env;
+    return [cosT * dr * 0.94, dy, sinT * dr * 1.04];
+  };
+
   return loftLimb(
     slices,
     18,
@@ -334,30 +537,69 @@ export function buildCyclistUpperArmGeometry(
       const cosT = Math.cos(theta);
       const sinT = Math.sin(theta);
       const posterior = Math.max(0, sinT);
-      const baseR = 0.046 * (1 - t * 0.26);
+      const anterior = Math.max(0, -sinT);
+      const baseR = 0.046 * (1 - Math.max(0, t) * 0.26);
       const deltoid = gauss(t, 0.18, 0.16) * 0.006;
+      const bicep = gauss(t, 0.46, 0.18) * Math.pow(anterior, 1.3) * 0.004;
       const triceps = gauss(t, 0.5, 0.2) * Math.pow(posterior, 1.4) * 0.0065;
-      const r = baseR + deltoid + triceps + inflate;
+
+      // Smooth hemispherical deltoid dome when t < 0 (ball-and-socket shoulder joint!)
+      let domeScale = 1;
+      if (tStart < -0.01 && t < 0.03) {
+        const dT = Math.max(0, Math.min(1, (t - tStart) / (0.03 - tStart)));
+        domeScale = 0.24 + 0.76 * Math.sin(dT * Math.PI * 0.5);
+      }
+
+      const r = (baseR + deltoid + bicep + triceps + inflate) * domeScale;
       return [cosT * r * 0.94, sinT * r * 1.04];
     },
     tStart,
     tEnd,
     closeEnds,
+    colorSample ?? defaultColor,
+    [armFlex],
   );
 }
 
-/** Sculpted pro forearm: muscular brachioradialis tapering to a flattened oval wrist. */
+/** Sculpted pro forearm: defined brachioradialis/extensor ridge + `forearmFlex` morph target. */
 export function buildCyclistForearmGeometry(inflate: number = 0): THREE.BufferGeometry {
-  return loftLimb(16, 18, (t, theta) => {
+  const defaultColor: SurfaceColorSampler = (t, theta) => {
     const cosT = Math.cos(theta);
     const sinT = Math.sin(theta);
-    const baseR = 0.035 * (1 - t * 0.31);
-    const brachio = gauss(t, 0.26, 0.18) * 0.0055;
-    const r = baseR + brachio + inflate;
-    // Flatten progressively into an athletic oval wrist (t -> 1)
-    const wristFlatten = 1 - t * 0.22;
-    return [cosT * r * (0.96 + t * 0.1), sinT * r * wristFlatten];
-  });
+    const ridge = gauss(t, 0.28, 0.18) * Math.max(0, Math.abs(cosT)) * 0.048;
+    const groove = gauss(t, 0.46, 0.24) * gauss(sinT, 0.15, 0.16) * 0.08;
+    const vein = gauss(t, 0.55, 0.25) * gauss(sinT, -0.55, 0.12) * 0.06;
+    const s = Math.max(0.85, Math.min(1.06, 1 + ridge - groove - vein));
+    return [s, s * 0.99, s * 0.96];
+  };
+
+  const forearmFlex: MorphDeltaSampler = (t, theta) => {
+    const cosT = Math.cos(theta);
+    const sinT = Math.sin(theta);
+    const env = Math.sin(Math.max(0, Math.min(1, t)) * Math.PI);
+    const dr = gauss(t, 0.26, 0.17) * (0.65 + 0.35 * Math.abs(cosT)) * 0.006 * env;
+    const dy = -0.013 * env;
+    return [cosT * dr, dy, sinT * dr * (1 - t * 0.2)];
+  };
+
+  return loftLimb(
+    18,
+    18,
+    (t, theta) => {
+      const cosT = Math.cos(theta);
+      const sinT = Math.sin(theta);
+      const baseR = 0.035 * (1 - t * 0.31);
+      const brachio = gauss(t, 0.26, 0.18) * 0.0058;
+      const r = baseR + brachio + inflate;
+      const wristFlatten = 1 - t * 0.22;
+      return [cosT * r * (0.96 + t * 0.1), sinT * r * wristFlatten];
+    },
+    0,
+    1,
+    true,
+    defaultColor,
+    [forearmFlex],
+  );
 }
 
 /**
@@ -409,6 +651,7 @@ export interface CurvedTorsoOptions {
   radialInflate?: number;
   closeEnds?: boolean;
   includePockets?: boolean;
+  colorSample?: SurfaceColorSampler;
 }
 
 function spinePoint(u: number): THREE.Vector3 {
@@ -422,18 +665,20 @@ function torsoProfile(
   includePockets: boolean,
 ): { halfX: number; dorsalR: number; ventralR: number } {
   let halfX: number;
-  if (u < 0.22) {
-    const t = u / 0.22;
-    halfX = 0.124 - 0.01 * t;
-  } else if (u < 0.82) {
-    // Broad Tour de France shoulder yoke peaking near u = 0.76 (halfX = 0.168m)
-    const t = (u - 0.22) / 0.6;
-    halfX = 0.114 + Math.sin(Math.min(1, t / 0.9) * Math.PI * 0.54) * 0.054;
+  if (u < 0.28) {
+    // True pelvic trochanter breadth (0.156m) tapering smoothly via cosine S-curve to lean 0.115m waist
+    const t = u / 0.28;
+    halfX = 0.115 + 0.041 * (0.5 + 0.5 * Math.cos(t * Math.PI));
+  } else if (u < 0.8) {
+    // Broad athletic shoulder yoke peaking near u = 0.78 (halfX = 0.168m)
+    const t = (u - 0.28) / 0.52;
+    halfX = 0.115 + Math.sin(Math.min(1, t) * Math.PI * 0.5) * 0.053;
   } else {
-    const t = (u - 0.82) / 0.18;
-    halfX = 0.168 - t * t * 0.106;
+    const t = (u - 0.8) / 0.2;
+    halfX = 0.168 - t * t * 0.104;
   }
 
+  const gluteFullness = Math.exp(-Math.pow(u / 0.14, 2)) * 0.016;
   const pocketSwell = includePockets ? Math.exp(-Math.pow((u - 0.25) / 0.095, 2)) * 0.014 : 0;
   const baseDepth =
     u < 0.78
@@ -442,15 +687,184 @@ function torsoProfile(
 
   return {
     halfX,
-    dorsalR: baseDepth * 0.96 + pocketSwell,
+    dorsalR: baseDepth * 0.96 + pocketSwell + gluteFullness,
     ventralR: baseDepth * 0.92,
   };
 }
 
 /**
+ * Shared profile evaluator for adult athletic foot (`inflate = 0`) and pro road
+ * cycling shoe shell (`inflate > 0`). Origin `(0, 0, 0)` sits directly on the
+ * metatarsal ball-of-foot cleat axis; talocrural ankle axis sits at `(0, 0.068, -0.136)`.
+ */
+function loftFootProfile(
+  side: -1 | 1,
+  zMin: number,
+  zMax: number,
+  inflate: number,
+  isShoeShell: boolean,
+): THREE.BufferGeometry {
+  const slices = 26;
+  const radialSegs = 22;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+
+  const sample = (t: number, theta: number): [number, number, number] => {
+    const z = zMin + (zMax - zMin) * t;
+    // Rounded calcaneus heel & sleek rounded road toe tip without collapsing to zero
+    const endRound = Math.pow(Math.max(0.06, Math.sin(t * Math.PI)), isShoeShell ? 0.2 : 0.24);
+
+    // Width profile: narrow heel (29mm) -> sculpted arch (31mm) -> ball (45mm) -> tapered toes
+    const heelW = 0.029 * Math.exp(-Math.pow((t - 0.14) / 0.22, 2));
+    const ballW = 0.045 * Math.exp(-Math.pow((t - 0.67) / 0.26, 2));
+    const archW = 0.03 * Math.exp(-Math.pow((t - 0.36) / 0.22, 2));
+    const halfX = (Math.max(0.022, heelW, archW, ballW) + inflate) * endRound;
+
+    // Slight medial big-toe fullness (-side * x is medial/inboard toward bike centerline)
+    const medialShift = -side * 0.0045 * gauss(t, 0.78, 0.18);
+
+    // Plantar sole line: 6mm heel lift, flat ball contact at z=0 (t≈0.69), gentle 5mm toe rocker
+    const heelLift = Math.pow(Math.max(0, 1 - t / 0.42), 1.5) * 0.007;
+    const toeRocker = Math.pow(Math.max(0, (t - 0.78) / 0.22), 1.8) * 0.0055;
+    const botY = heelLift + toeRocker - (isShoeShell ? 0.001 : 0);
+
+    // Dorsal top profile
+    let topY: number;
+    if (isShoeShell) {
+      // Cupped Achilles heel counter -> low-cut ankle collar dip -> steep aero instep -> sleek toe box
+      const heelCup = 0.068 * Math.exp(-Math.pow(t / 0.14, 2));
+      const collarDip = -0.015 * gauss(t, 0.175, 0.07);
+      const instep = 0.067 * gauss(t, 0.34, 0.22);
+      const forefoot = 0.034 * Math.exp(-Math.pow((t - 0.68) / 0.26, 2));
+      const toeBox = 0.022 * Math.exp(-Math.pow((t - 0.96) / 0.14, 2));
+      topY = Math.max(0.024, heelCup, instep, forefoot, toeBox) + collarDip;
+      // Blend smoothly at ends
+      topY = botY + Math.max(0.016, (topY - botY) * (0.45 + 0.55 * endRound)) + inflate * 0.85;
+    } else {
+      // Bare foot: rises cleanly into talus/ankle neck around t=0.17 (z=-0.136), ramps to toes
+      const ankleNeck = 0.074 * gauss(t, 0.17, 0.12);
+      const instep = 0.062 * gauss(t, 0.35, 0.22);
+      const forefoot = 0.029 * Math.exp(-Math.pow((t - 0.68) / 0.28, 2));
+      const toeEnd = 0.018 * Math.exp(-Math.pow((t - 0.96) / 0.14, 2));
+      topY = botY + Math.max(0.012, (Math.max(ankleNeck, instep, forefoot, toeEnd) - botY) * (0.48 + 0.52 * endRound));
+    }
+
+    const midY = (topY + botY) * 0.5;
+    const halfY = Math.max(0.008, (topY - botY) * 0.5);
+
+    const cosT = Math.cos(theta);
+    const sinT = Math.sin(theta);
+
+    // Flatten plantar sole crisply while keeping upper dorsal arch rounded
+    const yShape = sinT < 0 ? -Math.pow(-sinT, 0.52) : Math.pow(sinT, 0.82);
+    // Subtle medial plantar arch lift (inboard side = -side * cosT > 0)
+    const archLift =
+      sinT < -0.2 && -side * cosT > 0.2 ? gauss(t, 0.44, 0.16) * (-side * cosT) * 0.0065 : 0;
+
+    // Subtle ankle malleolus contour on bare foot around t = 0.17
+    const malleolus =
+      !isShoeShell && Math.abs(cosT) > 0.6 ? gauss(t, 0.17, 0.06) * Math.abs(cosT) * 0.003 : 0;
+
+    return [
+      medialShift + cosT * (halfX + malleolus),
+      midY + yShape * halfY + archLift,
+      z,
+    ];
+  };
+
+  for (let i = 0; i <= slices; i++) {
+    const t = i / slices;
+    for (let j = 0; j <= radialSegs; j++) {
+      const u = j / radialSegs;
+      const theta = u * Math.PI * 2;
+      const [vx, vy, vz] = sample(t, theta);
+      positions.push(vx, vy, vz);
+      uvs.push(u, t);
+      if (isShoeShell) {
+        colors.push(1, 1, 1);
+      } else {
+        const shade = 0.96 + 0.04 * Math.sin(theta) - 0.05 * gauss(t, 0.17, 0.08) * (1 - Math.abs(Math.cos(theta)));
+        colors.push(shade, shade * 0.99, shade * 0.97);
+      }
+    }
+  }
+
+  const stride = radialSegs + 1;
+  for (let i = 0; i < slices; i++) {
+    for (let j = 0; j < radialSegs; j++) {
+      const a = i * stride + j;
+      const b = a + 1;
+      const c = a + stride;
+      const d = c + 1;
+      // Outward CCW winding: at theta=0 (+X), (b - a) x (c - a) = (+Y) x (+Z) = +X
+      indices.push(a, b, c, b, d, c);
+    }
+  }
+
+  // Rear heel cap (outward normal -Z)
+  const rearCenterIdx = positions.length / 3;
+  positions.push(0, 0.032, zMin);
+  uvs.push(0.5, 0.5);
+  colors.push(1, 1, 1);
+  const rearRingStart = positions.length / 3;
+  for (let j = 0; j <= radialSegs; j++) {
+    const [vx, vy, vz] = sample(0, (j / radialSegs) * Math.PI * 2);
+    positions.push(vx, vy, vz);
+    uvs.push(0.5, 0.5);
+    colors.push(1, 1, 1);
+  }
+  for (let j = 0; j < radialSegs; j++) {
+    indices.push(rearCenterIdx, rearRingStart + j + 1, rearRingStart + j);
+  }
+
+  // Front toe cap (outward normal +Z)
+  const frontCenterIdx = positions.length / 3;
+  positions.push(-side * 0.004, 0.016, zMax);
+  uvs.push(0.5, 0.5);
+  colors.push(1, 1, 1);
+  const frontRingStart = positions.length / 3;
+  for (let j = 0; j <= radialSegs; j++) {
+    const [vx, vy, vz] = sample(1, (j / radialSegs) * Math.PI * 2);
+    positions.push(vx, vy, vz);
+    uvs.push(0.5, 0.5);
+    colors.push(1, 1, 1);
+  }
+  for (let j = 0; j < radialSegs; j++) {
+    indices.push(frontCenterIdx, frontRingStart + j, frontRingStart + j + 1);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Full 260 mm sculpted bare anatomical adult foot (`z ∈ [-0.180, +0.080]`),
+ * ball-of-foot cleat origin at `(0, 0, 0)`, ankle joint center at `(0, 0.068, -0.136)`.
+ */
+export function buildAnatomicalFootGeometry(side: -1 | 1): THREE.BufferGeometry {
+  return loftFootProfile(side, -0.18, 0.08, 0, false);
+}
+
+/**
+ * Full 270 mm sculpted pro carbon road shoe shell (`z ∈ [-0.186, +0.084]`,
+ * `+4.5 mm` clearance outside bare foot) with cupped Achilles heel counter,
+ * low-cut ankle collar, steeply ramped aero instep, and asymmetric forefoot.
+ */
+export function buildRoadShoeShellGeometry(side: -1 | 1): THREE.BufferGeometry {
+  return loftFootProfile(side, -0.186, 0.084, 0.0045, true);
+}
+
+/**
  * Generates a parametrically lofted, smoothly arched pro cyclist torso in `torsoGroup` space,
- * featuring central thoracic spinal groove, scapular/latissimus contours, and optional
- * 3-pocket lower-back jersey swell (`includePockets: true` for jersey, `false` for bare body).
+ * featuring central thoracic spinal groove, scapular/latissimus contours, pectoral shelf,
+ * optional waist compression creases & 3-pocket lower-back swell, and vertex `color` shading.
  */
 export function buildCurvedTorsoGeometry(options: CurvedTorsoOptions = {}): THREE.BufferGeometry {
   const {
@@ -459,13 +873,15 @@ export function buildCurvedTorsoGeometry(options: CurvedTorsoOptions = {}): THRE
     radialInflate = 0,
     closeEnds = true,
     includePockets = false,
+    colorSample,
   } = options;
   const span = Math.max(0.01, sliceEnd - sliceStart);
-  const slices = Math.max(6, Math.round(24 * span));
-  const radialSegs = 28;
+  const slices = Math.max(8, Math.round(28 * span));
+  const radialSegs = 32;
 
   const positions: number[] = [];
   const uvs: number[] = [];
+  const colors: number[] = [];
   const indices: number[] = [];
 
   const tangent = new THREE.Vector3();
@@ -473,6 +889,19 @@ export function buildCurvedTorsoGeometry(options: CurvedTorsoOptions = {}): THRE
   const dorsalAxis = new THREE.Vector3();
   const pPrev = new THREE.Vector3();
   const pNext = new THREE.Vector3();
+
+  const defaultTorsoColor: SurfaceColorSampler = (u, theta) => {
+    const cosT = Math.cos(theta);
+    const sinT = Math.sin(theta);
+    const spinalShadow = sinT > 0 ? gauss(u, 0.64, 0.18) * gauss(cosT, 0, 0.18) * sinT * 0.08 : 0;
+    const sternumShadow =
+      sinT < 0 ? gauss(u, 0.68, 0.15) * gauss(cosT, 0, 0.16) * -sinT * 0.075 : 0;
+    const pecHighlight =
+      sinT < 0 ? gauss(u, 0.68, 0.12) * gauss(Math.abs(cosT), 0.44, 0.22) * -sinT * 0.04 : 0;
+    const s = Math.max(0.86, Math.min(1.05, 1 + pecHighlight - spinalShadow - sternumShadow));
+    return [s, s * 0.99, s * 0.98];
+  };
+  const sampleColor = colorSample ?? defaultTorsoColor;
 
   const sampleTorsoRing = (u: number, theta: number): [number, number, number] => {
     const center = spinePoint(u);
@@ -486,6 +915,7 @@ export function buildCurvedTorsoGeometry(options: CurvedTorsoOptions = {}): THRE
     const sinT = Math.sin(theta);
 
     let extraDorsal = 0;
+    let extraVentral = 0;
     if (sinT > 0) {
       const dorsalMask = Math.pow(sinT, 2);
       // Central thoracic spinal groove (u = 0.45..0.84)
@@ -496,10 +926,21 @@ export function buildCurvedTorsoGeometry(options: CurvedTorsoOptions = {}): THRE
       if (includePockets) {
         extraDorsal -= gauss(u, 0.26, 0.075) * gauss(Math.abs(cosT), 0.28, 0.07) * dorsalMask * 0.003;
       }
+    } else {
+      // Athletic pectoral shelf & subtle sternum midline cleft (CGTrader Slide 12)
+      const ventralMask = Math.pow(-sinT, 1.5);
+      extraVentral += gauss(u, 0.69, 0.13) * gauss(Math.abs(cosT), 0.44, 0.24) * ventralMask * 0.0085;
+      extraVentral -= gauss(u, 0.69, 0.14) * gauss(cosT, 0, 0.16) * ventralMask * 0.0042;
+      // Subtle horizontal waist fabric compression creases on jersey (u = 0.10..0.34)
+      if (radialInflate > 0.002 && u >= 0.1 && u <= 0.36) {
+        const env = Math.sin(((u - 0.1) / 0.26) * Math.PI);
+        extraVentral += Math.sin(u * Math.PI * 24) * env * ventralMask * 0.0011;
+      }
     }
 
     const xR = prof.halfX + radialInflate;
-    const yR = (sinT >= 0 ? prof.dorsalR + extraDorsal : prof.ventralR) + radialInflate;
+    const yR =
+      (sinT >= 0 ? prof.dorsalR + extraDorsal : prof.ventralR + extraVentral) + radialInflate;
 
     return [
       center.x + cosT * xR,
@@ -508,14 +949,35 @@ export function buildCurvedTorsoGeometry(options: CurvedTorsoOptions = {}): THRE
     ];
   };
 
+  const breathPositions: number[] = [];
+  const enableBreathMorph = sliceEnd > 0.5;
+  const pushTorsoVertex = (u: number, theta: number, f: number, useUVDisk: boolean = false) => {
+    const [vx, vy, vz] = sampleTorsoRing(u, theta);
+    const [cr, cg, cb] = sampleColor(u, theta);
+    positions.push(vx, vy, vz);
+    uvs.push(useUVDisk ? 0.5 + Math.cos(theta) * 0.5 : theta / (Math.PI * 2), useUVDisk ? 0.5 + Math.sin(theta) * 0.5 : f);
+    colors.push(cr, cg, cb);
+
+    if (enableBreathMorph) {
+      const cosT = Math.cos(theta);
+      const sinT = Math.sin(theta);
+      const ribEnv = gauss(u, 0.58, 0.2);
+      const dx = cosT * 0.0055 * ribEnv;
+      const dR = (sinT >= 0 ? 0.0035 : 0.0055) * ribEnv;
+      breathPositions.push(
+        vx + dx,
+        vy + dorsalAxis.y * sinT * dR,
+        vz + dorsalAxis.z * sinT * dR,
+      );
+    }
+  };
+
   for (let i = 0; i <= slices; i++) {
     const f = i / slices;
     const u = sliceStart + (sliceEnd - sliceStart) * f;
     for (let j = 0; j <= radialSegs; j++) {
       const theta = (j / radialSegs) * Math.PI * 2;
-      const [vx, vy, vz] = sampleTorsoRing(u, theta);
-      positions.push(vx, vy, vz);
-      uvs.push(j / radialSegs, f);
+      pushTorsoVertex(u, theta, f, false);
     }
   }
 
@@ -535,14 +997,14 @@ export function buildCurvedTorsoGeometry(options: CurvedTorsoOptions = {}): THRE
     // Bottom cap (outward normal -tangent)
     const botCenter = spinePoint(sliceStart);
     const botCenterIdx = positions.length / 3;
+    const [bcr, bcg, bcb] = sampleColor(sliceStart, 0);
     positions.push(botCenter.x, botCenter.y, botCenter.z);
     uvs.push(0.5, 0.5);
+    colors.push(bcr, bcg, bcb);
+    if (enableBreathMorph) breathPositions.push(botCenter.x, botCenter.y, botCenter.z);
     const botRingStart = positions.length / 3;
     for (let j = 0; j <= radialSegs; j++) {
-      const theta = (j / radialSegs) * Math.PI * 2;
-      const [vx, vy, vz] = sampleTorsoRing(sliceStart, theta);
-      positions.push(vx, vy, vz);
-      uvs.push(0.5 + Math.cos(theta) * 0.5, 0.5 + Math.sin(theta) * 0.5);
+      pushTorsoVertex(sliceStart, (j / radialSegs) * Math.PI * 2, 0, true);
     }
     for (let j = 0; j < radialSegs; j++) {
       indices.push(botCenterIdx, botRingStart + j + 1, botRingStart + j);
@@ -551,14 +1013,14 @@ export function buildCurvedTorsoGeometry(options: CurvedTorsoOptions = {}): THRE
     // Top cap (outward normal +tangent)
     const topCenter = spinePoint(sliceEnd);
     const topCenterIdx = positions.length / 3;
+    const [tcr, tcg, tcb] = sampleColor(sliceEnd, 0);
     positions.push(topCenter.x, topCenter.y, topCenter.z);
     uvs.push(0.5, 0.5);
+    colors.push(tcr, tcg, tcb);
+    if (enableBreathMorph) breathPositions.push(topCenter.x, topCenter.y, topCenter.z);
     const topRingStart = positions.length / 3;
     for (let j = 0; j <= radialSegs; j++) {
-      const theta = (j / radialSegs) * Math.PI * 2;
-      const [vx, vy, vz] = sampleTorsoRing(sliceEnd, theta);
-      positions.push(vx, vy, vz);
-      uvs.push(0.5 + Math.cos(theta) * 0.5, 0.5 + Math.sin(theta) * 0.5);
+      pushTorsoVertex(sliceEnd, (j / radialSegs) * Math.PI * 2, 1, true);
     }
     for (let j = 0; j < radialSegs; j++) {
       indices.push(topCenterIdx, topRingStart + j, topRingStart + j + 1);
@@ -568,7 +1030,12 @@ export function buildCurvedTorsoGeometry(options: CurvedTorsoOptions = {}): THRE
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geo.setIndex(indices);
   geo.computeVertexNormals();
+
+  if (enableBreathMorph) {
+    attachRelativeMorphTargets(geo, [new Float32Array(breathPositions)]);
+  }
   return geo;
 }
