@@ -7,7 +7,8 @@ import type {
   VideoSourceConfig,
 } from '../../types/ride';
 import { YOUTUBE_POV_PRESETS } from '../../data/presets';
-import { extractYouTubeVideoId, parseGpxToRoute } from '../../services/physicsEngine';
+import { extractYouTubeVideoId } from '../../services/videoSync';
+import { parseGpxToRoute } from '../../services/routeEngine';
 
 interface RouteVideoModalProps {
   open: boolean;
@@ -20,6 +21,8 @@ interface RouteVideoModalProps {
   onSelectVideoSource: (src: VideoSourceConfig) => void;
   baseVideoWatts: number;
   onChangeBaseVideoWatts: (w: number) => void;
+  unlinkVideoSpeedFromPower: boolean;
+  onChangeUnlinkVideoSpeed: (unlinked: boolean) => void;
   ghostStyle: GhostVisualStyle;
   onChangeGhostStyle: (style: GhostVisualStyle) => void;
   customModelName: string | null;
@@ -38,6 +41,8 @@ export function RouteVideoModal({
   onSelectVideoSource,
   baseVideoWatts,
   onChangeBaseVideoWatts,
+  unlinkVideoSpeedFromPower,
+  onChangeUnlinkVideoSpeed,
   ghostStyle,
   onChangeGhostStyle,
   customModelName,
@@ -66,6 +71,7 @@ export function RouteVideoModal({
     setErrorMsg(null);
     const url = URL.createObjectURL(file);
     onSelectVideoSource({ kind: 'local', objectUrl: url, fileName: file.name });
+    onClose();
   };
 
   const handleLoadGpx = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -89,6 +95,7 @@ export function RouteVideoModal({
     }
     setErrorMsg(null);
     onSelectVideoSource({ kind: 'youtube', videoId: id, title: 'Custom YouTube POV' });
+    onClose();
   };
 
   const themes: Array<{ id: ScenicTheme; label: string; desc: string }> = [
@@ -272,21 +279,47 @@ export function RouteVideoModal({
               </button>
             </div>
             <div className="preset-links">
-              {YOUTUBE_POV_PRESETS.map((p) => (
-                <button
-                  key={p.videoId}
-                  className="preset-link-chip"
-                  onClick={() =>
-                    onSelectVideoSource({ kind: 'youtube', videoId: p.videoId, title: p.title })
-                  }
-                >
-                  {p.title}
-                </button>
-              ))}
+              {YOUTUBE_POV_PRESETS.map((p) => {
+                const isActive =
+                  videoSource.kind === 'youtube' && videoSource.videoId === p.videoId;
+                return (
+                  <button
+                    key={p.videoId}
+                    type="button"
+                    className={`preset-link-chip ${isActive ? 'active' : ''}`}
+                    onClick={() => {
+                      setErrorMsg(null);
+                      setYtInput(`https://www.youtube.com/watch?v=${p.videoId}`);
+                      onSelectVideoSource({
+                        kind: 'youtube',
+                        videoId: p.videoId,
+                        title: p.title,
+                      });
+                      onClose();
+                    }}
+                  >
+                    {p.title}
+                  </button>
+                );
+              })}
             </div>
+            {videoSource.kind === 'youtube' && (
+              <span className="muted-tip">
+                Active: {videoSource.title ?? videoSource.videoId}
+              </span>
+            )}
           </div>
 
-          <label className="slider-row compact-top">
+          <label className="checkbox-row compact-top">
+            <input
+              type="checkbox"
+              checked={unlinkVideoSpeedFromPower}
+              onChange={(e) => onChangeUnlinkVideoSpeed(e.target.checked)}
+            />
+            <span>Do not link playback speed with power (play video at constant 1.0x speed)</span>
+          </label>
+
+          <label className={`slider-row compact-top ${unlinkVideoSpeedFromPower ? 'disabled' : ''}`}>
             <div className="slider-labels">
               <span>Video Base Speed Reference (watts that play video at 1.0x speed)</span>
               <strong className="mono">{baseVideoWatts} W</strong>
@@ -296,6 +329,7 @@ export function RouteVideoModal({
               min={100}
               max={320}
               step={5}
+              disabled={unlinkVideoSpeedFromPower}
               value={baseVideoWatts}
               onChange={(e) => onChangeBaseVideoWatts(Number(e.target.value))}
             />

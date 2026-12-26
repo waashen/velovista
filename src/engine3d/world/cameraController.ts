@@ -1,0 +1,74 @@
+import * as THREE from 'three';
+import type { CameraViewMode } from '../../types/ride';
+
+export interface CameraRigState {
+  camPos: THREE.Vector3;
+  camLook: THREE.Vector3;
+  targetCamPos: THREE.Vector3;
+  targetCamLook: THREE.Vector3;
+}
+
+export interface UpdateStageCameraParams {
+  cameraMode: CameraViewMode;
+  dt: number;
+  playerLaneX: number;
+  backWorldX: number;
+  backWorldY: number;
+  aheadWorldX: number;
+  aheadWorldY: number;
+}
+
+export function createCameraRigState(
+  initialPos: THREE.Vector3 = new THREE.Vector3(1.25, 2.25, -4.55),
+  initialLook: THREE.Vector3 = new THREE.Vector3(0.81, 1.15, 10),
+): CameraRigState {
+  return {
+    camPos: initialPos.clone(),
+    camLook: initialLook.clone(),
+    targetCamPos: initialPos.clone(),
+    targetCamLook: initialLook.clone(),
+  };
+}
+
+/**
+ * Updates a spring-damped multi-angle stage camera matching MyWhoosh / Zwift viewpoints:
+ * 'chase', 'pov', 'side', and 'drone'.
+ */
+export function updateStageCamera(
+  camera: THREE.PerspectiveCamera,
+  state: CameraRigState,
+  params: UpdateStageCameraParams,
+): void {
+  const {
+    cameraMode,
+    dt,
+    playerLaneX,
+    backWorldX,
+    backWorldY,
+    aheadWorldX,
+    aheadWorldY,
+  } = params;
+
+  const { camPos, camLook, targetCamPos, targetCamLook } = state;
+
+  if (cameraMode === 'chase') {
+    targetCamPos.set(backWorldX + playerLaneX, backWorldY + 2.25, -4.55);
+    targetCamLook.set(aheadWorldX + playerLaneX * 0.65, aheadWorldY + 1.15, 10);
+  } else if (cameraMode === 'pov') {
+    targetCamPos.set(playerLaneX, 1.48, 0.28);
+    targetCamLook.set(aheadWorldX + playerLaneX * 0.5, aheadWorldY + 1.25, 14);
+  } else if (cameraMode === 'side') {
+    targetCamPos.set(playerLaneX + 4.35, 1.75, 1.2);
+    targetCamLook.set(playerLaneX, 0.95, 0.2);
+  } else {
+    // drone
+    targetCamPos.set(backWorldX + playerLaneX - 6.8, backWorldY + 7.2, -9.5);
+    targetCamLook.set(aheadWorldX * 0.5 + playerLaneX * 0.5, 1.0, 4.5);
+  }
+
+  const damp = cameraMode === 'pov' ? 1 : Math.min(1, dt * 6.5);
+  camPos.lerp(targetCamPos, damp);
+  camLook.lerp(targetCamLook, damp);
+  camera.position.copy(camPos);
+  camera.lookAt(camLook);
+}

@@ -1,0 +1,59 @@
+import * as THREE from 'three';
+
+const TEXTURE_KEYS = [
+  'map',
+  'normalMap',
+  'roughnessMap',
+  'metalnessMap',
+  'emissiveMap',
+  'aoMap',
+  'alphaMap',
+] as const;
+
+/**
+ * Recursively disposes all unique BufferGeometries, Materials, and non-shared
+ * Textures attached to an Object3D subtree.
+ */
+export function disposeObject3D(root: THREE.Object3D): void {
+  const geometries = new Set<THREE.BufferGeometry>();
+  const materials = new Set<THREE.Material>();
+  const textures = new Set<THREE.Texture>();
+
+  root.traverse((obj) => {
+    const withGeo = obj as { geometry?: unknown };
+    if (withGeo.geometry instanceof THREE.BufferGeometry) {
+      geometries.add(withGeo.geometry);
+    }
+
+    const withMat = obj as { material?: unknown };
+    if (Array.isArray(withMat.material)) {
+      for (const m of withMat.material) {
+        if (m instanceof THREE.Material) {
+          materials.add(m);
+        }
+      }
+    } else if (withMat.material instanceof THREE.Material) {
+      materials.add(withMat.material);
+    }
+  });
+
+  for (const mat of materials) {
+    const record = mat as unknown as Record<string, unknown>;
+    for (const key of TEXTURE_KEYS) {
+      const value = record[key];
+      if (value instanceof THREE.Texture && value.userData?.shared !== true) {
+        textures.add(value);
+      }
+    }
+  }
+
+  for (const tex of textures) {
+    tex.dispose();
+  }
+  for (const mat of materials) {
+    mat.dispose();
+  }
+  for (const geo of geometries) {
+    geo.dispose();
+  }
+}

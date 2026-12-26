@@ -1,0 +1,181 @@
+import * as THREE from 'three';
+import type { WheelsetStyle } from '../../types/ride';
+import { WHEEL_OUTER_RADIUS_M } from '../textures/tireTextures';
+
+const TIRE_TUBE_RADIUS_M = 0.025;
+const TIRE_TORUS_RADIUS_M = WHEEL_OUTER_RADIUS_M - TIRE_TUBE_RADIUS_M; // 0.314
+
+/**
+ * Builds an articulated 3D road wheel supporting shallow climbing, staggered SES 4.5,
+ * carbon tri-spoke, and 60mm deep-section aero profiles.
+ */
+export function buildAeroWheel(
+  tireMat: THREE.Material,
+  rimMat: THREE.Material,
+  accentRimMat: THREE.Material,
+  spokeMat: THREE.Material,
+  hubMat: THREE.Material,
+  isRear: boolean,
+  castShadow: boolean,
+  name: string,
+  wheelStyle: WheelsetStyle = 'deep60',
+): THREE.Group {
+  const g = new THREE.Group();
+  g.name = name;
+
+  // Tire in (Y, Z) plane: rotate torus around Y by 90 deg
+  const tireGeo = new THREE.TorusGeometry(TIRE_TORUS_RADIUS_M, TIRE_TUBE_RADIUS_M, 14, 44);
+  tireGeo.rotateY(Math.PI / 2);
+  const tire = new THREE.Mesh(tireGeo, tireMat);
+  tire.castShadow = castShadow;
+  g.add(tire);
+
+  if (wheelStyle === 'shallow32') {
+    // Shallow 32mm lightweight climbing rim + 7 twin-paired spokes
+    const rimGeo = new THREE.TorusGeometry(0.294, 0.014, 10, 44);
+    rimGeo.rotateY(Math.PI / 2);
+    rimGeo.scale(0.55, 1, 1);
+    const rim = new THREE.Mesh(rimGeo, rimMat);
+    rim.castShadow = castShadow;
+    g.add(rim);
+
+    const decalGeo = new THREE.TorusGeometry(0.294, 0.0155, 8, 16, Math.PI * 0.4);
+    decalGeo.rotateY(Math.PI / 2);
+    decalGeo.scale(0.6, 1, 1);
+    for (let d = 0; d < 2; d++) {
+      const decal = new THREE.Mesh(decalGeo, accentRimMat);
+      decal.rotation.x = d * Math.PI;
+      g.add(decal);
+    }
+
+    const spokeGeo = new THREE.CylinderGeometry(0.0028, 0.0028, 0.292, 5);
+    for (let i = 0; i < 7; i++) {
+      const baseAngle = (i / 7) * Math.PI * 2;
+      for (const pairOff of [-0.04, 0.04]) {
+        const a = baseAngle + pairOff;
+        const spoke = new THREE.Mesh(spokeGeo, spokeMat);
+        spoke.position.set(0, Math.cos(a) * 0.146, Math.sin(a) * 0.146);
+        spoke.rotation.x = a;
+        g.add(spoke);
+      }
+    }
+  } else if (wheelStyle === 'ses45') {
+    // ENVE SES 4.5 staggered depth: 50mm front / 56mm rear + dual decals + 6 twin-paired spokes
+    const rimR = isRear ? 0.28 : 0.284;
+    const rimTube = isRear ? 0.025 : 0.022;
+    const rimGeo = new THREE.TorusGeometry(rimR, rimTube, 12, 44);
+    rimGeo.rotateY(Math.PI / 2);
+    rimGeo.scale(0.44, 1, 1);
+    const rim = new THREE.Mesh(rimGeo, rimMat);
+    rim.castShadow = castShadow;
+    g.add(rim);
+
+    const decalGeo = new THREE.TorusGeometry(rimR, rimTube + 0.0022, 10, 16, Math.PI * 0.4);
+    decalGeo.rotateY(Math.PI / 2);
+    decalGeo.scale(0.48, 1, 1);
+    for (let d = 0; d < 2; d++) {
+      const decal = new THREE.Mesh(decalGeo, accentRimMat);
+      decal.rotation.x = d * Math.PI;
+      g.add(decal);
+    }
+
+    const spokeLen = rimR - 0.006;
+    const spokeGeo = new THREE.CylinderGeometry(0.0032, 0.0032, spokeLen, 5);
+    for (let i = 0; i < 6; i++) {
+      const baseAngle = (i / 6) * Math.PI * 2;
+      for (const pairOff of [-0.042, 0.042]) {
+        const a = baseAngle + pairOff;
+        const spoke = new THREE.Mesh(spokeGeo, spokeMat);
+        spoke.position.set(0, Math.cos(a) * (spokeLen * 0.5), Math.sin(a) * (spokeLen * 0.5));
+        spoke.rotation.x = a;
+        g.add(spoke);
+      }
+    }
+  } else if (wheelStyle === 'trispoke') {
+    // Deep aero rim + 3 sculpted carbon aero blades (120° apart)
+    const rimGeo = new THREE.TorusGeometry(0.278, 0.026, 12, 44);
+    rimGeo.rotateY(Math.PI / 2);
+    rimGeo.scale(0.45, 1, 1);
+    const rim = new THREE.Mesh(rimGeo, rimMat);
+    rim.castShadow = castShadow;
+    g.add(rim);
+
+    const decalGeo = new THREE.TorusGeometry(0.278, 0.0285, 10, 16, Math.PI * 0.38);
+    decalGeo.rotateY(Math.PI / 2);
+    decalGeo.scale(0.49, 1, 1);
+    for (let d = 0; d < 3; d++) {
+      const decal = new THREE.Mesh(decalGeo, accentRimMat);
+      decal.rotation.x = (d / 3) * Math.PI * 2;
+      g.add(decal);
+    }
+
+    const bladeGeo = new THREE.BoxGeometry(0.012, 0.285, 0.052);
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2;
+      const blade = new THREE.Mesh(bladeGeo, rimMat);
+      blade.position.set(0, Math.cos(a) * 0.142, Math.sin(a) * 0.142);
+      blade.rotation.x = a;
+      blade.castShadow = castShadow;
+      g.add(blade);
+    }
+  } else {
+    // Default 60mm deep-section aero carbon rim + dual 72° rim graphics + 5 twin-paired spokes
+    const rimGeo = new THREE.TorusGeometry(0.278, 0.026, 12, 44);
+    rimGeo.rotateY(Math.PI / 2);
+    rimGeo.scale(0.42, 1, 1);
+    const rim = new THREE.Mesh(rimGeo, rimMat);
+    rim.castShadow = castShadow;
+    g.add(rim);
+
+    const decalArc = Math.PI * 0.4;
+    const decalGeo = new THREE.TorusGeometry(0.278, 0.0285, 10, 16, decalArc);
+    decalGeo.rotateY(Math.PI / 2);
+    decalGeo.scale(0.46, 1, 1);
+    for (let d = 0; d < 2; d++) {
+      const decal = new THREE.Mesh(decalGeo, accentRimMat);
+      decal.rotation.x = d * Math.PI;
+      g.add(decal);
+    }
+
+    const spokeGeo = new THREE.CylinderGeometry(0.0038, 0.0038, 0.275, 5);
+    for (let i = 0; i < 5; i++) {
+      const baseAngle = (i / 5) * Math.PI * 2;
+      for (const pairOff of [-0.05, 0.05]) {
+        const a = baseAngle + pairOff;
+        const spoke = new THREE.Mesh(spokeGeo, spokeMat);
+        spoke.position.set(0, Math.cos(a) * 0.138, Math.sin(a) * 0.138);
+        spoke.rotation.x = a;
+        g.add(spoke);
+      }
+    }
+  }
+
+  // Prominent silver Presta valve stem
+  const valveGeo = new THREE.CylinderGeometry(0.0035, 0.0035, 0.055, 6);
+  const valve = new THREE.Mesh(valveGeo, spokeMat);
+  valve.position.set(0, 0.235, 0);
+  g.add(valve);
+
+  // Hub
+  const hubGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.095, 12);
+  hubGeo.rotateZ(Math.PI / 2);
+  g.add(new THREE.Mesh(hubGeo, hubMat));
+
+  // Left disc brake rotor (+X is physical left side when facing +Z)
+  const rotorGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.004, 18);
+  rotorGeo.rotateZ(Math.PI / 2);
+  const rotor = new THREE.Mesh(rotorGeo, spokeMat);
+  rotor.position.x = 0.048;
+  g.add(rotor);
+
+  // Right rear cassette (-X is physical right drive side when facing +Z)
+  if (isRear) {
+    const cassGeo = new THREE.CylinderGeometry(0.03, 0.056, 0.028, 16);
+    cassGeo.rotateZ(Math.PI / 2);
+    const cass = new THREE.Mesh(cassGeo, spokeMat);
+    cass.position.x = -0.042;
+    g.add(cass);
+  }
+
+  return g;
+}

@@ -26,6 +26,8 @@ export interface RoutePoint {
   distanceM: number;
   elevationM: number;
   gradePct: number;
+  lat?: number;
+  lon?: number;
 }
 
 export interface RouteSegment {
@@ -88,6 +90,8 @@ export interface RideSample {
   powerW: number;
   cadenceRpm: number;
   heartRateBpm: number | null;
+  lat?: number;
+  lon?: number;
 }
 
 export interface RideSummary {
@@ -116,8 +120,62 @@ export interface RiderSettings {
   bikeWeightKg: number;
   trainerDifficultyPct: number;
   baseVideoWatts: number;
+  unlinkVideoSpeedFromPower?: boolean;
 }
 
 export interface SegmentBestRecord {
   [segmentId: string]: number;
+}
+
+export type BikeFrameStyle = 'aero' | 'climber' | 'tron' | 'y1rs';
+
+export type WheelsetStyle = 'deep60' | 'shallow32' | 'trispoke' | 'ses45';
+
+export interface BikeCatalogItem {
+  id: string;
+  name: string;
+  tagline: string;
+  badge: string;
+  frameStyle: BikeFrameStyle;
+  primaryHex: number;
+  secondaryHex?: number;
+  accentHex: number;
+  metalness: number;
+  roughness: number;
+  emissiveIntensity?: number;
+  rainbowStripes?: boolean;
+}
+
+export interface WheelsetCatalogItem {
+  id: string;
+  name: string;
+  tagline: string;
+  badge: string;
+  wheelStyle: WheelsetStyle;
+  rimHex: number;
+  decalHex: number;
+  spokeHex: number;
+  emissiveIntensity: number;
+  tireVariant: 'black' | 'tan';
+}
+
+export interface ApparelCatalogItem {
+  id: string;
+  name: string;
+  tagline: string;
+  badge: string;
+  jerseyHex: number;
+  stripeHex: number;
+  bibHex: number;
+  helmetHex: number;
+  sockHex: number;
+  shoeHex: number;
+  visorHex: number;
+  rainbowBands?: boolean;
+}
+
+export interface RiderLoadout {
+  bikeId: string;
+  wheelsetId: string;
+  apparelId: string;
 }

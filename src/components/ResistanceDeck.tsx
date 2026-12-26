@@ -1,7 +1,7 @@
 import { Minus, Plus, SlidersHorizontal, Zap } from 'lucide-react';
 import type { ControlMode, WorkoutDefinition } from '../types/ride';
-import { ZONE_PRESETS } from '../data/presets';
-import { getPowerZone } from '../services/physicsEngine';
+import { ZONE_PRESETS, getPowerZone } from '../services/powerZones';
+import { getWorkoutStepAt } from '../services/workoutEngine';
 
 interface ResistanceDeckProps {
   mode: ControlMode;
@@ -42,31 +42,19 @@ export function ResistanceDeck({
 }: ResistanceDeckProps) {
   const zone = getPowerZone(ergTargetWatts, ftpWatts);
 
-  // Compute active workout block info
-  let currentBlockInfo: {
-    label: string;
-    remainingSec: number;
-    progress: number;
-    nextLabel: string | null;
-  } | null = null;
-
-  if (activeWorkout) {
-    let cursor = 0;
-    for (let i = 0; i < activeWorkout.blocks.length; i++) {
-      const b = activeWorkout.blocks[i];
-      if (workoutElapsedSec < cursor + b.durationSec) {
-        const into = workoutElapsedSec - cursor;
-        currentBlockInfo = {
-          label: b.label,
-          remainingSec: Math.max(0, Math.ceil(b.durationSec - into)),
-          progress: Math.min(1, into / Math.max(1, b.durationSec)),
-          nextLabel: activeWorkout.blocks[i + 1]?.label ?? 'Finish',
-        };
-        break;
-      }
-      cursor += b.durationSec;
-    }
-  }
+  const activeStep = activeWorkout ? getWorkoutStepAt(activeWorkout, workoutElapsedSec) : null;
+  const currentBlockInfo =
+    activeStep && !activeStep.isComplete
+      ? {
+          label: activeStep.block.label,
+          remainingSec: Math.ceil(activeStep.blockRemainingSec),
+          progress: Math.min(
+            1,
+            activeStep.blockElapsedSec / Math.max(1, activeStep.block.durationSec),
+          ),
+          nextLabel: activeWorkout?.blocks[activeStep.blockIndex + 1]?.label ?? 'Finish',
+        }
+      : null;
 
   const fmtSec = (s: number) => {
     const m = Math.floor(s / 60);

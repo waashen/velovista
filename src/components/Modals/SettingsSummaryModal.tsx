@@ -1,38 +1,21 @@
 import { Download, History, RotateCcw, Settings, Trash2, X } from 'lucide-react';
-import type { RideSummary, RiderSettings } from '../../types/ride';
-import { exportRideToTcx } from '../../services/physicsEngine';
+import type { RideSummary, RiderSettings, RouteDefinition } from '../../types/ride';
+import type { SettingsModalTab } from '../../types/ui';
+import { ACTIVITY_EXPORTERS, downloadActivityExport } from '../../services/exporters';
+import { formatClock } from '../../utils/format';
 
 interface SettingsSummaryModalProps {
   open: boolean;
   onClose: () => void;
-  tab: 'settings' | 'history' | 'summary';
-  onTabChange: (t: 'settings' | 'history' | 'summary') => void;
+  tab: SettingsModalTab;
+  onTabChange: (t: SettingsModalTab) => void;
   settings: RiderSettings;
   onUpdateSettings: (next: RiderSettings) => void;
   history: RideSummary[];
+  routes?: RouteDefinition[];
   latestSummary: RideSummary | null;
   onClearHistory: () => void;
   onStartNewRide: () => void;
-}
-
-function downloadTcx(summary: RideSummary) {
-  const xml = exportRideToTcx(summary.samples, summary);
-  const blob = new Blob([xml], { type: 'application/vnd.garmin.tcx+xml' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `velovista-${summary.routeId}-${summary.startedAtIso.slice(0, 10)}.tcx`;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
-function fmtDuration(sec: number): string {
-  const h = Math.floor(sec / 3600);
-  const m = Math.floor((sec % 3600) / 60);
-  const s = Math.floor(sec % 60);
-  return h > 0
-    ? `${h}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`
-    : `${m}:${s.toString().padStart(2, '0')}`;
 }
 
 export function SettingsSummaryModal({
@@ -43,6 +26,7 @@ export function SettingsSummaryModal({
   settings,
   onUpdateSettings,
   history,
+  routes,
   latestSummary,
   onClearHistory,
   onStartNewRide,
@@ -51,7 +35,12 @@ export function SettingsSummaryModal({
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-panel wide glass-card" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="modal-panel wide glass-card"
+        role="dialog"
+        aria-modal="true"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="modal-header">
           <div className="tab-strip">
             {latestSummary && (
@@ -86,7 +75,7 @@ export function SettingsSummaryModal({
             <div className="summary-grid">
               <div className="sum-stat">
                 <span>Duration</span>
-                <strong className="mono">{fmtDuration(latestSummary.durationSec)}</strong>
+                <strong className="mono">{formatClock(latestSummary.durationSec)}</strong>
               </div>
               <div className="sum-stat">
                 <span>Distance</span>
@@ -109,10 +98,17 @@ export function SettingsSummaryModal({
                 <strong className="mono text-amber">+{latestSummary.xpEarned}</strong>
               </div>
             </div>
-            <div className="inline-row compact-top">
-              <button className="btn btn-primary" onClick={() => downloadTcx(latestSummary)}>
-                <Download size={16} /> Download .TCX (Strava / Garmin)
-              </button>
+            <div className="inline-row compact-top" style={{ flexWrap: 'wrap' }}>
+              {ACTIVITY_EXPORTERS.map((exp, idx) => (
+                <button
+                  key={exp.id}
+                  className={`btn ${idx === 0 ? 'btn-primary' : 'btn-outline'}`}
+                  onClick={() => downloadActivityExport(exp.id, latestSummary, routes)}
+                >
+                  <Download size={16} /> Download {exp.label}
+                  {exp.primary ? ' · Recommended' : ''}
+                </button>
+              ))}
               <button
                 className="btn btn-outline"
                 onClick={() => {
@@ -123,6 +119,10 @@ export function SettingsSummaryModal({
                 <RotateCcw size={16} /> Start New Ride
               </button>
             </div>
+            <p className="muted-tip compact-top">
+              <strong>.FIT</strong> includes the native <code>virtual_activity</code> flag — shows
+              your GPS map on Strava &amp; Garmin without affecting real-world outdoor leaderboards.
+            </p>
           </div>
         )}
 
@@ -204,7 +204,9 @@ export function SettingsSummaryModal({
         {tab === 'history' && (
           <div className="modal-section">
             {history.length === 0 ? (
-              <p className="muted-tip">No saved rides yet. Finish a ride to export a Strava-ready .TCX file.</p>
+              <p className="muted-tip">
+                No saved rides yet. Finish a ride to export a Strava-ready .FIT or .TCX file.
+              </p>
             ) : (
               <>
                 <div className="history-list">
@@ -213,13 +215,21 @@ export function SettingsSummaryModal({
                       <div>
                         <div className="device-name">{item.routeName}</div>
                         <div className="device-status mono">
-                          {item.startedAtIso.slice(0, 10)} · {fmtDuration(item.durationSec)} ·{' '}
+                          {item.startedAtIso.slice(0, 10)} · {formatClock(item.durationSec)} ·{' '}
                           {(item.distanceM / 1000).toFixed(2)} km · Avg {item.avgPowerW}W
                         </div>
                       </div>
-                      <button className="btn btn-outline btn-sm" onClick={() => downloadTcx(item)}>
-                        <Download size={14} /> .TCX
-                      </button>
+                      <div className="ctrl-btns">
+                        {ACTIVITY_EXPORTERS.map((exp, idx) => (
+                          <button
+                            key={exp.id}
+                            className={`btn ${idx === 0 ? 'btn-primary' : 'btn-outline'} btn-sm`}
+                            onClick={() => downloadActivityExport(exp.id, item, routes)}
+                          >
+                            {idx === 0 && <Download size={14} />} .{exp.extension.toUpperCase()}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -234,3 +244,5 @@ export function SettingsSummaryModal({
     </div>
   );
 }
+
+export default SettingsSummaryModal;

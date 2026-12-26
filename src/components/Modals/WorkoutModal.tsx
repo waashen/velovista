@@ -1,7 +1,7 @@
 import { Activity, Play, X } from 'lucide-react';
 import type { WorkoutDefinition } from '../../types/ride';
 import { BUILT_IN_WORKOUTS } from '../../data/presets';
-import { getPowerZone } from '../../services/physicsEngine';
+import { getPowerZone } from '../../services/powerZones';
 
 interface WorkoutModalProps {
   open: boolean;

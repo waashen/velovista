@@ -1,0 +1,94 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { RouteDefinition, VideoSourceConfig } from '../types/ride';
+import { BUILT_IN_ROUTES } from '../data/presets';
+
+export interface CustomModelAsset {
+  url: string;
+  fileName: string;
+}
+
+function revokeIfBlobUrl(url: string | null | undefined) {
+  if (url && url.startsWith('blob:')) {
+    URL.revokeObjectURL(url);
+  }
+}
+
+export function useRouteMedia() {
+  const [routes, setRoutes] = useState<RouteDefinition[]>(BUILT_IN_ROUTES);
+  const [activeRoute, setActiveRouteState] = useState<RouteDefinition>(BUILT_IN_ROUTES[0]);
+  const [videoSource, setVideoSource] = useState<VideoSourceConfig>({
+    kind: 'procedural',
+    theme: 'alpine',
+  });
+  const [customModel, setCustomModel] = useState<CustomModelAsset | null>(null);
+
+  const videoBlobUrlRef = useRef<string | null>(null);
+  const customModelUrlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const nextUrl = videoSource.kind === 'local' ? videoSource.objectUrl : null;
+    const prevUrl = videoBlobUrlRef.current;
+    if (prevUrl && prevUrl !== nextUrl) {
+      revokeIfBlobUrl(prevUrl);
+    }
+    videoBlobUrlRef.current = nextUrl;
+  }, [videoSource]);
+
+  useEffect(() => {
+    const nextUrl = customModel?.url ?? null;
+    const prevUrl = customModelUrlRef.current;
+    if (prevUrl && prevUrl !== nextUrl) {
+      revokeIfBlobUrl(prevUrl);
+    }
+    customModelUrlRef.current = nextUrl;
+  }, [customModel]);
+
+  useEffect(() => {
+    return () => {
+      revokeIfBlobUrl(videoBlobUrlRef.current);
+      videoBlobUrlRef.current = null;
+      revokeIfBlobUrl(customModelUrlRef.current);
+      customModelUrlRef.current = null;
+    };
+  }, []);
+
+  const setActiveRoute = useCallback((route: RouteDefinition) => {
+    setActiveRouteState(route);
+    setVideoSource((prev) =>
+      prev.kind === 'procedural' ? { kind: 'procedural', theme: route.theme } : prev,
+    );
+  }, []);
+
+  const addGpxRoute = useCallback(
+    (newRoute: RouteDefinition) => {
+      setRoutes((prev) => [newRoute, ...prev]);
+      setActiveRoute(newRoute);
+    },
+    [setActiveRoute],
+  );
+
+  const fallbackToProcedural = useCallback(() => {
+    setVideoSource({ kind: 'procedural', theme: activeRoute.theme });
+  }, [activeRoute.theme]);
+
+  const importCustomModel = useCallback((url: string, fileName: string) => {
+    setCustomModel({ url, fileName });
+  }, []);
+
+  const clearCustomModel = useCallback(() => {
+    setCustomModel(null);
+  }, []);
+
+  return {
+    routes,
+    activeRoute,
+    setActiveRoute,
+    addGpxRoute,
+    videoSource,
+    setVideoSource,
+    fallbackToProcedural,
+    customModel,
+    importCustomModel,
+    clearCustomModel,
+  };
+}

@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import type {
   CameraViewMode,
   GhostVisualStyle,
+  RiderLoadout,
   RouteDefinition,
   VideoSourceConfig,
 } from '../types/ride';
-import { quantizeYouTubeRate } from '../services/physicsEngine';
-import { ThreeRoadStage } from './ThreeRoadStage';
+import { quantizeYouTubeRate } from '../services/videoSync';
+
+const ThreeRoadStage = lazy(() => import('./ThreeRoadStage'));
 
 declare global {
   interface Window {
@@ -18,6 +20,7 @@ declare global {
           playerVars?: Record<string, string | number>;
           events?: {
             onReady?: (e: { target: YTPlayerInstance }) => void;
+            onStateChange?: (e: { data: number; target: YTPlayerInstance }) => void;
             onError?: (e: { data: number }) => void;
           };
         },
@@ -31,6 +34,7 @@ interface YTPlayerInstance {
   playVideo(): void;
   pauseVideo(): void;
   setPlaybackRate(rate: number): void;
+  seekTo?(seconds: number, allowSeekAhead?: boolean): void;
   mute(): void;
   unMute(): void;
   isMuted(): boolean;
@@ -56,9 +60,11 @@ interface VideoStageProps {
   isDrafting: boolean;
   cameraMode: CameraViewMode;
   customModelUrl: string | null;
+  loadout: RiderLoadout;
   isPaused: boolean;
   isMuted: boolean;
   volume: number;
+  suspended?: boolean;
   onFallbackToProcedural?: () => void;
 }
 
@@ -79,9 +85,11 @@ export function VideoStage({
   isDrafting,
   cameraMode,
   customModelUrl,
+  loadout,
   isPaused,
   isMuted,
   volume,
+  suspended,
   onFallbackToProcedural,
 }: VideoStageProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -90,10 +98,16 @@ export function VideoStage({
 
   const ytMountRef = useRef<HTMLDivElement | null>(null);
   const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
-  const ytReadyRef = useRef<boolean>(false);
+  const [ytReady, setYtReady] = useState<boolean>(false);
   const lastYtRateRef = useRef<number>(1);
   const lastYtTimeRef = useRef<number>(0);
   const [ytError, setYtError] = useState<string | null>(null);
+
+  // Keep latest playback/audio props accessible to YT.Player event callbacks without stale closures
+  const livePropsRef = useRef({ isPaused, playbackRate, isMuted, volume });
+  livePropsRef.current = { isPaused, playbackRate, isMuted, volume };
+
+  const activeYoutubeId = source.kind === 'youtube' ? source.videoId : '';
 
   // Sync local <video> mute & volume
   useEffect(() => {
@@ -102,7 +116,7 @@ export function VideoStage({
     videoRef.current.volume = Math.max(0, Math.min(1, volume / 100));
   }, [source.kind, isMuted, volume]);
 
-  // Local <video> playbackRate throttling (200ms interval, 0.03 deadband)
+  // Local <video> playbackRate throttling with trailing update (never drops constant 1.0x snap)
   useEffect(() => {
     if (source.kind !== 'local') return;
     const vid = videoRef.current;
@@ -119,32 +133,46 @@ export function VideoStage({
       return;
     }
 
-    const now = performance.now();
-    if (
-      now - lastRateTimeRef.current >= 200 &&
-      Math.abs(playbackRate - lastRateAppliedRef.current) >= 0.03
-    ) {
-      vid.playbackRate = Math.max(0.2, Math.min(2.5, playbackRate));
-      lastRateAppliedRef.current = playbackRate;
-      lastRateTimeRef.current = now;
-    }
-
     if (vid.paused) {
       vid.play().catch(() => {
         // autoplay may require user click
       });
     }
+
+    const targetRate = Math.max(0.2, Math.min(2.5, playbackRate));
+    if (Math.abs(targetRate - lastRateAppliedRef.current) < 0.03) {
+      return;
+    }
+
+    const applyRate = () => {
+      const clamped = Math.max(0.2, Math.min(2.5, livePropsRef.current.playbackRate));
+      vid.playbackRate = clamped;
+      lastRateAppliedRef.current = clamped;
+      lastRateTimeRef.current = performance.now();
+    };
+
+    const elapsed = performance.now() - lastRateTimeRef.current;
+    if (elapsed >= 200) {
+      applyRate();
+      return;
+    }
+
+    const timer = setTimeout(applyRate, 200 - elapsed);
+    return () => clearTimeout(timer);
   }, [source.kind, playbackRate, isPaused]);
 
   // YouTube IFrame API loader & lifecycle
   useEffect(() => {
-    if (source.kind !== 'youtube') return;
+    if (source.kind !== 'youtube') {
+      setYtReady(false);
+      return;
+    }
     setYtError(null);
+    setYtReady(false);
     let cancelled = false;
 
     const initPlayer = () => {
       if (cancelled || !ytMountRef.current || !window.YT?.Player) return;
-      ytReadyRef.current = false;
       try {
         ytPlayerRef.current?.destroy();
       } catch {
@@ -155,37 +183,58 @@ export function VideoStage({
       const playerEl = document.createElement('div');
       ytMountRef.current.appendChild(playerEl);
 
+      const initial = livePropsRef.current;
+      const origin = typeof window !== 'undefined' ? window.location.origin : undefined;
+
       ytPlayerRef.current = new window.YT.Player(playerEl, {
-        videoId: source.videoId,
+        videoId: activeYoutubeId,
         playerVars: {
-          autoplay: 1,
+          autoplay: initial.isPaused ? 0 : 1,
           controls: 0,
-          mute: isMuted ? 1 : 0,
+          mute: initial.isMuted ? 1 : 0,
           loop: 1,
-          playlist: source.videoId,
+          playlist: activeYoutubeId,
           rel: 0,
           modestbranding: 1,
           playsinline: 1,
+          ...(origin && origin.startsWith('http') ? { origin } : {}),
         },
         events: {
           onReady: (e) => {
-            ytReadyRef.current = true;
+            if (cancelled) return;
+            const live = livePropsRef.current;
             try {
-              e.target.setVolume(volume);
-              if (isMuted) e.target.mute();
+              e.target.setVolume(live.volume);
+              if (live.isMuted) e.target.mute();
               else e.target.unMute();
+              const initialRate = quantizeYouTubeRate(live.playbackRate > 0 ? live.playbackRate : 1);
+              e.target.setPlaybackRate(initialRate);
+              lastYtRateRef.current = initialRate;
+              lastYtTimeRef.current = performance.now();
+              if (!live.isPaused && live.playbackRate > 0) {
+                e.target.playVideo();
+              }
             } catch {
               // ignore
             }
-            if (!isPaused && playbackRate > 0) {
-              e.target.playVideo();
-            } else {
-              e.target.pauseVideo();
+            setYtReady(true);
+          },
+          onStateChange: (e) => {
+            if (cancelled) return;
+            // YT.PlayerState.ENDED === 0: ensure seamless loop restart
+            if (e.data === 0 && !livePropsRef.current.isPaused) {
+              try {
+                e.target.seekTo?.(0, true);
+                e.target.playVideo();
+              } catch {
+                // ignore
+              }
             }
           },
           onError: () => {
+            if (cancelled) return;
             setYtError(
-              'YouTube stream unavailable or embedding disabled. You can switch to the 3D Scenic Road or load a local MP4 file.',
+              'YouTube stream unavailable or embedding disabled. You can switch to the 3D Scenic Road, pick another preset, or load a local MP4 file.',
             );
           },
         },
@@ -210,7 +259,7 @@ export function VideoStage({
 
     return () => {
       cancelled = true;
-      ytReadyRef.current = false;
+      setYtReady(false);
       try {
         ytPlayerRef.current?.destroy();
       } catch {
@@ -218,11 +267,11 @@ export function VideoStage({
       }
       ytPlayerRef.current = null;
     };
-  }, [source.kind, source.kind === 'youtube' ? source.videoId : '']);
+  }, [source.kind, activeYoutubeId]);
 
   // Sync YouTube mute & volume immediately when changed
   useEffect(() => {
-    if (source.kind !== 'youtube' || !ytPlayerRef.current || !ytReadyRef.current) return;
+    if (source.kind !== 'youtube' || !ytPlayerRef.current || !ytReady) return;
     try {
       ytPlayerRef.current.setVolume(volume);
       if (isMuted) ytPlayerRef.current.mute();
@@ -230,54 +279,80 @@ export function VideoStage({
     } catch {
       // ignore if player tearing down
     }
-  }, [source.kind, isMuted, volume]);
+  }, [source.kind, ytReady, isMuted, volume]);
 
-  // YouTube quantized playbackRate sync (800ms throttle)
+  // YouTube quantized playbackRate sync with trailing update (800ms throttle)
   useEffect(() => {
-    if (source.kind !== 'youtube' || !ytPlayerRef.current || !ytReadyRef.current) return;
+    if (source.kind !== 'youtube' || !ytPlayerRef.current || !ytReady) return;
+    const player = ytPlayerRef.current;
+
     try {
       if (isPaused || playbackRate <= 0) {
-        ytPlayerRef.current.pauseVideo();
+        player.pauseVideo();
         return;
       }
-      ytPlayerRef.current.playVideo();
+      player.playVideo();
       if (!isMuted) {
-        ytPlayerRef.current.setVolume(volume);
-        ytPlayerRef.current.unMute();
-      }
-      const now = performance.now();
-      const quantized = quantizeYouTubeRate(playbackRate);
-      if (now - lastYtTimeRef.current >= 800 && quantized !== lastYtRateRef.current) {
-        ytPlayerRef.current.setPlaybackRate(quantized);
-        lastYtRateRef.current = quantized;
-        lastYtTimeRef.current = now;
+        player.setVolume(volume);
+        player.unMute();
       }
     } catch {
-      // Player not ready yet
+      return;
     }
-  }, [source.kind, playbackRate, isPaused, isMuted, volume]);
+
+    const quantized = quantizeYouTubeRate(playbackRate);
+    if (quantized === lastYtRateRef.current) {
+      return;
+    }
+
+    const applyYtRate = () => {
+      try {
+        const live = livePropsRef.current;
+        if (live.isPaused || live.playbackRate <= 0) return;
+        const nextQ = quantizeYouTubeRate(live.playbackRate);
+        player.setPlaybackRate(nextQ);
+        lastYtRateRef.current = nextQ;
+        lastYtTimeRef.current = performance.now();
+      } catch {
+        // Player not ready or tearing down
+      }
+    };
+
+    const elapsed = performance.now() - lastYtTimeRef.current;
+    if (elapsed >= 800) {
+      applyYtRate();
+      return;
+    }
+
+    const timer = setTimeout(applyYtRate, 800 - elapsed);
+    return () => clearTimeout(timer);
+  }, [source.kind, ytReady, playbackRate, isPaused, isMuted, volume]);
 
   return (
     <div className="video-stage">
       {source.kind === 'procedural' && (
-        <ThreeRoadStage
-          route={route}
-          theme={source.theme}
-          distanceM={distanceM}
-          speedKmh={speedKmh}
-          powerW={powerW}
-          cadenceRpm={cadenceRpm}
-          ftpWatts={ftpWatts}
-          ghostDistanceM={ghostDistanceM}
-          ghostSpeedKmh={ghostSpeedKmh}
-          ghostWatts={ghostWatts}
-          ghostEnabled={ghostEnabled}
-          ghostStyle={ghostStyle}
-          isDrafting={isDrafting}
-          cameraMode={cameraMode}
-          customModelUrl={customModelUrl}
-          isPaused={isPaused}
-        />
+        <Suspense fallback={<div className="three-stage-wrap" />}>
+          <ThreeRoadStage
+            route={route}
+            theme={source.theme}
+            distanceM={distanceM}
+            speedKmh={speedKmh}
+            powerW={powerW}
+            cadenceRpm={cadenceRpm}
+            ftpWatts={ftpWatts}
+            ghostDistanceM={ghostDistanceM}
+            ghostSpeedKmh={ghostSpeedKmh}
+            ghostWatts={ghostWatts}
+            ghostEnabled={ghostEnabled}
+            ghostStyle={ghostStyle}
+            isDrafting={isDrafting}
+            cameraMode={cameraMode}
+            customModelUrl={customModelUrl}
+            loadout={loadout}
+            isPaused={isPaused}
+            suspended={suspended}
+          />
+        </Suspense>
       )}
 
       {source.kind === 'local' && (

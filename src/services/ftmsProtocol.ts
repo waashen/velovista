@@ -31,9 +31,10 @@ export interface ParsedCyclingPower {
   crankState?: CrankRevState;
 }
 
-export function clamp(val: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, val));
-}
+import { clamp } from '../utils/math';
+import { computeEffectiveTrainerGrade } from './virtualDrivetrain';
+
+export { clamp, computeEffectiveTrainerGrade };
 
 /**
  * Parses FTMS Indoor Bike Data characteristic (0x2AD2).
@@ -280,18 +281,4 @@ export function encodeTargetResistanceLevel(levelTenths: number): Uint8Array {
   return new Uint8Array([0x04, clamped]);
 }
 
-/**
- * Computes effective trainer resistance grade combining real route slope
- * scaled by trainer difficulty with the 24-speed virtual gear offset.
- * Gear 12 = neutral (0% offset); each step shifts ~0.65% grade.
- */
-export function computeEffectiveTrainerGrade(
-  routeGradePct: number,
-  virtualGear: number,
-  trainerDifficultyPct: number,
-): number {
-  const clampedGear = clamp(Math.round(virtualGear), 1, 24);
-  const gearGradeOffset = (clampedGear - 12) * 0.65;
-  const scaledRoute = routeGradePct * (clamp(trainerDifficultyPct, 0, 100) / 100);
-  return Math.round(clamp(scaledRoute + gearGradeOffset, -10, 20) * 100) / 100;
-}
+

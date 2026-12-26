@@ -1,0 +1,52 @@
+/* Utility Colors & Helpers */
+.text-sky { color: var(--sky); }
+.text-amber { color: var(--amber); }
+.text-emerald { color: var(--emerald); }
+.text-rose { color: var(--rose); }
+.muted { color: var(--text-muted); }
+.muted-sm { color: var(--text-muted); font-size: 12px; }
+.muted-tip { color: var(--text-muted); font-size: 11px; }
+.flex-val { display: inline-flex; align-items: center; gap: 5px; }
+.compact-top { margin-top: 8px; }
+
+/* Responsive adjustments */
+@media (max-width: 1100px) {
+  .bottom-cockpit {
+    grid-template-columns: 240px 1fr 240px;
+  }
+
+  .metric-num {
+    font-size: 42px;
+  }
+
+  .route-grid,
+  .theme-pills {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 860px) {
+  .bottom-cockpit {
+    grid-template-columns: 1fr;
+  }
+
+  .hud-card-left,
+  .hud-card-right,
+  .route-map-card {
+    display: none;
+  }
+
+  .route-expanded-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 760px) {
+  .garage-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .garage-preview-stage {
+    height: 240px;
+  }
+}

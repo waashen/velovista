@@ -1,4 +1,5 @@
 import type { RouteDefinition } from '../types/ride';
+import { resolveRouteDistance } from '../services/routeEngine';
 
 interface ElevationStripProps {
   route: RouteDefinition;
@@ -39,8 +40,8 @@ export function ElevationStrip({
   const toY = (e: number) =>
     padTop + (1 - (e - minEle) / eleSpan) * (height - padTop - padBottom);
 
-  const wrappedRider = ((distanceM % totalD) + totalD) % totalD;
-  const wrappedGhost = ((ghostDistanceM % totalD) + totalD) % totalD;
+  const { effectiveDistanceM: wrappedRider } = resolveRouteDistance(route, distanceM);
+  const { effectiveDistanceM: wrappedGhost } = resolveRouteDistance(route, ghostDistanceM);
 
   const getEleAt = (d: number) => {
     for (let i = 1; i < points.length; i++) {

@@ -1,5 +1,6 @@
 import { Award, Bike, Flame, Minus, Plus, Trophy, Wind } from 'lucide-react';
 import type { RouteSegment } from '../types/ride';
+import type { RideToast } from '../types/ui';
 
 interface GamificationHUDProps {
   ghostEnabled: boolean;
@@ -16,7 +17,7 @@ interface GamificationHUDProps {
   flowCharge: number; // 0..1
   flowMultiplier: number; // 1..5
   rideXp: number;
-  toast: { title: string; subtitle: string; type: 'segment' | 'pb' | 'info' } | null;
+  toast: RideToast | null;
 }
 
 export function GamificationHUD({

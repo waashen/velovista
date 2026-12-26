@@ -1,18 +1,49 @@
 import type { RouteDefinition, RoutePoint, WorkoutDefinition } from '../types/ride';
 
+interface GpsLoopConfig {
+  anchorLat: number;
+  anchorLon: number;
+  loopShape: (p: number) => { u: number; v: number };
+}
+
 function buildRoutePoints(
   totalDistanceM: number,
   profileFn: (progress: number) => number,
-  samples: number = 120,
+  gpsConfig: GpsLoopConfig,
+  samples: number = 160,
 ): { points: RoutePoint[]; elevationGainM: number; maxGradePct: number } {
+  const rawCoords: Array<{ u: number; v: number }> = [];
+  for (let i = 0; i <= samples; i++) {
+    const p = i / samples;
+    rawCoords.push(gpsConfig.loopShape(p));
+  }
+  // Ensure exact loop closure
+  rawCoords[samples] = { ...rawCoords[0] };
+
+  const cumRaw: number[] = [0];
+  for (let i = 1; i <= samples; i++) {
+    const du = rawCoords[i].u - rawCoords[i - 1].u;
+    const dv = rawCoords[i].v - rawCoords[i - 1].v;
+    cumRaw.push(cumRaw[i - 1] + Math.hypot(du, dv));
+  }
+  const totalRaw = Math.max(1e-6, cumRaw[samples]);
+  const scaleM = totalDistanceM / totalRaw;
+  const metersPerDegLat = 111320;
+  const metersPerDegLon = 111320 * Math.cos((gpsConfig.anchorLat * Math.PI) / 180);
+
   const points: RoutePoint[] = [];
   let gain = 0;
   let maxGrade = 0;
 
   for (let i = 0; i <= samples; i++) {
-    const p = i / samples;
+    const p = cumRaw[i] / totalRaw;
     const distanceM = Math.round(p * totalDistanceM);
     const elevationM = Math.round(profileFn(p) * 10) / 10;
+
+    const eastM = (rawCoords[i].u - rawCoords[0].u) * scaleM;
+    const northM = (rawCoords[i].v - rawCoords[0].v) * scaleM;
+    const lat = Math.round((gpsConfig.anchorLat + northM / metersPerDegLat) * 1e6) / 1e6;
+    const lon = Math.round((gpsConfig.anchorLon + eastM / metersPerDegLon) * 1e6) / 1e6;
 
     let gradePct = 0;
     if (i > 0) {
@@ -24,8 +55,12 @@ function buildRoutePoints(
       if (gradePct > maxGrade) maxGrade = gradePct;
     }
 
-    points.push({ distanceM, elevationM, gradePct });
+    points.push({ distanceM, elevationM, gradePct, lat, lon });
   }
+
+  // Exact endpoint closure matching start GPS coordinates
+  points[samples].lat = points[0].lat;
+  points[samples].lon = points[0].lon;
 
   return {
     points,
@@ -34,40 +69,88 @@ function buildRoutePoints(
   };
 }
 
-const alpine = buildRoutePoints(12000, (p) => {
-  // Valley warm-up, meadow rollers, long switchback KOM (0.42–0.72), sweeping descent
-  if (p < 0.22) {
-    return 1180 + p * 80 + Math.sin(p * Math.PI * 16) * 6;
-  }
-  if (p < 0.42) {
-    const t = (p - 0.22) / 0.2;
-    return 1198 + t * 52 + Math.sin(t * Math.PI * 4) * 12;
-  }
-  if (p < 0.72) {
-    const t = (p - 0.42) / 0.3;
-    return 1250 + Math.pow(t, 1.08) * 238 + Math.sin(t * Math.PI * 6) * 9;
-  }
-  const t = (p - 0.72) / 0.28;
-  return 1488 - Math.sin(t * Math.PI * 0.5) * 245;
-});
+const alpine = buildRoutePoints(
+  12000,
+  (p) => {
+    // Valley warm-up, meadow rollers, long switchback KOM (0.42–0.72), sweeping descent
+    if (p < 0.22) {
+      return 1180 + p * 80 + Math.sin(p * Math.PI * 16) * 6;
+    }
+    if (p < 0.42) {
+      const t = (p - 0.22) / 0.2;
+      return 1198 + t * 52 + Math.sin(t * Math.PI * 4) * 12;
+    }
+    if (p < 0.72) {
+      const t = (p - 0.42) / 0.3;
+      return 1250 + Math.pow(t, 1.08) * 238 + Math.sin(t * Math.PI * 6) * 9;
+    }
+    const t = (p - 0.72) / 0.28;
+    return 1488 - Math.sin(t * Math.PI * 0.5) * 245;
+  },
+  {
+    // Swiss Alps — Grimsel / Furka Pass area
+    anchorLat: 46.5615,
+    anchorLon: 8.3375,
+    loopShape: (p) => {
+      const ang = p * Math.PI * 2;
+      const env = Math.pow(Math.sin(Math.PI * p), 2);
+      return {
+        u: Math.sin(ang) * 1.35 + Math.sin(ang * 3) * 0.16 * env,
+        v: (1 - Math.cos(ang)) * 0.9 + Math.sin(ang * 5) * 0.08 * env,
+      };
+    },
+  },
+);
 
-const coastal = buildRoutePoints(10000, (p) => {
-  // Fast undulating ocean cliff rollers & punchy headland kicks
-  const base = 34 + Math.sin(p * Math.PI * 2) * 18;
-  const roller1 = Math.exp(-Math.pow((p - 0.26) / 0.08, 2)) * 46;
-  const roller2 = Math.exp(-Math.pow((p - 0.58) / 0.1, 2)) * 68;
-  const roller3 = Math.exp(-Math.pow((p - 0.84) / 0.07, 2)) * 38;
-  return base + roller1 + roller2 + roller3;
-});
+const coastal = buildRoutePoints(
+  10000,
+  (p) => {
+    // Fast undulating ocean cliff rollers & punchy headland kicks
+    const base = 34 + Math.sin(p * Math.PI * 2) * 18;
+    const roller1 = Math.exp(-Math.pow((p - 0.26) / 0.08, 2)) * 46;
+    const roller2 = Math.exp(-Math.pow((p - 0.58) / 0.1, 2)) * 68;
+    const roller3 = Math.exp(-Math.pow((p - 0.84) / 0.07, 2)) * 38;
+    return base + roller1 + roller2 + roller3;
+  },
+  {
+    // California Highway 1 / Big Sur coastal headlands
+    anchorLat: 36.3712,
+    anchorLon: -121.9015,
+    loopShape: (p) => {
+      const ang = p * Math.PI * 2;
+      const env = Math.pow(Math.sin(Math.PI * p), 2);
+      return {
+        u: (1 - Math.cos(ang)) * 0.68 + Math.sin(ang * 2) * 0.18 * env,
+        v: Math.sin(ang) * 1.65 + Math.sin(ang * 4) * 0.09 * env,
+      };
+    },
+  },
+);
 
-const kyoto = buildRoutePoints(8500, (p) => {
-  // Rhythmic temple climbs, bamboo ridge, lantern valley finish
-  const base = 95;
-  const climb1 = Math.exp(-Math.pow((p - 0.34) / 0.12, 2)) * 88;
-  const climb2 = Math.exp(-Math.pow((p - 0.68) / 0.14, 2)) * 112;
-  const ripples = Math.sin(p * Math.PI * 10) * 8;
-  return base + climb1 + climb2 + ripples;
-});
+const kyoto = buildRoutePoints(
+  8500,
+  (p) => {
+    // Rhythmic temple climbs, bamboo ridge, lantern valley finish
+    const base = 95;
+    const climb1 = Math.exp(-Math.pow((p - 0.34) / 0.12, 2)) * 88;
+    const climb2 = Math.exp(-Math.pow((p - 0.68) / 0.14, 2)) * 112;
+    const ripples = Math.sin(p * Math.PI * 10) * 8;
+    return base + climb1 + climb2 + ripples;
+  },
+  {
+    // Arashiyama / Western Kyoto bamboo foothills
+    anchorLat: 35.017,
+    anchorLon: 135.671,
+    loopShape: (p) => {
+      const ang = p * Math.PI * 2;
+      const env = Math.pow(Math.sin(Math.PI * p), 2);
+      return {
+        u: Math.sin(ang) * 1.15 - Math.sin(ang * 2) * 0.2 * env,
+        v: (1 - Math.cos(ang)) * 1.1 + Math.cos(ang * 3) * 0.11 * env,
+      };
+    },
+  },
+);
 
 export const BUILT_IN_ROUTES: RouteDefinition[] = [
   {
@@ -187,25 +270,21 @@ export const BUILT_IN_WORKOUTS: WorkoutDefinition[] = [
 export const YOUTUBE_POV_PRESETS = [
   {
     title: 'Swiss Alps Scenic Cycling (4K)',
-    videoId: '6g1N9M6g2wU',
-    note: 'Substitute any public cycling POV URL below if embed is restricted.',
+    videoId: 'ZrysTsGd6lM',
+    note: 'Zermatt to the Matterhorn, Switzerland virtual ride.',
   },
   {
     title: 'Dolomites Climb POV',
-    videoId: 'l4p1Y5A_3z0',
-    note: 'Pairs nicely with Alpine Sunrise Pass elevation profile.',
+    videoId: 'a8vp2fljpuo',
+    note: 'Passo Fedaia 4K climb in the Italian Dolomites.',
   },
   {
     title: 'Japan Countryside Ride POV',
-    videoId: 'c1h0s5_kQ8E',
-    note: 'Pairs nicely with Kyoto Bamboo Foothills profile.',
+    videoId: 'AaQuKnZodis',
+    note: 'Japanese countryside morning cycling ride in 4K.',
   },
 ];
 
-export const ZONE_PRESETS = [
-  { key: '1', label: 'Z1', name: 'Recovery', ftpFactor: 0.55, color: '#94a3b8' },
-  { key: '2', label: 'Z2', name: 'Endurance', ftpFactor: 0.7, color: '#3b82f6' },
-  { key: '3', label: 'Z3', name: 'Tempo', ftpFactor: 0.85, color: '#10b981' },
-  { key: '4', label: 'Z4', name: 'Threshold', ftpFactor: 1.0, color: '#f59e0b' },
-  { key: '5', label: 'Z5', name: 'VO2 Max', ftpFactor: 1.15, color: '#f97316' },
-];
+import { ZONE_PRESETS } from '../services/powerZones';
+
+export { ZONE_PRESETS };

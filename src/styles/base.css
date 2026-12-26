@@ -1,0 +1,57 @@
+:root {
+  --bg-dark: #070b12;
+  --glass-bg: rgba(11, 18, 30, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --glass-strong: rgba(10, 16, 28, 0.88);
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+  --sky: #38bdf8;
+  --emerald: #10b981;
+  --amber: #f59e0b;
+  --rose: #fb7185;
+  --radius-lg: 18px;
+  --radius-md: 12px;
+  --radius-sm: 8px;
+
+  /* Stacking layers */
+  --z-stage: 0;
+  --z-tag: 10;
+  --z-hud: 12;
+  --z-map: 13;
+  --z-cockpit: 14;
+  --z-banner: 16;
+  --z-topbar: 20;
+  --z-toast: 25;
+  --z-route-overlay: 28;
+  --z-modal: 50;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-dark);
+  color: var(--text-main);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.mono {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.app-shell {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+}
