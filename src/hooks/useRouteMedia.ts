@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { RouteDefinition, VideoSourceConfig } from '../types/ride';
 import { BUILT_IN_ROUTES } from '../data/presets';
+import { listCustomRoutes, putCustomRoute } from '../core/storage/rideDb';
 
 export interface CustomModelAsset {
   url: string;
@@ -24,6 +25,22 @@ export function useRouteMedia() {
 
   const videoBlobUrlRef = useRef<string | null>(null);
   const customModelUrlRef = useRef<string | null>(null);
+
+  // Hydrate persisted custom GPX routes from IndexedDB
+  useEffect(() => {
+    let active = true;
+    void listCustomRoutes().then((saved) => {
+      if (!active || saved.length === 0) return;
+      setRoutes((prev) => {
+        const existingIds = new Set(prev.map((r) => r.id));
+        const unique = saved.filter((r) => !existingIds.has(r.id));
+        return unique.length > 0 ? [...unique, ...prev] : prev;
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const nextUrl = videoSource.kind === 'local' ? videoSource.objectUrl : null;
@@ -61,8 +78,9 @@ export function useRouteMedia() {
 
   const addGpxRoute = useCallback(
     (newRoute: RouteDefinition) => {
-      setRoutes((prev) => [newRoute, ...prev]);
+      setRoutes((prev) => [newRoute, ...prev.filter((r) => r.id !== newRoute.id)]);
       setActiveRoute(newRoute);
+      void putCustomRoute(newRoute);
     },
     [setActiveRoute],
   );

@@ -4,11 +4,13 @@ import type {
   GhostVisualStyle,
   RouteDefinition,
   ScenicTheme,
+  UnitSystem,
   VideoSourceConfig,
 } from '../../types/ride';
 import { YOUTUBE_POV_PRESETS } from '../../data/presets';
 import { extractYouTubeVideoId } from '../../services/videoSync';
 import { parseGpxToRoute } from '../../services/routeEngine';
+import { formatDistance, formatElevation } from '../../utils/units';
 
 interface RouteVideoModalProps {
   open: boolean;
@@ -28,6 +30,7 @@ interface RouteVideoModalProps {
   customModelName: string | null;
   onImportCustomModel: (url: string, fileName: string) => void;
   onClearCustomModel: () => void;
+  unitSystem?: UnitSystem;
 }
 
 export function RouteVideoModal({
@@ -48,6 +51,7 @@ export function RouteVideoModal({
   customModelName,
   onImportCustomModel,
   onClearCustomModel,
+  unitSystem = 'metric',
 }: RouteVideoModalProps) {
   const [ytInput, setYtInput] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -150,9 +154,9 @@ export function RouteVideoModal({
                   <div className="route-card-title">{r.name}</div>
                   <div className="route-card-sub">{r.subtitle}</div>
                   <div className="route-card-stats mono">
-                    <span>{(r.distanceM / 1000).toFixed(1)} km</span>
+                    <span>{formatDistance(r.distanceM, unitSystem, 1)}</span>
                     <span>•</span>
-                    <span>+{r.elevationGainM} m</span>
+                    <span>+{formatElevation(r.elevationGainM, unitSystem)}</span>
                     <span>•</span>
                     <span>max {r.maxGradePct}%</span>
                   </div>

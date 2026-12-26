@@ -4,6 +4,7 @@ import type {
   RiderLoadout,
   WheelsetCatalogItem,
 } from '../types/ride';
+import { clamp } from '../utils/math';
 
 /**
  * Data-driven starter Garage catalog.
@@ -22,6 +23,8 @@ export const BIKE_CATALOG: BikeCatalogItem[] = [
     metalness: 0.25,
     roughness: 0.18,
     rainbowStripes: true,
+    weightKg: 6.8,
+    cdaDelta: -0.025,
   },
   {
     id: 'velo-sl8',
@@ -33,6 +36,8 @@ export const BIKE_CATALOG: BikeCatalogItem[] = [
     accentHex: 0x38bdf8,
     metalness: 0.65,
     roughness: 0.24,
+    weightKg: 7.2,
+    cdaDelta: -0.015,
   },
   {
     id: 'alpe-sl',
@@ -44,6 +49,8 @@ export const BIKE_CATALOG: BikeCatalogItem[] = [
     accentHex: 0xef4444,
     metalness: 0.22,
     roughness: 0.26,
+    weightKg: 6.5,
+    cdaDelta: 0.005,
   },
   {
     id: 'cyber-z1',
@@ -56,6 +63,8 @@ export const BIKE_CATALOG: BikeCatalogItem[] = [
     metalness: 0.8,
     roughness: 0.16,
     emissiveIntensity: 1.35,
+    weightKg: 7.4,
+    cdaDelta: -0.032,
   },
 ];
 
@@ -71,6 +80,9 @@ export const WHEELSET_CATALOG: WheelsetCatalogItem[] = [
     spokeHex: 0xcbd5e1,
     emissiveIntensity: 0.12,
     tireVariant: 'tan',
+    weightKg: 1.45,
+    cdaDelta: -0.012,
+    crr: 0.0036,
   },
   {
     id: 'aero-60',
@@ -83,6 +95,9 @@ export const WHEELSET_CATALOG: WheelsetCatalogItem[] = [
     spokeHex: 0x94a3b8,
     emissiveIntensity: 0.35,
     tireVariant: 'black',
+    weightKg: 1.58,
+    cdaDelta: -0.016,
+    crr: 0.0038,
   },
   {
     id: 'climb-32-tan',
@@ -95,6 +110,9 @@ export const WHEELSET_CATALOG: WheelsetCatalogItem[] = [
     spokeHex: 0xe2e8f0,
     emissiveIntensity: 0.15,
     tireVariant: 'tan',
+    weightKg: 1.24,
+    cdaDelta: 0.0,
+    crr: 0.0035,
   },
   {
     id: 'pulse-trispoke',
@@ -107,6 +125,9 @@ export const WHEELSET_CATALOG: WheelsetCatalogItem[] = [
     spokeHex: 0x1e293b,
     emissiveIntensity: 1.5,
     tireVariant: 'black',
+    weightKg: 1.65,
+    cdaDelta: -0.022,
+    crr: 0.0039,
   },
 ];
 
@@ -200,4 +221,17 @@ export function resolveLoadout(loadout: RiderLoadout): {
   const apparel =
     APPAREL_CATALOG.find((a) => a.id === loadout.apparelId) ?? APPAREL_CATALOG[0];
   return { bike, wheelset, apparel };
+}
+
+export function resolveLoadoutPhysics(loadout: RiderLoadout): {
+  bikeWeightKg: number;
+  baseCda: number;
+  crr: number;
+} {
+  const { bike, wheelset } = resolveLoadout(loadout);
+  return {
+    bikeWeightKg: Math.round((bike.weightKg + (wheelset.weightKg - 1.45)) * 100) / 100,
+    baseCda: clamp(0.32 + bike.cdaDelta + wheelset.cdaDelta, 0.22, 0.42),
+    crr: wheelset.crr,
+  };
 }

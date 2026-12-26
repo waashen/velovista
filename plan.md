@@ -1,0 +1,189 @@
+# VeloVista Roadmap & Progress Plan
+
+**Current Baseline:** `v1.1.0` (`5a49264`) · **Tests:** 5/5 suites, 40/40 passing · **Live App:** https://waashen.github.io/velovista/
+
+## Product Vision & Signature Highlights
+
+VeloVista is a focused solo indoor smart-trainer platform built around two differentiators that major platforms do not combine:
+
+1. **YouTube During Structured Workouts ("Watch & Train")** — Run full ERG/SIM structured workouts over any YouTube video (race replays, scenic 4K POV, podcasts, films) with minimal unobtrusive HUD, live interval power trace, audio cues, and smooth playback controls.
+2. **Enhanced Biomechanics + Realistic 3D Avatars** — Pair high-fidelity rigged `.glb` (`SkinnedMesh`) avatars with real-time cycling biomechanics (IK, bike-fit parameterization, torque-coupled kinematics, BLE Cycling Dynamics, and optional EMG-style muscle-activation visualization).
+   - **Combined Signature Mode:** Optional 75/25 Split or floating PiP pairing YouTube playback alongside the live 3D Biomechanics Avatar + Muscle Heatmap + slim interval bar.
+
+### Explicit Non-Goals
+- MMO multiplayer servers, live peloton chat, or global mass-start racing infrastructure.
+- Massive open-world fantasy maps (keep scenic 3D routes crisp, compact, and focused).
+
+---
+
+## Target Domain Architecture
+
+Move incrementally from technical folders (`hooks/`, `services/`) to six clear domain boundaries with unidirectional data flow:
+
+```mermaid
+flowchart LR
+    Devices["1. Devices (BLE FTMS, HRM, Simulator)"] --> Session
+    Workouts["4. Workouts (Schema, Parser, Scheduler)"] --> Session
+    Content["5. Content (Bikes, Apparel, Routes, Assets)"] --> Session
+    Content --> Views
+
+    Session["1b. Ride Session & Activity (Clock, State, FIT/TCX, Strava)"] <--> Dynamics["3. Sports Dynamics (Bike Physics + RiderPose)"]
+
+    Session --> Views["2. Stage Views (3D RigAdapter+Skin, 2D Map, YouTube)"]
+    Session --> UI["6. UI Cockpit & Profile (HUD, Garage, IndexedDB)"]
+```
+
+| Domain | Responsibility |
+| --- | --- |
+| **1. Devices** | Web Bluetooth FTMS/CPS/HRM/CSC adapters and the virtual Desk Simulator behind one `DeviceSource` interface. |
+| **1b. Ride Session & Activity** | Pure TS orchestrator owning ride lifecycle (`idle → active → paused → finished`), monotonic clock, 1 Hz recording, crash checkpoints, exporters (`.FIT` VirtualRide, `.TCX`), and direct **Strava** upload. |
+| **2. Stage Views / Rendering** | Independent views consuming `RideFrame` snapshots: Three.js `RigAdapter` + `Skin` (`SkinnedMesh`/procedural), 2D GPS map, and YouTube/MP4 video stage. |
+| **3. Sports Dynamics** | Pure TS math (zero Three.js): longitudinal bike physics + biomechanics solver emitting an abstract `RiderPose` (joint angles, IK targets, cleat ankling, bike sway, muscle contraction `0..1`, breathing). |
+| **4. Workouts** | Declarative JSON schema (`.zwo`/`.erg`/`.mrc` compatible), parser/importer, interval scheduler, ramp/free-ride logic, and training load math (NP/IF/TSS). |
+| **5. Content** | Data-driven bike/wheelset/apparel catalogs (with physical `weightKg` & `cdaDelta`), GPX/route definitions, world themes, and `.glb`/texture assets. |
+| **6. UI Cockpit & Profile** | Thin React shell for HUD, Garage showroom, Workout picker, keyboard shortcuts, user settings (FTP, weight, bike-fit, units), and IndexedDB persistence. |
+
+---
+
+## Phase Status Summary
+
+| Phase | Focus | Status |
+| --- | --- | --- |
+| **Baseline (`v1.1.0`)** | Prototype foundation, Garage, virtual `.FIT`/`.TCX`, separated procedural anatomy | Done |
+| **Phase 1** | Core Trust, Physics Fixes, Metric/Imperial & Domain Architecture | Phase 1A Done (Phase 1B Strava Upload postponed) |
+| **Phase 2** | Enhanced Biomechanics & Realistic Avatars *(Highlight #2)* | Not Started |
+| **Phase 3** | "Watch & Train" YouTube Workouts & Analytics *(Highlight #1)* | Not Started |
+
+---
+
+## Baseline (`v1.1.0`) — Shipped
+
+- [x] Web Bluetooth FTMS (`0x1826`), CPS (`0x1818`), and HRM (`0x180D`) parsing with 24-speed virtual shifting and ERG target control (`src/services/ftmsProtocol.ts`, `src/services/trainerBluetooth.ts`).
+- [x] Binary `.FIT` (`sport=2`, `sub_sport=58` VirtualRide) and GPS `.TCX` export (`src/services/exporters/`).
+- [x] Interactive 3D Garage turntable with 4 bikes (including Colnago Y1Rs WC), 4 wheelsets, 5 apparel kits, and 5-posture switcher (`src/components/Modals/GarageModal.tsx`, `src/data/garageCatalog.ts`).
+- [x] Strictly separated procedural `rig.body` vs `rig.apparel`, 3D 2-bone arm/leg IK, cleat ankling, sculpted saddle, dual-BOA road shoes, and GPU relative muscle/breathing morphs (`src/engine3d/cyclist/`).
+- [x] Live 2D GPS route minimap overlay (`src/components/RouteMapOverlay.tsx`) and deterministic 3D scenery pooling.
+- [x] Basic YouTube + ERG coexistence with `1.0x` playback speed unlink toggle (`src/components/VideoStage.tsx`).
+- [x] Modular code structure (`ARCHITECTURE.md`) with 40/40 passing Vitest tests.
+
+---
+
+## Phase 1 — Core Trust, Physics Fixes & Domain Architecture
+
+*Goal: Make every ride rock-solid on real smart trainers, eliminate silent data loss, fix physics disconnects, and put the clean domain boundaries in place before building flagship features.*
+
+### Domain Refactor
+- [x] Extract pure TypeScript `RideSession` class out of `src/hooks/useRideSimulation.ts` (decoupling simulation clock, state machine, recording, and ghost/segments from React).
+- [x] Define unified `DeviceSource` interface in `Devices` (`src/core/devices/types.ts`) covering BLE trainer, HRM, and simulation parameters.
+
+### Hardware & BLE Trust
+- [x] Fix FTMS + CPS dual-service subscription collision so CPS never overwrites direct FTMS cadence (`src/services/trainerBluetooth.ts`).
+- [x] Parse FTMS Control Point (`0x2AD9`) `0x80` response indications and read supported power/resistance ranges (`0x2AD6`, `0x2AD8`), plus bridged FTMS HR (`0x2AD2` Bit 9).
+- [x] Add stale-telemetry dropout watchdog (clear phantom watts/cadence/HR on silent stall) and HR strap auto-reconnect.
+
+### Recording & Persistence Durability
+- [x] Remove the 2-hour (`7200` sample) silent cap in `src/core/session/RideSession.ts`.
+- [x] Migrate ride history samples and custom GPX routes from `localStorage` to **IndexedDB** (`src/core/storage/rideDb.ts`) with JSON backup/import and per-ride delete (`src/hooks/usePersistedRideData.ts`).
+- [x] Drive the simulation clock from a Web Worker (`src/core/session/tickClock.ts`) to prevent background-tab throttling from dropping ride time/distance.
+- [x] Add periodic live-ride crash-recovery checkpoints in IndexedDB and a `beforeunload` guard during active rides.
+- [x] Add **Screen Wake Lock API** support so laptops/tablets stay awake during rides (`src/hooks/useViewportControls.ts`).
+
+### Ride Flow & Activity Export Accuracy
+- [x] Add Finish confirmation menu (`Save Ride / Discard Ride / Resume`), configurable auto-pause on zero cadence/power, and route-switch confirmation mid-ride.
+- [x] Emit proper `.FIT` pause/resume timer `event` messages (`total_elapsed_time` vs `total_timer_time`), `device_info`, and `.TCX` multi-`<Track>` splits across pauses (`src/services/exporters/fitExporter.ts`, `tcxExporter.ts`).
+- [x] Emit per-interval, completed Sprint/KOM segment, and manual `lap` records in `.FIT` and `.TCX`.
+
+### Units (Metric / Imperial)
+- [x] Add **Metric (`km / m / kg`) ↔ Imperial (`mi / ft / lb`)** unit switching (`src/utils/units.ts`, `SettingsSummaryModal.tsx`) across cockpit, HUD, route map, route modal, Garage bike weights, and ride summary/history while keeping physics/exports in SI metric.
+
+### Direct Strava Activity Upload *(Phase 1B — Postponed)*
+- [ ] Deploy a lightweight serverless OAuth token-exchange/refresh proxy (e.g., Cloudflare Worker or Vercel Edge Function) to keep Strava `client_secret` off the static GitHub Pages bundle (`activity:write` scope).
+- [ ] Implement Strava OAuth2 connect/disconnect & automatic token refresh flow in Settings (`src/services/exporters/stravaClient.ts` + `SettingsSummaryModal.tsx`).
+- [ ] Upload binary VirtualRide `.FIT` files directly to Strava via `POST /api/v3/uploads` (`data_type=fit`, preserving `sport=2` / `sub_sport=58` VirtualRide + custom activity title/description) and poll `GET /api/v3/uploads/{id}` until processed, returning the clickable Strava activity link.
+- [ ] Support both one-click **"Upload to Strava"** (with optional auto-upload toggle on ride save) and retry/status badges per ride in History (`local` / `uploading` / `synced` with `stravaActivityId`).
+
+### ERG & Shifting Responsiveness
+- [x] Add ERG "spiral-of-death" cadence safety relief (temporarily relax target when cadence drops below 45 RPM during hard intervals, restoring at ≥60 RPM).
+- [x] Switch shifting dispatch to leading-edge immediate + latest-write coalescing (separate ERG and SIM debounce timers).
+- [x] Add GPX grade smoothing (`smoothGradePct`) and 50% downhill difficulty scaling in `src/services/virtualDrivetrain.ts`.
+
+### Bike Physics & PWA Readiness
+- [x] Fix descent coast-down bug in `src/services/physicsEngine.ts` (integrate gravity/aero/rolling forces instead of linear braking when `powerW < 5 && cadenceRpm < 10`).
+- [x] Add numeric `weightKg`, `cdaDelta`, and `crr` to `BikeCatalogItem` / `WheelsetCatalogItem` (`src/data/garageCatalog.ts`, `src/types/ride.ts`) and wire resolved loadout into `stepBikePhysics`.
+- [x] Wire posture-dependent CdA (`sprint`, `tuck`, `climb`, `cruise`) and altitude-adjusted air density (`ρ(elev)`) into `stepBikePhysics` and FTMS `encodeSimulationParams`.
+- [x] Replace runtime-only `public/sw.js` with build-time Vite asset precaching (`velovistaSwPrecache` in `vite.config.ts`) and offline `index.html` navigation fallback.
+
+---
+
+## Phase 2 — Enhanced Biomechanics & Realistic Avatars *(Highlight #2)*
+
+*Goal: Deliver Zwift/MyWhoosh-grade visual realism paired with bike-fit & Cycling Dynamics insights no mass-market platform exposes cleanly.*
+
+### Pure Biomechanics vs. Pluggable Rendering
+- [ ] Split pure-TS `RiderPose` (Sports Dynamics) from `RigAdapter` + `Skin` (3D Rendering) so procedural and `.glb` riders share identical kinematics and posture math.
+- [ ] Implement humanoid bone-retargeting IK in `src/engine3d/cyclist/glbRigLoader.ts` so loaded rigged `.glb` `SkinnedMesh` avatars pedal smoothly, phase-lock to the crank, and blend postures instead of freezing or looping static clips.
+
+### Realistic `.glb` Avatar & Materials
+- [ ] Produce and integrate a realistic rigged `.glb` `SkinnedMesh` cyclist with separated apparel layers (body, jersey, bibs, socks, shoes, gloves, helmet, glasses) and clean UVs for dynamic kit textures.
+- [ ] Upgrade materials with PBR micro-normal/roughness maps and `MeshPhysicalMaterial` cloth sheen for Lycra jerseys, carbon weave, skin, and asphalt.
+- [ ] Add scene-wide `PMREMGenerator` IBL (`scene.environment`) in `src/components/ThreeRoadStage.tsx` and `src/components/Modals/GarageModal.tsx`.
+- [ ] Tighten the player directional shadow frustum (2048px) and add soft tire contact shadows.
+
+### Parameterized Bike-Fit & Advanced Kinematics
+- [ ] Parameterize Rider Anthropometry & Bike-Fit (height, inseam, torso/arm ratio, saddle height & setback, crank length `165–175 mm`, bar stack/reach, cleat fore-aft) and expose controls in `GarageModal.tsx`.
+- [ ] Upgrade kinematics to torque- & cadence-aware motion: 3D knee tracking (Q-factor / varus-valgus), pelvic rock when over-extended, dead-spot ankling lag at low cadence, and subtle fatigue posture drift.
+- [ ] Move hand IK targets dynamically to **drops in `sprint`** and **aero tuck positions** in `tuck` (instead of staying locked to STI hoods in every posture).
+
+### BLE Cycling Dynamics Telemetry
+- [ ] Parse extended fields in `parseCyclingPowerMeasurement` (`src/services/ftmsProtocol.ts`): L/R Pedal Power Balance, Accumulated Torque, Extreme Force/Torque Angles, and Top/Bottom Dead-Spot Angles.
+- [ ] Provide a realistic physics-modeled Cycling Dynamics fallback for single-sided trainers and Desk Simulator mode so L/R visuals and HUD always remain meaningful.
+
+### Live "Bio-Scan" Visualization
+- [ ] Add a toggleable **EMG-style muscle-activation heatmap** shader overlay on the 3D rider (quads, hamstrings, glutes, calves, core/arms) driven by real-time muscle contraction/torque intensity.
+- [ ] Build a compact **360° Polar Power-Phase & Joint-Angle HUD** (L/R balance bar, live knee/hip/ankle/torso angles).
+- [ ] Add a dedicated sagittal `biomech` bike-fit camera preset in `src/engine3d/world/cameraController.ts`.
+
+---
+
+## Phase 3 — "Watch & Train" YouTube Workouts & Analytics *(Highlight #1)*
+
+*Goal: Make VeloVista the best platform available for executing structured workouts while watching any YouTube video.*
+
+### Workout Execution Fixes & Controls
+- [ ] Fix active-workout ERG overwrite bug in `src/hooks/useRideSimulation.ts` (stop 100 ms ticks from erasing manual `+5W`/`-5W`/`[1–5]` offsets).
+- [ ] Add Skip Block, Previous/Restart Block, Extend Warmup/Cooldown, and keyboard shortcuts for `workoutBiasPct`.
+- [ ] Keep workout strip/progress visible and advancing when switching temporarily to SIM mode mid-workout.
+
+### "Watch & Train" Minimal YouTube UX
+- [ ] Build a slim, transparent **"Watch & Train" bottom workout bar** (~64 px) that auto-hides unrelated 3D-route widgets (`Ghost Pacer`, `Flow Streak`, `RouteMapOverlay`, `ElevationStrip`) when watching YouTube.
+- [ ] Render a **live interval timeline + scrolling actual-power trace + next-block preview** inside the bar (with interval + total countdowns).
+- [ ] Add toggleable **Web Audio cues** (independent of YouTube mute): 3-2-1 interval countdown ticks, transition chimes, virtual-shift click, and PR chimes.
+
+### Upgraded YouTube Playback Controls
+- [ ] Add an **"Interact with YouTube" mode toggle** (temporarily enables `pointer-events` + `controls: 1` for skipping ads, captions, and quality selection, auto-reclaiming keyboard focus).
+- [ ] Add cockpit YouTube controls via IFrame API (`seekTo`, `±15s`/`±60s`, scrub bar, `&t=` start-time parsing, and muted-autoplay recovery prompt).
+- [ ] Default video playback to **Entertainment `1.0x` (fixed speed)** when starting an ERG workout or loading non-POV YouTube URLs, while keeping **POV Speed-Sync** optional.
+- [ ] Add **YouTube playlist (`&list=`) and multi-video queue support** plus saved favorite channels/recent URLs for 60–90 minute workouts.
+
+### Declarative Workout Schema & Ecosystem
+- [ ] Upgrade `WorkoutBlock` (`src/types/ride.ts`, `src/services/workoutEngine.ts`) to a declarative JSON schema supporting **steady blocks, ramps, repeat intervals, free-ride (auto-SIM) blocks, cadence targets, and timed coaching text events**.
+- [ ] Add **`.zwo` (Zwift XML), `.erg`, and `.mrc` workout file importer**.
+- [ ] Expand built-in catalog to cover 30/45/60/90-min workouts plus a **Ramp Test & 20-min FTP Test** with auto-FTP calculation and save prompt.
+
+### Training Analytics & Post-Ride Insights
+- [ ] Compute and display **30s Normalized Power (NP)**, **Intensity Factor (IF)**, **TSS**, **Variability Index (VI)**, **W/kg**, **3s smoothed live power**, and **Time-in-Zone** bars (fixing `kcal` formula accuracy in `sampleNormalizer.ts` and exporting metrics to `.FIT` session fields).
+- [ ] Upgrade `src/components/Modals/SettingsSummaryModal.tsx` with interactive **Power/HR/Cadence/Elevation time-series chart**, **Peak Power Curve (MMP)**, and **per-interval compliance table**.
+- [ ] Evaluate optional additional cloud sync integrations (e.g., Intervals.icu API key, Garmin Connect).
+
+### Highlight #1 + #2 Combined Mode
+- [ ] Add an optional **75/25 Split-View / floating PiP mode** pairing YouTube playback alongside the live 3D Biomechanics Avatar + Bio-Scan Muscle Heatmap + slim interval bar.
+
+---
+
+## Progress Log
+
+| Date | Milestone | Notes |
+| --- | --- | --- |
+| 2026-12-26 | `v1.1.0` shipped & `plan.md` created | Published GitHub Release `v1.1.0` (`5a49264`); completed 4-area platform gap audit; finalized 3-phase roadmap with Biomechanics/Avatars as Phase 2, YouTube Workouts/Analytics as Phase 3, and Direct Strava Upload in Phase 1. |
+| 2026-12-26 | Phase 1A complete + Metric/Imperial units | Extracted `RideSession` & `tickClock`, added IndexedDB storage + crash recovery + Wake Lock, hardened FTMS/CPS/dropout handling & ERG relief, wired Garage/posture/altitude physics + descent coast-down, upgraded `.FIT`/`.TCX` pauses & multi-lap exports, added Metric/Imperial unit switching, and enabled build-time SW precaching. |
+| 2026-12-26 | Core stability & failure-recovery test suites | Hardened transient IndexedDB open retry, `RideSession` NaN/legacy checkpoint guards, and non-finite FTMS encoder guards; added BLE/storage/clock recovery suites and long-ride/edge-case tests (8/8 files, 74/74 passing). |

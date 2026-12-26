@@ -1,9 +1,15 @@
 import { useMemo } from 'react';
 import { Compass, Flag, Maximize2, Minimize2, Mountain, X, Zap } from 'lucide-react';
-import type { RouteDefinition, RouteSegment, SegmentBestRecord } from '../types/ride';
+import type { RouteDefinition, RouteSegment, SegmentBestRecord, UnitSystem } from '../types/ride';
 import type { RouteOverlayMode } from '../types/ui';
 import { resolveRouteDistance } from '../services/routeEngine';
 import { buildRouteMapProjection } from '../services/routeProjection';
+import {
+  formatDistance,
+  formatDistanceValue,
+  formatElevation,
+  formatShortDistance,
+} from '../utils/units';
 
 export { buildRouteMapProjection };
 export type { RouteOverlayMode };
@@ -19,6 +25,7 @@ interface RouteMapOverlayProps {
   activeSegmentRemainingM: number;
   segmentBests: SegmentBestRecord;
   onChangeMode: (mode: RouteOverlayMode) => void;
+  unitSystem?: UnitSystem;
 }
 
 export function RouteMapOverlay({
@@ -32,6 +39,7 @@ export function RouteMapOverlay({
   activeSegmentRemainingM,
   segmentBests,
   onChangeMode,
+  unitSystem = 'metric',
 }: RouteMapOverlayProps) {
   const miniProj = useMemo(() => buildRouteMapProjection(route, 200, 136, 15), [route]);
   const fullProj = useMemo(() => buildRouteMapProjection(route, 460, 320, 30), [route]);
@@ -176,7 +184,8 @@ export function RouteMapOverlay({
         <div className="route-map-footer">
           <div className="route-map-progress mono">
             <span>
-              {(wrappedRiderM / 1000).toFixed(1)} / {(routeLen / 1000).toFixed(1)} km
+              {formatDistanceValue(wrappedRiderM, unitSystem, 1)} /{' '}
+              {formatDistance(routeLen, unitSystem, 1)}
             </span>
             <span
               className={
@@ -191,16 +200,18 @@ export function RouteMapOverlay({
             {activeSegment ? (
               <span className={`seg-status-inline ${activeSegment.type}`}>
                 {activeSegment.type === 'sprint' ? <Zap size={10} /> : <Mountain size={10} />}
-                {activeSegment.name} · {Math.round(activeSegmentRemainingM)}m left
+                {activeSegment.name} · {formatShortDistance(activeSegmentRemainingM, unitSystem)}{' '}
+                left
               </span>
             ) : nextSegment ? (
               <span>
-                Next: <strong>{nextSegment.name}</strong> · {(distToNextM / 1000).toFixed(1)} km
+                Next: <strong>{nextSegment.name}</strong> ·{' '}
+                {formatDistance(distToNextM, unitSystem, 1)}
               </span>
             ) : (
               <span>
                 {miniProj.isClosedLoop ? 'Closed GPS Loop' : 'Out & Back GPS'} · +
-                {route.elevationGainM}m
+                {formatElevation(route.elevationGainM, unitSystem)}
               </span>
             )}
           </div>
@@ -339,8 +350,8 @@ export function RouteMapOverlay({
 
             <div className="route-map-chip-bl mono">
               {rider.lat !== undefined && rider.lon !== undefined
-                ? `${rider.lat.toFixed(4)}°, ${rider.lon.toFixed(4)}° · ${Math.round(rider.elevationM)} m`
-                : `${Math.round(rider.elevationM)} m`}
+                ? `${rider.lat.toFixed(4)}°, ${rider.lon.toFixed(4)}° · ${formatElevation(rider.elevationM, unitSystem)}`
+                : formatElevation(rider.elevationM, unitSystem)}
             </div>
 
             <div className="route-slope-legend">
@@ -368,12 +379,13 @@ export function RouteMapOverlay({
               <div className="route-stat-tile">
                 <span>Lap Progress</span>
                 <strong className="mono">
-                  {(wrappedRiderM / 1000).toFixed(2)} / {(routeLen / 1000).toFixed(1)} km
+                  {formatDistanceValue(wrappedRiderM, unitSystem, 2)} /{' '}
+                  {formatDistance(routeLen, unitSystem, 1)}
                 </strong>
               </div>
               <div className="route-stat-tile">
                 <span>Total Climb</span>
-                <strong className="mono">+{route.elevationGainM} m</strong>
+                <strong className="mono">+{formatElevation(route.elevationGainM, unitSystem)}</strong>
               </div>
               <div className="route-stat-tile">
                 <span>Max Grade</span>
@@ -381,7 +393,7 @@ export function RouteMapOverlay({
               </div>
               <div className="route-stat-tile">
                 <span>Altitude</span>
-                <strong className="mono">{Math.round(rider.elevationM)} m</strong>
+                <strong className="mono">{formatElevation(rider.elevationM, unitSystem)}</strong>
               </div>
             </div>
 
@@ -411,10 +423,11 @@ export function RouteMapOverlay({
                           <div>
                             <div className="seg-row-name">{seg.name}</div>
                             <div className="seg-row-range mono">
-                              {(seg.startM / 1000).toFixed(1)}–{(seg.endM / 1000).toFixed(1)} km ·{' '}
+                              {formatDistanceValue(seg.startM, unitSystem, 1)}–
+                              {formatDistance(seg.endM, unitSystem, 1)} ·{' '}
                               {isActive
-                                ? `ACTIVE · ${Math.round(activeSegmentRemainingM)}m left`
-                                : `in ${(deltaM / 1000).toFixed(1)} km`}
+                                ? `ACTIVE · ${formatShortDistance(activeSegmentRemainingM, unitSystem)} left`
+                                : `in ${formatDistance(deltaM, unitSystem, 1)}`}
                             </div>
                           </div>
                         </div>

@@ -4,9 +4,20 @@ export const CSC_SERVICE_UUID = 0x1816;
 export const HRS_SERVICE_UUID = 0x180d;
 
 export const INDOOR_BIKE_DATA_UUID = 0x2ad2;
+export const FTMS_FEATURE_UUID = 0x2acc;
+export const SUPPORTED_RESISTANCE_RANGE_UUID = 0x2ad6;
+export const SUPPORTED_POWER_RANGE_UUID = 0x2ad8;
 export const FTMS_CONTROL_POINT_UUID = 0x2ad9;
 export const CYCLING_POWER_MEASUREMENT_UUID = 0x2a63;
 export const HEART_RATE_MEASUREMENT_UUID = 0x2a37;
+
+export const FTMS_RESULT_CODES = {
+  SUCCESS: 0x01,
+  NOT_SUPPORTED: 0x02,
+  INVALID_PARAMETER: 0x03,
+  OPERATION_FAILED: 0x04,
+  CONTROL_NOT_PERMITTED: 0x05,
+} as const;
 
 export interface ParsedIndoorBikeData {
   speedKmh?: number;
@@ -16,6 +27,8 @@ export interface ParsedIndoorBikeData {
   totalDistanceM?: number;
   resistanceLevel?: number;
   powerW?: number;
+  avgPowerW?: number;
+  heartRateBpm?: number;
 }
 
 export interface CrankRevState {
@@ -33,6 +46,11 @@ export interface ParsedCyclingPower {
 
 import { clamp } from '../utils/math';
 import { computeEffectiveTrainerGrade } from './virtualDrivetrain';
+import type {
+  FtmsControlResponse,
+  FtmsPowerRange,
+  FtmsResistanceRange,
+} from '../core/devices/types';
 
 export { clamp, computeEffectiveTrainerGrade };
 
@@ -125,7 +143,75 @@ export function parseIndoorBikeData(view: DataView): ParsedIndoorBikeData {
     }
   }
 
+  // Bit 7: Average Power present (Int16, 1 W)
+  if ((flags & 0x0080) !== 0) {
+    if (offset + 2 <= view.byteLength) {
+      result.avgPowerW = view.getInt16(offset, true);
+      offset += 2;
+    } else {
+      return result;
+    }
+  }
+
+  // Bit 8: Expended Energy present (Uint16 total + Uint16/h + Uint8/min = 5 bytes)
+  if ((flags & 0x0100) !== 0) {
+    if (offset + 5 <= view.byteLength) {
+      offset += 5;
+    } else {
+      return result;
+    }
+  }
+
+  // Bit 9: Heart Rate present (Uint8, bpm — trainer-bridged HR)
+  if ((flags & 0x0200) !== 0) {
+    if (offset + 1 <= view.byteLength) {
+      const hr = view.getUint8(offset);
+      if (hr > 0) result.heartRateBpm = hr;
+      offset += 1;
+    } else {
+      return result;
+    }
+  }
+
   return result;
+}
+
+/**
+ * Parses FTMS Control Point indication response (opcode 0x80).
+ *   Byte 0: 0x80 Response Code
+ *   Byte 1: Request Op Code
+ *   Byte 2: Result Code (0x01 Success, 0x02 Not Supported, 0x03 Invalid Param, 0x04 Op Failed, 0x05 Not Permitted)
+ */
+export function parseFtmsControlPointResponse(view: DataView): FtmsControlResponse | null {
+  if (view.byteLength < 3 || view.getUint8(0) !== 0x80) return null;
+  return {
+    requestOpCode: view.getUint8(1),
+    resultCode: view.getUint8(2),
+  };
+}
+
+/**
+ * Parses FTMS Supported Power Range characteristic (0x2AD8).
+ */
+export function parseSupportedPowerRange(view: DataView): FtmsPowerRange | null {
+  if (view.byteLength < 6) return null;
+  const minW = view.getInt16(0, true);
+  const maxW = view.getInt16(2, true);
+  const incrementW = view.getUint16(4, true);
+  if (maxW <= minW) return null;
+  return { minW, maxW, incrementW: Math.max(1, incrementW) };
+}
+
+/**
+ * Parses FTMS Supported Resistance Level Range characteristic (0x2AD6).
+ */
+export function parseSupportedResistanceRange(view: DataView): FtmsResistanceRange | null {
+  if (view.byteLength < 6) return null;
+  const min = view.getInt16(0, true);
+  const max = view.getInt16(2, true);
+  const increment = view.getUint16(4, true);
+  if (max <= min) return null;
+  return { min, max, increment: Math.max(1, increment) };
 }
 
 /**
@@ -236,7 +322,8 @@ export function encodeStartOrResume(): Uint8Array {
 
 /** Opcode 0x05: Set Target Power (ERG mode), Int16LE watts clamped [25, 1500] */
 export function encodeTargetPower(watts: number): Uint8Array {
-  const clamped = Math.round(clamp(watts, 25, 1500));
+  const safe = Number.isFinite(watts) ? watts : 100;
+  const clamped = Math.round(clamp(safe, 25, 1500));
   const buf = new ArrayBuffer(3);
   const view = new DataView(buf);
   view.setUint8(0, 0x05);
@@ -265,19 +352,24 @@ export function encodeSimulationParams({
   cw = 0.51,
   windMps = 0,
 }: SimulationParamsInput): Uint8Array {
+  const safeGrade = Number.isFinite(gradePct) ? gradePct : 0;
+  const safeCrr = Number.isFinite(crr) ? crr : 0.004;
+  const safeCw = Number.isFinite(cw) ? cw : 0.51;
+  const safeWind = Number.isFinite(windMps) ? windMps : 0;
   const buf = new ArrayBuffer(7);
   const view = new DataView(buf);
   view.setUint8(0, 0x11);
-  view.setInt16(1, Math.round(clamp(windMps, -30, 30) * 1000), true);
-  view.setInt16(3, Math.round(clamp(gradePct, -15, 25) * 100), true);
-  view.setUint8(5, Math.round(clamp(crr * 10000, 0, 255)));
-  view.setUint8(6, Math.round(clamp(cw * 100, 0, 255)));
+  view.setInt16(1, Math.round(clamp(safeWind, -30, 30) * 1000), true);
+  view.setInt16(3, Math.round(clamp(safeGrade, -15, 25) * 100), true);
+  view.setUint8(5, Math.round(clamp(safeCrr * 10000, 0, 255)));
+  view.setUint8(6, Math.round(clamp(safeCw * 100, 0, 255)));
   return new Uint8Array(buf);
 }
 
 /** Opcode 0x04: Set Target Resistance Level fallback (0..200 tenths) */
 export function encodeTargetResistanceLevel(levelTenths: number): Uint8Array {
-  const clamped = Math.round(clamp(levelTenths, 0, 200));
+  const safe = Number.isFinite(levelTenths) ? levelTenths : 0;
+  const clamped = Math.round(clamp(safe, 0, 200));
   return new Uint8Array([0x04, clamped]);
 }
 

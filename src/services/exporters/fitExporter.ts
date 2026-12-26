@@ -1,4 +1,4 @@
-import type { RideSummary, RouteDefinition } from '../../types/ride';
+import type { RideLap, RideSummary, RouteDefinition } from '../../types/ride';
 import { degToSemicircles } from '../../utils/geo';
 import { clamp } from '../../utils/math';
 import { normalizeRideExportInput } from './sampleNormalizer';
@@ -100,8 +100,10 @@ function toFitTimestamp(ms: number): number {
  * Exports a ride as a valid Garmin/Strava binary .FIT file with:
  *   - sport = 2 (cycling)
  *   - sub_sport = 58 (virtual_activity)
+ *   - device_info (mesg_num = 23)
+ *   - pause/resume timer events with accurate total_elapsed_time vs total_timer_time
+ *   - multi-lap messages (mesg_num = 19) for intervals/segments/manual laps
  *   - full GPS position_lat/position_long, altitude, distance, speed, watts, cadence, HR
- * So Strava/Garmin show the full map while keeping the ride strictly off outdoor KOM leaderboards.
  */
 export function exportRideToFit(summary: RideSummary, route?: RouteDefinition): Uint8Array {
   const { startMs, samples, caloriesKcal } = normalizeRideExportInput(summary, route);
@@ -122,6 +124,25 @@ export function exportRideToFit(summary: RideSummary, route?: RouteDefinition): 
   w.pushUint16LE(255); // development manufacturer
   w.pushUint16LE(1); // VeloVista product ID
   w.pushUint8(4); // activity
+
+  // 1b. device_info (mesg_num = 23, local = 6)
+  w.writeDefinition(6, 23, [
+    { num: 253, size: 4, baseType: FIT_UINT32 }, // timestamp
+    { num: 3, size: 4, baseType: FIT_UINT32Z }, // serial_number
+    { num: 2, size: 2, baseType: FIT_UINT16 }, // manufacturer (255 = development)
+    { num: 4, size: 2, baseType: FIT_UINT16 }, // product
+    { num: 5, size: 2, baseType: FIT_UINT16 }, // software_version (110 = 1.10)
+    { num: 0, size: 1, baseType: FIT_UINT8 }, // device_index (0 = creator)
+    { num: 25, size: 1, baseType: FIT_ENUM }, // source_type (5 = local)
+  ]);
+  w.writeDataHeader(6);
+  w.pushUint32LE(startTs);
+  w.pushUint32LE(1);
+  w.pushUint16LE(255);
+  w.pushUint16LE(1);
+  w.pushUint16LE(110);
+  w.pushUint8(0);
+  w.pushUint8(5);
 
   // 2. event (mesg_num = 21, local = 1): timer start
   w.writeDefinition(1, 21, [
@@ -147,10 +168,41 @@ export function exportRideToFit(summary: RideSummary, route?: RouteDefinition): 
     { num: 4, size: 1, baseType: FIT_UINT8 }, // cadence (rpm)
   ]);
 
+  const sortedPauses = [...(summary.pauses ?? [])]
+    .filter((p) => p.resumedAtMs > p.pausedAtMs)
+    .sort((a, b) => a.pausedAtMs - b.pausedAtMs);
+  let pauseCursor = 0;
+
   let lastTs = startTs - 1;
+  const emitPauseEventsUpTo = (upToTs: number) => {
+    while (pauseCursor < sortedPauses.length) {
+      const pause = sortedPauses[pauseCursor];
+      const pauseTs = toFitTimestamp(pause.pausedAtMs);
+      if (pauseTs > upToTs) break;
+      const resumeTs = Math.max(pauseTs + 1, toFitTimestamp(pause.resumedAtMs));
+      const clampedPauseTs = Math.max(lastTs + 1, pauseTs);
+      const clampedResumeTs = Math.max(clampedPauseTs + 1, resumeTs);
+      // timer stop_all
+      w.writeDataHeader(1);
+      w.pushUint32LE(clampedPauseTs);
+      w.pushUint8(0);
+      w.pushUint8(4);
+      // timer start
+      w.writeDataHeader(1);
+      w.pushUint32LE(clampedResumeTs);
+      w.pushUint8(0);
+      w.pushUint8(0);
+      lastTs = clampedResumeTs;
+      pauseCursor += 1;
+    }
+  };
+
   for (let i = 0; i < samples.length; i++) {
     const s = samples[i];
     const rawTs = toFitTimestamp(s.timestampMs);
+    if (i > 0) {
+      emitPauseEventsUpTo(rawTs);
+    }
     const ts = i === 0 ? rawTs : Math.max(lastTs + 1, rawTs);
     lastTs = ts;
 
@@ -176,8 +228,13 @@ export function exportRideToFit(summary: RideSummary, route?: RouteDefinition): 
     w.pushUint8(cadRaw);
   }
 
-  const endTs = Math.max(lastTs, startTs + Math.round(summary.durationSec));
+  // Emit any trailing pause intervals before session stop
+  emitPauseEventsUpTo(Number.MAX_SAFE_INTEGER);
+
+  const summaryEndTs = summary.endedAtIso ? toFitTimestamp(Date.parse(summary.endedAtIso)) : startTs;
   const durationMs = Math.max(1000, Math.round(summary.durationSec * 1000));
+  const endTs = Math.max(lastTs, summaryEndTs, startTs + Math.round(summary.durationSec));
+  const elapsedMs = Math.max(durationMs, (endTs - startTs) * 1000);
   const totalDistCm = clamp(Math.round(summary.distanceM * 100), 0, 0xfffffffe);
   const calories = clamp(caloriesKcal, 0, 65534);
   const avgPower = clamp(Math.round(summary.avgPowerW), 0, 65534);
@@ -211,21 +268,57 @@ export function exportRideToFit(summary: RideSummary, route?: RouteDefinition): 
     { num: 15, size: 1, baseType: FIT_UINT8 }, // avg_heart_rate
     { num: 17, size: 1, baseType: FIT_UINT8 }, // avg_cadence
   ]);
-  w.writeDataHeader(3);
-  w.pushUint32LE(endTs);
-  w.pushUint32LE(startTs);
-  w.pushUint32LE(durationMs);
-  w.pushUint32LE(durationMs);
-  w.pushUint32LE(totalDistCm);
-  w.pushUint16LE(calories);
-  w.pushUint16LE(avgPower);
-  w.pushUint16LE(maxPower);
-  w.pushUint8(9);
-  w.pushUint8(1);
-  w.pushUint8(2); // cycling
-  w.pushUint8(58); // virtual_activity
-  w.pushUint8(avgHr);
-  w.pushUint8(avgCad);
+
+  const lapsToWrite: RideLap[] =
+    summary.laps && summary.laps.length > 0 ? summary.laps : [];
+
+  if (lapsToWrite.length > 0) {
+    for (const lap of lapsToWrite) {
+      const lapStartTs = toFitTimestamp(lap.startTimestampMs);
+      const lapEndTs = Math.max(lapStartTs + 1, toFitTimestamp(lap.endTimestampMs));
+      const lapTimerMs = Math.max(1000, Math.round((lap.endElapsedSec - lap.startElapsedSec) * 1000));
+      const lapElapsedMs = Math.max(lapTimerMs, (lapEndTs - lapStartTs) * 1000);
+      const lapDistCm = clamp(Math.round(Math.max(0, lap.endDistanceM - lap.startDistanceM) * 100), 0, 0xfffffffe);
+      const lapCals = clamp(Math.round(lap.kilojoules * 0.96), 0, 65534);
+      const lapAvgHr =
+        lap.avgHeartRateBpm !== null && lap.avgHeartRateBpm > 0
+          ? clamp(Math.round(lap.avgHeartRateBpm), 1, 254)
+          : 0xff;
+      w.writeDataHeader(3);
+      w.pushUint32LE(lapEndTs);
+      w.pushUint32LE(lapStartTs);
+      w.pushUint32LE(lapElapsedMs);
+      w.pushUint32LE(lapTimerMs);
+      w.pushUint32LE(lapDistCm);
+      w.pushUint16LE(lapCals);
+      w.pushUint16LE(clamp(Math.round(lap.avgPowerW), 0, 65534));
+      w.pushUint16LE(clamp(Math.round(lap.maxPowerW), 0, 65534));
+      w.pushUint8(9);
+      w.pushUint8(1);
+      w.pushUint8(2); // cycling
+      w.pushUint8(58); // virtual_activity
+      w.pushUint8(lapAvgHr);
+      w.pushUint8(clamp(Math.round(lap.avgCadenceRpm), 0, 254));
+    }
+  } else {
+    w.writeDataHeader(3);
+    w.pushUint32LE(endTs);
+    w.pushUint32LE(startTs);
+    w.pushUint32LE(elapsedMs);
+    w.pushUint32LE(durationMs);
+    w.pushUint32LE(totalDistCm);
+    w.pushUint16LE(calories);
+    w.pushUint16LE(avgPower);
+    w.pushUint16LE(maxPower);
+    w.pushUint8(9);
+    w.pushUint8(1);
+    w.pushUint8(2); // cycling
+    w.pushUint8(58); // virtual_activity
+    w.pushUint8(avgHr);
+    w.pushUint8(avgCad);
+  }
+
+  const numLaps = lapsToWrite.length > 0 ? lapsToWrite.length : 1;
 
   // 6. session (mesg_num = 18, local = 4) — sport=2 (cycling), sub_sport=58 (virtual_activity)
   w.writeDefinition(4, 18, [
@@ -249,14 +342,14 @@ export function exportRideToFit(summary: RideSummary, route?: RouteDefinition): 
   w.writeDataHeader(4);
   w.pushUint32LE(endTs);
   w.pushUint32LE(startTs);
-  w.pushUint32LE(durationMs);
+  w.pushUint32LE(elapsedMs);
   w.pushUint32LE(durationMs);
   w.pushUint32LE(totalDistCm);
   w.pushUint16LE(calories);
   w.pushUint16LE(avgPower);
   w.pushUint16LE(maxPower);
   w.pushUint16LE(0); // first_lap_index
-  w.pushUint16LE(1); // num_laps
+  w.pushUint16LE(numLaps);
   w.pushUint8(8);
   w.pushUint8(1);
   w.pushUint8(2); // cycling

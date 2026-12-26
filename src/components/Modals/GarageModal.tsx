@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Bike, Check, CircleDot, Shirt } from 'lucide-react';
-import type { RiderLoadout } from '../../types/ride';
+import type { RiderLoadout, UnitSystem } from '../../types/ride';
+import { formatWeight } from '../../utils/units';
 import {
   APPAREL_CATALOG,
   BIKE_CATALOG,
@@ -25,6 +26,7 @@ interface GarageModalProps {
   loadout: RiderLoadout;
   onChangeLoadout: (next: RiderLoadout) => void;
   hasCustomGlb?: boolean;
+  unitSystem?: UnitSystem;
 }
 
 type GarageTab = 'bikes' | 'wheels' | 'apparel';
@@ -59,6 +61,7 @@ export function GarageModal({
   loadout,
   onChangeLoadout,
   hasCustomGlb,
+  unitSystem = 'metric',
 }: GarageModalProps) {
   const [tab, setTab] = useState<GarageTab>('bikes');
   const [posture, setPosture] = useState<GaragePosture>('cruise');
@@ -353,7 +356,10 @@ export function GarageModal({
                     <div className="garage-item-body">
                       <div className="garage-item-top">
                         <strong>{item.name}</strong>
-                        <span className="garage-badge">{item.badge}</span>
+                        <span className="garage-badge">
+                          {formatWeight(item.weightKg, unitSystem, 1)}
+                          {item.badge.includes('·') ? ` · ${item.badge.split('·')[1].trim()}` : ''}
+                        </span>
                       </div>
                       <span className="garage-item-sub">{item.tagline}</span>
                     </div>

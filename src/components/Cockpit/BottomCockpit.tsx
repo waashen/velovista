@@ -2,6 +2,13 @@ import { Flag, HeartPulse, Pause, Play } from 'lucide-react';
 import type { ControlMode, RouteDefinition, WorkoutDefinition } from '../../types/ride';
 import type { RideHudSnapshot } from '../../hooks/useRideSimulation';
 import { formatClock } from '../../utils/format';
+import {
+  formatDistance,
+  formatDistanceValue,
+  formatElevation,
+  formatSpeedValue,
+  speedUnitLabel,
+} from '../../utils/units';
 import { resolveRouteDistance } from '../../services/routeEngine';
 import { getPowerZone } from '../../services/powerZones';
 import { ResistanceDeck } from '../ResistanceDeck';
@@ -14,6 +21,7 @@ export interface BottomCockpitProps {
   displayedCadence: number;
   heartRateBpm: number | null;
   ftpWatts: number;
+  unitSystem?: 'metric' | 'imperial';
   controlMode: ControlMode;
   onModeChange: (mode: ControlMode) => void;
   virtualGear: number;
@@ -46,6 +54,7 @@ export function BottomCockpit({
   displayedCadence,
   heartRateBpm,
   ftpWatts,
+  unitSystem = 'metric',
   controlMode,
   onModeChange,
   virtualGear,
@@ -91,8 +100,8 @@ export function BottomCockpit({
             <span>RPM</span>
           </div>
           <div className="sub-metric">
-            <strong className="mono">{hud.speedKmh.toFixed(1)}</strong>
-            <span>KM/H</span>
+            <strong className="mono">{formatSpeedValue(hud.speedKmh, unitSystem, 1)}</strong>
+            <span>{speedUnitLabel(unitSystem)}</span>
           </div>
           <div className="sub-metric">
             <strong className="mono">
@@ -117,7 +126,7 @@ export function BottomCockpit({
           <span>•</span>
           <span>{formatClock(hud.elapsedSec)}</span>
           <span>•</span>
-          <span>{(hud.distanceM / 1000).toFixed(2)} km</span>
+          <span>{formatDistance(hud.distanceM, unitSystem, 2)}</span>
         </div>
 
         {isVideoMode && (
@@ -162,11 +171,11 @@ export function BottomCockpit({
         />
         <div className="ride-controls-row">
           <div className="ele-stat mono">
-            <span>{Math.round(hud.elevationM)} m</span>
+            <span>{formatElevation(hud.elevationM, unitSystem)}</span>
             <span>•</span>
             <span>
-              {(resolvedRider.effectiveDistanceM / 1000).toFixed(1)}/{(routeLen / 1000).toFixed(1)}{' '}
-              km
+              {formatDistanceValue(resolvedRider.effectiveDistanceM, unitSystem, 1)}/
+              {formatDistance(routeLen, unitSystem, 1)}
             </span>
           </div>
           <div className="ctrl-btns">

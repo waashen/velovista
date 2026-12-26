@@ -2,13 +2,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ControlMode, TrainerTelemetry } from '../types/ride';
 import type { RideToast } from '../types/ui';
 import { TrainerBluetoothManager } from '../services/trainerBluetooth';
+import type { SimulationEnvParams } from '../core/devices/types';
 
 interface UseTrainerBluetoothOptions {
   controlMode: ControlMode;
   ergTargetWatts: number;
+  ergReliefTargetWatts?: number | null;
   effectiveGradePct: number;
   virtualGear?: number;
   trainerDifficultyPct?: number;
+  simulationEnv?: SimulationEnvParams;
   onNotify: (title: string, subtitle: string, type?: RideToast['type']) => void;
 }
 
@@ -30,9 +33,11 @@ const INITIAL_TELEMETRY: TrainerTelemetry = {
 export function useTrainerBluetooth({
   controlMode,
   ergTargetWatts,
+  ergReliefTargetWatts = null,
   effectiveGradePct,
   virtualGear,
   trainerDifficultyPct,
+  simulationEnv,
   onNotify,
 }: UseTrainerBluetoothOptions) {
   const [telemetry, setTelemetry] = useState<TrainerTelemetry>(INITIAL_TELEMETRY);
@@ -75,6 +80,7 @@ export function useTrainerBluetooth({
           protocol: st.protocol,
           simModeActive: st.connected ? false : prev.simModeActive,
           lastError: st.error ?? null,
+          supportedPowerRange: st.supportedPowerRange ?? null,
         }));
         if (st.connected) {
           onNotifyRef.current(
@@ -124,22 +130,23 @@ export function useTrainerBluetooth({
       trainerDifficultyPct === undefined &&
       Math.abs(effectiveGradePct - prev.effectiveGradePct) >= 0.6;
 
+    const desiredErgWatts = ergReliefTargetWatts ?? ergTargetWatts;
     const forceImmediate =
       connectionChanged || modeChanged || gearChanged || difficultyChanged || largeGradeJump;
 
     if (controlMode === 'ERG') {
-      if (forceImmediate || !prev || prev.ergTargetWatts !== ergTargetWatts) {
-        mgr.sendErgTargetPower(ergTargetWatts, true);
+      if (connectionChanged || modeChanged || !prev || prev.ergTargetWatts !== desiredErgWatts) {
+        mgr.sendErgTargetPower(desiredErgWatts, connectionChanged || modeChanged);
       }
     } else if (forceImmediate) {
-      mgr.sendSimulationGrade(effectiveGradePct, true);
+      mgr.sendSimulationGrade(effectiveGradePct, true, simulationEnv);
     } else if (!prev || prev.effectiveGradePct !== effectiveGradePct) {
-      mgr.sendSimulationGrade(effectiveGradePct, false);
+      mgr.sendSimulationGrade(effectiveGradePct, false, simulationEnv);
     }
 
     lastSyncRef.current = {
       controlMode,
-      ergTargetWatts,
+      ergTargetWatts: desiredErgWatts,
       effectiveGradePct,
       virtualGear,
       trainerDifficultyPct,
@@ -149,9 +156,11 @@ export function useTrainerBluetooth({
   }, [
     controlMode,
     ergTargetWatts,
+    ergReliefTargetWatts,
     effectiveGradePct,
     virtualGear,
     trainerDifficultyPct,
+    simulationEnv,
     telemetry.connected,
     telemetry.controlPointReady,
   ]);

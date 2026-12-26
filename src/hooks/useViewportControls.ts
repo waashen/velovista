@@ -8,6 +8,7 @@ interface BeforeInstallPromptEvent {
 }
 
 interface UseViewportControlsOptions {
+  keepAwake?: boolean;
   onNotify?: (title: string, subtitle: string, type?: RideToast['type']) => void;
 }
 
@@ -20,7 +21,7 @@ const CAMERA_LABELS: Record<CameraViewMode, string> = {
 };
 
 export function useViewportControls(options: UseViewportControlsOptions = {}) {
-  const { onNotify } = options;
+  const { keepAwake = false, onNotify } = options;
 
   const [cinemaHud, setCinemaHud] = useState<boolean>(false);
   const [routeOverlayMode, setRouteOverlayMode] = useState<RouteOverlayMode>('mini');
@@ -29,6 +30,43 @@ export function useViewportControls(options: UseViewportControlsOptions = {}) {
   const [cameraMode, setCameraMode] = useState<CameraViewMode>('chase');
   const [ghostStyle, setGhostStyle] = useState<GhostVisualStyle>('holoreplay');
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+
+  // Screen Wake Lock during active rides so laptops/tablets stay awake
+  useEffect(() => {
+    if (!keepAwake || typeof navigator === 'undefined') return;
+    const nav = navigator as Navigator & {
+      wakeLock?: { request(type: 'screen'): Promise<{ release(): Promise<void> }> };
+    };
+    if (!nav.wakeLock) return;
+
+    let released = false;
+    let sentinel: { release(): Promise<void> } | null = null;
+
+    const acquire = async () => {
+      if (released || document.visibilityState !== 'visible') return;
+      try {
+        sentinel = await nav.wakeLock!.request('screen');
+      } catch {
+        // Browser may reject when battery-saver or unsupported
+      }
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void acquire();
+      }
+    };
+
+    void acquire();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      released = true;
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (sentinel) {
+        void sentinel.release().catch(() => undefined);
+      }
+    };
+  }, [keepAwake]);
 
   useEffect(() => {
     const onBeforeInstall = (e: Event) => {

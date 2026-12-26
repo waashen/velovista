@@ -1,7 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { BUILT_IN_ROUTES, BUILT_IN_WORKOUTS, YOUTUBE_POV_PRESETS } from '../data/presets';
+import { resolveLoadoutPhysics } from '../data/garageCatalog';
 import { haversineMeters } from '../utils/geo';
-import { computeReferenceSpeedKmh, stepBikePhysics } from '../services/physicsEngine';
+import {
+  formatDistance,
+  formatElevation,
+  formatShortDistance,
+  formatSpeedValue,
+  formatWeight,
+} from '../utils/units';
+import {
+  AIR_DENSITY,
+  computeAirDensity,
+  computePostureCdaMultiplier,
+  computeReferenceSpeedKmh,
+  inferRiderPosture,
+  stepBikePhysics,
+} from '../services/physicsEngine';
 import { computeTargetPlaybackRate, extractYouTubeVideoId } from '../services/videoSync';
 import {
   isClosedRouteLoop,
@@ -142,5 +157,92 @@ describe('Workout stepping engine', () => {
 
     expect(computeWorkoutTargetWatts(200, 1.0, 110)).toBe(220);
     expect(computeWorkoutTargetWatts(200, 0.1, 100)).toBe(50);
+  });
+});
+
+describe('Enhanced bike physics, Garage stats & metric/imperial units', () => {
+  it('accelerates naturally while coasting down steep descents', () => {
+    let state = { speedMps: 5 };
+    for (let i = 0; i < 60; i++) {
+      state = stepBikePhysics(state, { powerW: 0, cadenceRpm: 0, gradePct: -8 }, 0.1);
+    }
+    expect(state.speedMps).toBeGreaterThan(8);
+  });
+
+  it('reduces air density at altitude and orders posture CdA multipliers correctly', () => {
+    expect(computeAirDensity(0)).toBeCloseTo(AIR_DENSITY, 4);
+    expect(computeAirDensity(2000)).toBeLessThan(AIR_DENSITY);
+    expect(computePostureCdaMultiplier('tuck')).toBeLessThan(computePostureCdaMultiplier('cruise'));
+    expect(computePostureCdaMultiplier('sprint')).toBeGreaterThan(
+      computePostureCdaMultiplier('cruise'),
+    );
+    expect(inferRiderPosture({ powerW: 0, cadenceRpm: 0, gradePct: -6, speedKmh: 50 })).toBe('tuck');
+    expect(inferRiderPosture({ powerW: 400, cadenceRpm: 95, gradePct: 2, speedKmh: 40, ftpWatts: 220 })).toBe('sprint');
+  });
+
+  it('resolves physical weight & CdA from Garage loadouts affecting climbing speed', () => {
+    const climber = resolveLoadoutPhysics({
+      bikeId: 'alpe-sl',
+      wheelsetId: 'climb-32-tan',
+      apparelId: 'pro-raglan-navy',
+    });
+    const heavyAero = resolveLoadoutPhysics({
+      bikeId: 'cyber-z1',
+      wheelsetId: 'pulse-trispoke',
+      apparelId: 'pro-raglan-navy',
+    });
+    expect(climber.bikeWeightKg).toBeLessThan(heavyAero.bikeWeightKg);
+    expect(heavyAero.baseCda).toBeLessThan(climber.baseCda);
+
+    let lightState = { speedMps: 4 };
+    let heavyState = { speedMps: 4 };
+    for (let i = 0; i < 50; i++) {
+      lightState = stepBikePhysics(
+        lightState,
+        { powerW: 250, cadenceRpm: 80, gradePct: 10, bikeWeightKg: climber.bikeWeightKg, cda: climber.baseCda, crr: climber.crr },
+        0.1,
+      );
+      heavyState = stepBikePhysics(
+        heavyState,
+        { powerW: 250, cadenceRpm: 80, gradePct: 10, bikeWeightKg: heavyAero.bikeWeightKg, cda: heavyAero.baseCda, crr: heavyAero.crr },
+        0.1,
+      );
+    }
+    expect(lightState.speedMps).toBeGreaterThan(heavyState.speedMps);
+  });
+
+  it('formats metric and imperial units accurately', () => {
+    expect(formatSpeedValue(32.18688, 'imperial', 1)).toBe('20.0');
+    expect(formatDistance(1609.344, 'imperial', 2)).toBe('1.00 mi');
+    expect(formatDistance(10000, 'metric', 1)).toBe('10.0 km');
+    expect(formatElevation(1000, 'imperial')).toBe('3281 ft');
+    expect(formatWeight(75, 'imperial', 0)).toBe('165 lb');
+    expect(formatShortDistance(100, 'imperial')).toBe('328 ft');
+    expect(formatShortDistance(2000, 'imperial')).toBe('1.24 mi');
+  });
+
+  it('bounds extreme physics inputs and handles GPX edge cases safely', () => {
+    const steepUp = stepBikePhysics({ speedMps: 5 }, { powerW: -200, cadenceRpm: 0, gradePct: 40 }, 10);
+    const steepDown = stepBikePhysics({ speedMps: 5 }, { powerW: 5000, cadenceRpm: 120, gradePct: -25 }, 10);
+    expect(Number.isFinite(steepUp.speedMps)).toBe(true);
+    expect(steepUp.speedMps).toBeGreaterThanOrEqual(0);
+    expect(steepDown.speedMps).toBeLessThanOrEqual(25);
+
+    expect(() =>
+      parseGpxToRoute('<gpx><trk><trkseg><trkpt lat="46.5" lon="8.3"></trkpt></trkseg></trk></gpx>', 'tiny.gpx'),
+    ).toThrow();
+
+    const dupGpx = `<?xml version="1.0"?>
+      <gpx><trk><trkseg>
+        <trkpt lat="46.5000" lon="8.3000"></trkpt>
+        <trkpt lat="46.5000" lon="8.3000"></trkpt>
+        <trkpt lat="46.5010" lon="8.3000"></trkpt>
+      </trkseg></trk></gpx>`;
+    const parsed = parseGpxToRoute(dupGpx, 'dup.gpx');
+    expect(Number.isFinite(parsed.distanceM)).toBe(true);
+    for (const pt of parsed.points) {
+      expect(Number.isFinite(pt.gradePct)).toBe(true);
+      expect(Number.isFinite(pt.elevationM)).toBe(true);
+    }
   });
 });

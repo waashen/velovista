@@ -1,6 +1,9 @@
-import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import type { RideSummary, RouteDefinition, WorkoutDefinition } from './types/ride';
 import type { ActiveModal, SettingsModalTab } from './types/ui';
+import { resolveLoadoutPhysics } from './data/garageCatalog';
+import { computeAirDensity } from './services/physicsEngine';
+import { formatDistance } from './utils/units';
 import { usePersistedRideData } from './hooks/usePersistedRideData';
 import { useToast } from './hooks/useToast';
 import { useRouteMedia } from './hooks/useRouteMedia';
@@ -16,6 +19,7 @@ import { SimInlineStrip } from './components/Cockpit/SimInlineStrip';
 import { BottomCockpit } from './components/Cockpit/BottomCockpit';
 import { GamificationHUD } from './components/GamificationHUD';
 import { RouteMapOverlay } from './components/RouteMapOverlay';
+import { ModalShell } from './components/Modals/ModalShell';
 import { TrainerModal } from './components/Modals/TrainerModal';
 import { RouteVideoModal } from './components/Modals/RouteVideoModal';
 import { WorkoutModal } from './components/Modals/WorkoutModal';
@@ -28,12 +32,15 @@ export default function App() {
   const { toast, showToast } = useToast();
   const persisted = usePersistedRideData();
   const media = useRouteMedia();
-  const viewport = useViewportControls({ onNotify: showToast });
 
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
   const [settingsTab, setSettingsTab] = useState<SettingsModalTab>('settings');
   const [latestSummary, setLatestSummary] = useState<RideSummary | null>(null);
   const [routeGradePct, setRouteGradePct] = useState(0);
+  const [finishPromptOpen, setFinishPromptOpen] = useState(false);
+  const [pendingRouteChange, setPendingRouteChange] = useState<RouteDefinition | null>(null);
+
+  const unitSystem = persisted.settings.unitSystem ?? 'metric';
 
   const resistance = useResistanceWorkout({
     ftpWatts: persisted.settings.ftpWatts,
@@ -42,22 +49,42 @@ export default function App() {
     onNotify: showToast,
   });
 
-  const bt = useTrainerBluetooth({
-    controlMode: resistance.controlMode,
-    ergTargetWatts: resistance.ergTargetWatts,
-    effectiveGradePct: resistance.effectiveGradePct,
-    virtualGear: resistance.virtualGear,
-    trainerDifficultyPct: persisted.settings.trainerDifficultyPct,
-    onNotify: showToast,
-  });
-
   const handleWorkoutComplete = useCallback(() => {
     resistance.stopWorkout();
   }, [resistance.stopWorkout]);
 
+  // Bridge trainer ref so simulation can read live telemetry while bluetooth hook receives ERG relief target
+  const [ergReliefOverride, setErgReliefOverride] = useState<number | null>(null);
+  const [simElevationM, setSimElevationM] = useState<number>(0);
+
+  const loadoutPhysics = useMemo(
+    () => resolveLoadoutPhysics(persisted.loadout),
+    [persisted.loadout],
+  );
+  const simulationEnv = useMemo(
+    () => ({
+      crr: loadoutPhysics.crr,
+      cw: 0.5 * computeAirDensity(simElevationM) * loadoutPhysics.baseCda,
+      windMps: 0,
+    }),
+    [loadoutPhysics.crr, loadoutPhysics.baseCda, simElevationM],
+  );
+
+  const bt = useTrainerBluetooth({
+    controlMode: resistance.controlMode,
+    ergTargetWatts: resistance.ergTargetWatts,
+    ergReliefTargetWatts: ergReliefOverride,
+    effectiveGradePct: resistance.effectiveGradePct,
+    virtualGear: resistance.virtualGear,
+    trainerDifficultyPct: persisted.settings.trainerDifficultyPct,
+    simulationEnv,
+    onNotify: showToast,
+  });
+
   const sim = useRideSimulation({
     activeRoute: media.activeRoute,
     settings: persisted.settings,
+    loadout: persisted.loadout,
     telemetry: bt.telemetry,
     controlMode: resistance.controlMode,
     ergTargetWatts: resistance.ergTargetWatts,
@@ -71,13 +98,26 @@ export default function App() {
     onNotify: showToast,
   });
 
+  const viewport = useViewportControls({
+    keepAwake: sim.rideStarted && !sim.isPaused,
+    onNotify: showToast,
+  });
+
   useEffect(() => {
-    setRouteGradePct(sim.hud.gradePct);
-  }, [sim.hud.gradePct]);
+    setRouteGradePct(sim.hud.smoothedGradePct);
+  }, [sim.hud.smoothedGradePct]);
+
+  useEffect(() => {
+    setSimElevationM(sim.hud.elevationM);
+  }, [sim.hud.elevationM]);
+
+  useEffect(() => {
+    setErgReliefOverride(sim.ergReliefTargetWatts);
+  }, [sim.ergReliefTargetWatts]);
 
   const closeModal = useCallback(() => setActiveModal(null), []);
 
-  const handleSelectRoute = useCallback(
+  const applyRouteSelection = useCallback(
     (route: RouteDefinition) => {
       media.setActiveRoute(route);
       sim.resetForRouteChange(route);
@@ -88,6 +128,34 @@ export default function App() {
     [media.setActiveRoute, media.videoSource.kind, media.setVideoSource, sim.resetForRouteChange],
   );
 
+  const handleSelectRoute = useCallback(
+    (route: RouteDefinition) => {
+      if (
+        route.id !== media.activeRoute.id &&
+        sim.rideStarted &&
+        sim.hud.elapsedSec >= 5
+      ) {
+        setPendingRouteChange(route);
+        return;
+      }
+      applyRouteSelection(route);
+    },
+    [media.activeRoute.id, sim.rideStarted, sim.hud.elapsedSec, applyRouteSelection],
+  );
+
+  const handleConfirmRouteChange = useCallback(() => {
+    if (!pendingRouteChange) return;
+    const next = pendingRouteChange;
+    setPendingRouteChange(null);
+    sim.discardRide();
+    resistance.stopWorkout();
+    media.setActiveRoute(next);
+    if (media.videoSource.kind === 'procedural') {
+      media.setVideoSource({ kind: 'procedural', theme: next.theme });
+    }
+    showToast('Switched Route', `Ready to ride ${next.name}`, 'info');
+  }, [pendingRouteChange, sim.discardRide, resistance.stopWorkout, media.setActiveRoute, media.videoSource.kind, media.setVideoSource, showToast]);
+
   const handleImportGpxRoute = useCallback(
     (newRoute: RouteDefinition) => {
       media.addGpxRoute(newRoute);
@@ -97,7 +165,7 @@ export default function App() {
       }
       showToast(
         'GPX Route Imported',
-        `${newRoute.name} (${(newRoute.distanceM / 1000).toFixed(1)} km)`,
+        `${newRoute.name} (${formatDistance(newRoute.distanceM, unitSystem, 1)})`,
         'info',
       );
     },
@@ -106,6 +174,7 @@ export default function App() {
       media.videoSource.kind,
       media.setVideoSource,
       sim.resetForRouteChange,
+      unitSystem,
       showToast,
     ],
   );
@@ -119,13 +188,31 @@ export default function App() {
     [sim.physRef, sim.ensureRideStarted, resistance.startWorkout],
   );
 
-  const handleFinishRide = useCallback(() => {
+  const handleRequestFinishRide = useCallback(() => {
+    sim.setIsPaused(true);
+    setFinishPromptOpen(true);
+  }, [sim.setIsPaused]);
+
+  const handleSaveFinishedRide = useCallback(() => {
+    setFinishPromptOpen(false);
     const summary = sim.finishRide();
     setLatestSummary(summary);
     persisted.appendRideSummary(summary);
     setSettingsTab('summary');
     setActiveModal('settings');
   }, [sim.finishRide, persisted.appendRideSummary]);
+
+  const handleDiscardRide = useCallback(() => {
+    setFinishPromptOpen(false);
+    sim.discardRide();
+    resistance.stopWorkout();
+    showToast('Ride Discarded', 'No activity saved to history', 'info');
+  }, [sim.discardRide, resistance.stopWorkout, showToast]);
+
+  const handleResumeFromFinish = useCallback(() => {
+    setFinishPromptOpen(false);
+    sim.setIsPaused(false);
+  }, [sim.setIsPaused]);
 
   const handleResetRide = useCallback(() => {
     sim.resetRide();
@@ -150,6 +237,8 @@ export default function App() {
     onToggleShortcuts: () => setActiveModal((m) => (m === 'shortcuts' ? null : 'shortcuts')),
     onEscape: () => {
       setActiveModal(null);
+      setFinishPromptOpen(false);
+      setPendingRouteChange(null);
       viewport.setRouteOverlayMode((m) => (m === 'expanded' ? 'mini' : m));
     },
   });
@@ -229,6 +318,34 @@ export default function App() {
         }}
       />
 
+      {!sim.rideStarted && sim.recoverableDraft && (
+        <div
+          className="glass-card"
+          style={{
+            position: 'fixed',
+            top: 76,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 45,
+            padding: '10px 16px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+          }}
+        >
+          <span style={{ fontSize: 13 }}>
+            Unfinished ride found ({Math.round(sim.recoverableDraft.phys.elapsedSec / 60)} min ·{' '}
+            {formatDistance(sim.recoverableDraft.phys.distanceM, unitSystem, 1)})
+          </span>
+          <button className="btn btn-primary btn-sm" onClick={sim.resumeRecoveredDraft}>
+            Resume Unfinished Ride
+          </button>
+          <button className="btn btn-outline btn-sm" onClick={sim.dismissRecoveredDraft}>
+            Discard Draft
+          </button>
+        </div>
+      )}
+
       {!sim.rideStarted && (
         <WelcomeHeroOverlay
           routeName={media.activeRoute.name}
@@ -258,6 +375,7 @@ export default function App() {
           flowMultiplier={sim.hud.flowMultiplier}
           rideXp={sim.hud.rideXp}
           toast={toast}
+          unitSystem={unitSystem}
         />
       )}
 
@@ -273,6 +391,7 @@ export default function App() {
           activeSegmentRemainingM={sim.hud.activeSegmentRemainingM}
           segmentBests={persisted.segmentBests}
           onChangeMode={viewport.setRouteOverlayMode}
+          unitSystem={unitSystem}
         />
       )}
 
@@ -292,6 +411,7 @@ export default function App() {
         displayedCadence={sim.displayedCadence}
         heartRateBpm={bt.telemetry.heartRateBpm}
         ftpWatts={persisted.settings.ftpWatts}
+        unitSystem={unitSystem}
         controlMode={resistance.controlMode}
         onModeChange={resistance.setControlMode}
         virtualGear={resistance.virtualGear}
@@ -314,8 +434,53 @@ export default function App() {
         unlinkVideoSpeedFromPower={unlinkVideoSpeed}
         onChangeUnlinkVideoSpeed={handleChangeUnlinkVideoSpeed}
         onStartOrTogglePause={sim.startOrTogglePause}
-        onFinishRide={handleFinishRide}
+        onFinishRide={handleRequestFinishRide}
       />
+
+      <ModalShell
+        open={finishPromptOpen}
+        onClose={handleResumeFromFinish}
+        title="Finish Ride?"
+      >
+        <div className="modal-section">
+          <p className="muted-tip">
+            Save this ride to your history ({formatDistance(sim.hud.distanceM, unitSystem, 2)}),
+            discard it, or resume riding.
+          </p>
+          <div className="inline-row compact-top" style={{ flexWrap: 'wrap' }}>
+            <button className="btn btn-primary" onClick={handleSaveFinishedRide}>
+              Save Ride
+            </button>
+            <button className="btn btn-outline" onClick={handleDiscardRide}>
+              Discard Ride
+            </button>
+            <button className="btn btn-outline" onClick={handleResumeFromFinish}>
+              Resume
+            </button>
+          </div>
+        </div>
+      </ModalShell>
+
+      <ModalShell
+        open={Boolean(pendingRouteChange)}
+        onClose={() => setPendingRouteChange(null)}
+        title="Switch Route Mid-Ride?"
+      >
+        <div className="modal-section">
+          <p className="muted-tip">
+            Switching to <strong>{pendingRouteChange?.name}</strong> resets your current unsaved
+            ride so GPS tracks stay clean.
+          </p>
+          <div className="inline-row compact-top" style={{ flexWrap: 'wrap' }}>
+            <button className="btn btn-primary" onClick={handleConfirmRouteChange}>
+              Switch &amp; Reset Ride
+            </button>
+            <button className="btn btn-outline" onClick={() => setPendingRouteChange(null)}>
+              Keep Current Ride
+            </button>
+          </div>
+        </div>
+      </ModalShell>
 
       <ShortcutsModal open={activeModal === 'shortcuts'} onClose={closeModal} />
 
@@ -366,6 +531,7 @@ export default function App() {
           showToast('3D Model Loaded', fileName, 'info');
         }}
         onClearCustomModel={media.clearCustomModel}
+        unitSystem={unitSystem}
       />
 
       <WorkoutModal
@@ -390,6 +556,9 @@ export default function App() {
             routes={media.routes}
             latestSummary={latestSummary}
             onClearHistory={persisted.clearHistory}
+            onDeleteRide={persisted.deleteRideSummary}
+            onExportBackup={persisted.exportHistoryBackupJson}
+            onImportBackup={persisted.importHistoryBackupJson}
             onStartNewRide={handleResetRide}
           />
         )}
@@ -401,6 +570,7 @@ export default function App() {
             loadout={persisted.loadout}
             onChangeLoadout={persisted.setLoadout}
             hasCustomGlb={Boolean(media.customModel)}
+            unitSystem={unitSystem}
           />
         )}
       </Suspense>

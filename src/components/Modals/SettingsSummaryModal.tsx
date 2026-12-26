@@ -1,8 +1,10 @@
-import { Download, History, RotateCcw, Settings, Trash2, X } from 'lucide-react';
-import type { RideSummary, RiderSettings, RouteDefinition } from '../../types/ride';
+import { useRef, useState } from 'react';
+import { Download, History, RotateCcw, Settings, Trash2, Upload, X } from 'lucide-react';
+import type { RideSummary, RiderSettings, RouteDefinition, UnitSystem } from '../../types/ride';
 import type { SettingsModalTab } from '../../types/ui';
 import { ACTIVITY_EXPORTERS, downloadActivityExport } from '../../services/exporters';
 import { formatClock } from '../../utils/format';
+import { formatDistance, formatWeight } from '../../utils/units';
 
 interface SettingsSummaryModalProps {
   open: boolean;
@@ -15,6 +17,9 @@ interface SettingsSummaryModalProps {
   routes?: RouteDefinition[];
   latestSummary: RideSummary | null;
   onClearHistory: () => void;
+  onDeleteRide?: (id: string) => void;
+  onExportBackup?: () => string;
+  onImportBackup?: (jsonText: string) => Promise<number>;
   onStartNewRide: () => void;
 }
 
@@ -29,9 +34,43 @@ export function SettingsSummaryModal({
   routes,
   latestSummary,
   onClearHistory,
+  onDeleteRide,
+  onExportBackup,
+  onImportBackup,
   onStartNewRide,
 }: SettingsSummaryModalProps) {
+  const backupInputRef = useRef<HTMLInputElement | null>(null);
+  const [backupStatus, setBackupStatus] = useState<string | null>(null);
+
   if (!open) return null;
+
+  const unitSystem: UnitSystem = settings.unitSystem ?? 'metric';
+
+  const handleExportBackup = () => {
+    if (!onExportBackup) return;
+    const json = onExportBackup();
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `velovista-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setBackupStatus(`Exported ${history.length} ride(s) to JSON backup.`);
+  };
+
+  const handleImportBackup = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !onImportBackup) return;
+    try {
+      const text = await file.text();
+      const count = await onImportBackup(text);
+      setBackupStatus(`Imported ${count} ride(s) from backup.`);
+    } catch (err) {
+      setBackupStatus(err instanceof Error ? err.message : 'Failed to import backup.');
+    }
+  };
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -79,7 +118,9 @@ export function SettingsSummaryModal({
               </div>
               <div className="sum-stat">
                 <span>Distance</span>
-                <strong className="mono">{(latestSummary.distanceM / 1000).toFixed(2)} km</strong>
+                <strong className="mono">
+                  {formatDistance(latestSummary.distanceM, unitSystem, 2)}
+                </strong>
               </div>
               <div className="sum-stat">
                 <span>Avg Power</span>
@@ -128,6 +169,28 @@ export function SettingsSummaryModal({
 
         {tab === 'settings' && (
           <div className="modal-section settings-grid">
+            <div className="slider-row">
+              <div className="slider-labels">
+                <span>Display Units</span>
+                <div className="mini-pill-group">
+                  <button
+                    type="button"
+                    className={`mini-pill ${unitSystem === 'metric' ? 'active' : ''}`}
+                    onClick={() => onUpdateSettings({ ...settings, unitSystem: 'metric' })}
+                  >
+                    Metric (km / m / kg)
+                  </button>
+                  <button
+                    type="button"
+                    className={`mini-pill ${unitSystem === 'imperial' ? 'active' : ''}`}
+                    onClick={() => onUpdateSettings({ ...settings, unitSystem: 'imperial' })}
+                  >
+                    Imperial (mi / ft / lb)
+                  </button>
+                </div>
+              </div>
+            </div>
+
             <label className="slider-row">
               <div className="slider-labels">
                 <span>FTP (Functional Threshold Power)</span>
@@ -148,7 +211,7 @@ export function SettingsSummaryModal({
             <label className="slider-row">
               <div className="slider-labels">
                 <span>Rider Weight</span>
-                <strong className="mono">{settings.riderWeightKg} kg</strong>
+                <strong className="mono">{formatWeight(settings.riderWeightKg, unitSystem, 0)}</strong>
               </div>
               <input
                 type="range"
@@ -198,46 +261,96 @@ export function SettingsSummaryModal({
                 }
               />
             </label>
+
+            <label className="video-unlink-toggle">
+              <input
+                type="checkbox"
+                checked={Boolean(settings.autoPauseEnabled)}
+                onChange={(e) =>
+                  onUpdateSettings({ ...settings, autoPauseEnabled: e.target.checked })
+                }
+              />
+              <span>Auto-Pause when pedaling stops (Smart Trainer)</span>
+            </label>
           </div>
         )}
 
         {tab === 'history' && (
           <div className="modal-section">
+            {backupStatus && <p className="muted-tip">{backupStatus}</p>}
             {history.length === 0 ? (
               <p className="muted-tip">
                 No saved rides yet. Finish a ride to export a Strava-ready .FIT or .TCX file.
               </p>
             ) : (
-              <>
-                <div className="history-list">
-                  {history.map((item) => (
-                    <div key={item.id} className="history-row">
-                      <div>
-                        <div className="device-name">{item.routeName}</div>
-                        <div className="device-status mono">
-                          {item.startedAtIso.slice(0, 10)} · {formatClock(item.durationSec)} ·{' '}
-                          {(item.distanceM / 1000).toFixed(2)} km · Avg {item.avgPowerW}W
-                        </div>
-                      </div>
-                      <div className="ctrl-btns">
-                        {ACTIVITY_EXPORTERS.map((exp, idx) => (
-                          <button
-                            key={exp.id}
-                            className={`btn ${idx === 0 ? 'btn-primary' : 'btn-outline'} btn-sm`}
-                            onClick={() => downloadActivityExport(exp.id, item, routes)}
-                          >
-                            {idx === 0 && <Download size={14} />} .{exp.extension.toUpperCase()}
-                          </button>
-                        ))}
+              <div className="history-list">
+                {history.map((item) => (
+                  <div key={item.id} className="history-row">
+                    <div>
+                      <div className="device-name">{item.routeName}</div>
+                      <div className="device-status mono">
+                        {item.startedAtIso.slice(0, 10)} · {formatClock(item.durationSec)} ·{' '}
+                        {formatDistance(item.distanceM, unitSystem, 2)} · Avg {item.avgPowerW}W
                       </div>
                     </div>
-                  ))}
-                </div>
-                <button className="btn btn-outline btn-sm compact-top" onClick={onClearHistory}>
+                    <div className="ctrl-btns">
+                      {ACTIVITY_EXPORTERS.map((exp, idx) => (
+                        <button
+                          key={exp.id}
+                          className={`btn ${idx === 0 ? 'btn-primary' : 'btn-outline'} btn-sm`}
+                          onClick={() => downloadActivityExport(exp.id, item, routes)}
+                        >
+                          {idx === 0 && <Download size={14} />} .{exp.extension.toUpperCase()}
+                        </button>
+                      ))}
+                      {onDeleteRide && (
+                        <button
+                          className="btn btn-outline btn-sm"
+                          onClick={() => onDeleteRide(item.id)}
+                          aria-label={`Delete ride ${item.routeName}`}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="inline-row compact-top" style={{ flexWrap: 'wrap' }}>
+              {onExportBackup && (
+                <button
+                  className="btn btn-outline btn-sm"
+                  onClick={handleExportBackup}
+                  disabled={history.length === 0}
+                >
+                  <Download size={14} /> Export Backup (.json)
+                </button>
+              )}
+              {onImportBackup && (
+                <>
+                  <button
+                    className="btn btn-outline btn-sm"
+                    onClick={() => backupInputRef.current?.click()}
+                  >
+                    <Upload size={14} /> Import Backup (.json)
+                  </button>
+                  <input
+                    ref={backupInputRef}
+                    type="file"
+                    accept=".json,application/json"
+                    hidden
+                    onChange={(e) => void handleImportBackup(e)}
+                  />
+                </>
+              )}
+              {history.length > 0 && (
+                <button className="btn btn-outline btn-sm" onClick={onClearHistory}>
                   <Trash2 size={14} /> Clear History
                 </button>
-              </>
-            )}
+              )}
+            </div>
           </div>
         )}
       </div>

@@ -1,4 +1,9 @@
-import type { RideSample, RideSummary, RouteDefinition } from '../types/ride';
+import type {
+  RideSample,
+  RideSummary,
+  RiderPostureMode,
+  RouteDefinition,
+} from '../types/ride';
 import { clamp } from '../utils/math';
 import { exportRideToTcx as exportRideToTcxFromSummary } from './exporters/tcxExporter';
 
@@ -7,6 +12,44 @@ export const AIR_DENSITY = 1.225;
 export const DEFAULT_CDA = 0.32;
 export const DEFAULT_CRR = 0.004;
 export const DRIVETRAIN_EFFICIENCY = 0.97;
+
+export function computeAirDensity(elevationM: number = 0): number {
+  return AIR_DENSITY * Math.exp(-Math.max(0, elevationM) / 8500);
+}
+
+export function computePostureCdaMultiplier(posture: RiderPostureMode = 'cruise'): number {
+  switch (posture) {
+    case 'tuck':
+      return 0.78;
+    case 'climb':
+      return 1.08;
+    case 'sprint':
+      return 1.18;
+    case 'cruise':
+    default:
+      return 1.0;
+  }
+}
+
+export function inferRiderPosture(params: {
+  powerW: number;
+  cadenceRpm: number;
+  gradePct: number;
+  speedKmh: number;
+  ftpWatts?: number;
+}): RiderPostureMode {
+  const ftp = params.ftpWatts ?? 220;
+  if (params.powerW < 40 && params.gradePct <= -3 && params.speedKmh >= 42) {
+    return 'tuck';
+  }
+  if (params.powerW >= ftp * 1.45 && params.cadenceRpm >= 70) {
+    return 'sprint';
+  }
+  if (params.gradePct >= 6 && params.cadenceRpm > 0 && params.cadenceRpm < 76) {
+    return 'climb';
+  }
+  return 'cruise';
+}
 
 export interface BikePhysicsState {
   speedMps: number;
@@ -19,6 +62,10 @@ export interface BikePhysicsInput {
   riderWeightKg?: number;
   bikeWeightKg?: number;
   draftingBonus?: boolean;
+  cda?: number;
+  crr?: number;
+  elevationM?: number;
+  posture?: RiderPostureMode;
 }
 
 export interface BikePhysicsOutput {
@@ -29,7 +76,7 @@ export interface BikePhysicsOutput {
 /**
  * Advances bike velocity using longitudinal cycling forces:
  * gravity, rolling resistance, aerodynamic drag, and drivetrain power.
- * Smoothly coasts down to 0 when pedals stop.
+ * Coasts down cleanly on flat/uphill, and accelerates naturally on steep descents.
  */
 export function stepBikePhysics(
   state: BikePhysicsState,
@@ -44,26 +91,33 @@ export function stepBikePhysics(
   const theta = Math.atan(grade);
 
   const v = Math.max(0, state.speedMps);
+  const rho = computeAirDensity(input.elevationM ?? 0);
+  const postureMult = computePostureCdaMultiplier(input.posture ?? 'cruise');
+  const draftMult = input.draftingBonus ? 0.72 : 1;
+  const effectiveCda = (input.cda ?? DEFAULT_CDA) * postureMult * draftMult;
+  const crr = input.crr ?? DEFAULT_CRR;
 
-  // Coast-down deceleration when stopped pedaling
+  const fGravity = totalMass * GRAVITY * Math.sin(theta);
+  const fRolling = totalMass * GRAVITY * Math.cos(theta) * crr;
+  const fAero = 0.5 * rho * effectiveCda * v * v;
+
+  // Coasting (zero pedaling input): integrate gravity/aero/rolling on descents;
+  // apply realistic coast-down braking when net force is decelerating.
   if (input.powerW < 5 && input.cadenceRpm < 10) {
-    const coasted = Math.max(0, v - 1.8 * dt);
+    const fCoast = -fGravity - fRolling - fAero;
+    const accel = fCoast > 0 ? fCoast / totalMass : Math.min(fCoast / totalMass, -1.8);
+    const nextV = clamp(v + accel * dt, 0, 25);
     return {
-      speedMps: coasted,
-      speedKmh: coasted * 3.6,
+      speedMps: nextV,
+      speedKmh: nextV * 3.6,
     };
   }
 
-  const cda = input.draftingBonus ? DEFAULT_CDA * 0.72 : DEFAULT_CDA;
-  const fGravity = totalMass * GRAVITY * Math.sin(theta);
-  const fRolling = totalMass * GRAVITY * Math.cos(theta) * DEFAULT_CRR;
-  const fAero = 0.5 * AIR_DENSITY * cda * v * v;
   const fDrive = (DRIVETRAIN_EFFICIENCY * Math.max(0, input.powerW)) / Math.max(v, 1.5);
-
   const fNet = fDrive - fGravity - fRolling - fAero;
   const accel = fNet / totalMass;
 
-  const nextV = clamp(v + accel * dt, 0, 22.5); // max ~81 km/h
+  const nextV = clamp(v + accel * dt, 0, 25); // max ~90 km/h
   return {
     speedMps: nextV,
     speedKmh: nextV * 3.6,

@@ -1,6 +1,7 @@
 import { Award, Bike, Flame, Minus, Plus, Trophy, Wind } from 'lucide-react';
-import type { RouteSegment } from '../types/ride';
+import type { RouteSegment, UnitSystem } from '../types/ride';
 import type { RideToast } from '../types/ui';
+import { formatShortDistance } from '../utils/units';
 
 interface GamificationHUDProps {
   ghostEnabled: boolean;
@@ -18,6 +19,7 @@ interface GamificationHUDProps {
   flowMultiplier: number; // 1..5
   rideXp: number;
   toast: RideToast | null;
+  unitSystem?: UnitSystem;
 }
 
 export function GamificationHUD({
@@ -36,6 +38,7 @@ export function GamificationHUD({
   flowMultiplier,
   rideXp,
   toast,
+  unitSystem = 'metric',
 }: GamificationHUDProps) {
   const fmtTime = (s: number) => {
     const mins = Math.floor(s / 60);
@@ -57,7 +60,7 @@ export function GamificationHUD({
               {activeSegment.type === 'kom' ? 'KOM CLIMB' : 'SPRINT ZONE'} · {activeSegment.name}
             </div>
             <div className="segment-stats">
-              <span>{Math.max(0, Math.round(activeSegmentRemainingM))} m to go</span>
+              <span>{formatShortDistance(activeSegmentRemainingM, unitSystem)} to go</span>
               <span>•</span>
               <span className="mono">{fmtTime(activeSegmentElapsedSec)}</span>
               {segmentBestSec !== undefined && (
@@ -105,7 +108,9 @@ export function GamificationHUD({
                   ? `+${Math.abs(ghostGapSeconds).toFixed(1)}s AHEAD`
                   : `-${Math.abs(ghostGapSeconds).toFixed(1)}s CHASING`}
               </span>
-              <span className="ghost-dist">{Math.abs(Math.round(ghostGapMeters))}m</span>
+              <span className="ghost-dist">
+                {formatShortDistance(Math.abs(ghostGapMeters), unitSystem)}
+              </span>
             </div>
 
             {isDrafting && (

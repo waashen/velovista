@@ -6,6 +6,31 @@ export type CameraViewMode = 'chase' | 'pov' | 'side' | 'drone';
 
 export type GhostVisualStyle = 'holoreplay' | 'robopacer';
 
+export type RiderPostureMode = 'cruise' | 'climb' | 'sprint' | 'tuck';
+
+export type UnitSystem = 'metric' | 'imperial';
+
+export interface RidePauseInterval {
+  pausedAtMs: number;
+  resumedAtMs: number;
+}
+
+export interface RideLap {
+  label: string;
+  trigger: 'manual' | 'workout' | 'segment';
+  startTimestampMs: number;
+  endTimestampMs: number;
+  startElapsedSec: number;
+  endElapsedSec: number;
+  startDistanceM: number;
+  endDistanceM: number;
+  avgPowerW: number;
+  maxPowerW: number;
+  avgCadenceRpm: number;
+  avgHeartRateBpm: number | null;
+  kilojoules: number;
+}
+
 export type VideoSourceConfig =
   | {
       kind: 'procedural';
@@ -79,6 +104,8 @@ export interface TrainerTelemetry {
   controlPointReady: boolean;
   lastError: string | null;
   protocol: 'FTMS' | 'CPS' | null;
+  ergReliefActive?: boolean;
+  supportedPowerRange?: { minW: number; maxW: number; incrementW: number } | null;
 }
 
 export interface RideSample {
@@ -112,6 +139,9 @@ export interface RideSummary {
   xpEarned: number;
   segmentsCompleted: number;
   samples: RideSample[];
+  pauses?: RidePauseInterval[];
+  laps?: RideLap[];
+  stravaActivityId?: number | null;
 }
 
 export interface RiderSettings {
@@ -121,6 +151,8 @@ export interface RiderSettings {
   trainerDifficultyPct: number;
   baseVideoWatts: number;
   unlinkVideoSpeedFromPower?: boolean;
+  autoPauseEnabled?: boolean;
+  unitSystem?: UnitSystem;
 }
 
 export interface SegmentBestRecord {
@@ -144,6 +176,8 @@ export interface BikeCatalogItem {
   roughness: number;
   emissiveIntensity?: number;
   rainbowStripes?: boolean;
+  weightKg: number;
+  cdaDelta: number;
 }
 
 export interface WheelsetCatalogItem {
@@ -157,6 +191,9 @@ export interface WheelsetCatalogItem {
   spokeHex: number;
   emissiveIntensity: number;
   tireVariant: 'black' | 'tan';
+  weightKg: number;
+  cdaDelta: number;
+  crr: number;
 }
 
 export interface ApparelCatalogItem {

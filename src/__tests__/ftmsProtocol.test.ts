@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
+  FTMS_RESULT_CODES,
   encodeRequestControl,
   encodeSimulationParams,
   encodeStartOrResume,
   encodeTargetPower,
   encodeTargetResistanceLevel,
   parseCyclingPowerMeasurement,
+  parseFtmsControlPointResponse,
   parseHeartRateMeasurement,
   parseIndoorBikeData,
+  parseSupportedPowerRange,
+  parseSupportedResistanceRange,
 } from '../services/ftmsProtocol';
-import { computeEffectiveTrainerGrade } from '../services/virtualDrivetrain';
+import { computeEffectiveTrainerGrade, smoothGradePct } from '../services/virtualDrivetrain';
 
 function makeDataView(bytes: number[]): DataView {
   return new DataView(new Uint8Array(bytes).buffer);
@@ -119,11 +123,97 @@ describe('FTMS Control Point encoders (0x2AD9)', () => {
 });
 
 describe('Virtual shifting effective grade math', () => {
-  it('treats gear 12 as neutral and scales route slope by trainer difficulty', () => {
+  it('treats gear 12 as neutral and scales route slope by trainer difficulty (50% downhill)', () => {
     expect(computeEffectiveTrainerGrade(6, 12, 50)).toBeCloseTo(3, 2);
+    expect(computeEffectiveTrainerGrade(-6, 12, 100)).toBeCloseTo(-3, 2);
     expect(computeEffectiveTrainerGrade(0, 16, 100)).toBeCloseTo(2.6, 2);
     expect(computeEffectiveTrainerGrade(0, 8, 100)).toBeCloseTo(-2.6, 2);
     expect(computeEffectiveTrainerGrade(25, 24, 100)).toBe(20);
     expect(computeEffectiveTrainerGrade(-15, 1, 100)).toBe(-10);
+  });
+
+  it('smooths noisy route grades exponentially', () => {
+    const step1 = smoothGradePct(0, 10, 0.5, 1.0);
+    expect(step1).toBeGreaterThan(3);
+    expect(step1).toBeLessThan(5);
+    const step2 = smoothGradePct(step1, 10, 5.0, 1.0);
+    expect(step2).toBeGreaterThan(9.5);
+  });
+});
+
+describe('FTMS Control Point indications, ranges & bridged HR', () => {
+  it('parses Bit 7 avg power, skips Bit 8 energy, and parses Bit 9 bridged heart rate', () => {
+    const buf = new ArrayBuffer(2 + 2 + 2 + 5 + 1);
+    const v = new DataView(buf);
+    v.setUint16(0, 0x03c1, true); // Bit0=1 (no speed), Bit6 power, Bit7 avgPower, Bit8 energy, Bit9 HR
+    v.setInt16(2, 240, true);
+    v.setInt16(4, 215, true);
+    // 5 bytes energy skipped (offsets 6..10)
+    v.setUint8(11, 152);
+    const parsed = parseIndoorBikeData(v);
+    expect(parsed.powerW).toBe(240);
+    expect(parsed.avgPowerW).toBe(215);
+    expect(parsed.heartRateBpm).toBe(152);
+  });
+
+  it('parses FTMS 0x80 control point indications and supported power/resistance ranges', () => {
+    expect(parseFtmsControlPointResponse(makeDataView([0x80, 0x11, FTMS_RESULT_CODES.NOT_SUPPORTED]))).toEqual({
+      requestOpCode: 0x11,
+      resultCode: 0x02,
+    });
+    expect(parseFtmsControlPointResponse(makeDataView([0x05, 0x00, 0x01]))).toBeNull();
+
+    const pBuf = new ArrayBuffer(6);
+    const pv = new DataView(pBuf);
+    pv.setInt16(0, 30, true);
+    pv.setInt16(2, 1200, true);
+    pv.setUint16(4, 5, true);
+    expect(parseSupportedPowerRange(pv)).toEqual({ minW: 30, maxW: 1200, incrementW: 5 });
+
+    const rBuf = new ArrayBuffer(6);
+    const rv = new DataView(rBuf);
+    rv.setInt16(0, 0, true);
+    rv.setInt16(2, 200, true);
+    rv.setUint16(4, 1, true);
+    expect(parseSupportedResistanceRange(rv)).toEqual({ min: 0, max: 200, increment: 1 });
+  });
+
+  it('survives empty/1-byte buffers and truncated flag boundaries without throwing', () => {
+    expect(parseIndoorBikeData(makeDataView([]))).toEqual({});
+    expect(parseIndoorBikeData(makeDataView([0xff]))).toEqual({});
+    // Truncated at Bit 4 (distance needs 3B), Bit 7, Bit 8 (5B), Bit 9 (1B)
+    expect(parseIndoorBikeData(makeDataView([0x11, 0x00, 0x01, 0x02])).totalDistanceM).toBeUndefined();
+    expect(parseIndoorBikeData(makeDataView([0xc1, 0x03, 0x10, 0x00])).heartRateBpm).toBeUndefined();
+    expect(parseFtmsControlPointResponse(makeDataView([]))).toBeNull();
+    expect(parseSupportedPowerRange(makeDataView([0, 0, 0]))).toBeNull();
+    expect(parseSupportedResistanceRange(makeDataView([0, 0, 0]))).toBeNull();
+    expect(parseHeartRateMeasurement(makeDataView([]))).toBeNull();
+    expect(parseHeartRateMeasurement(makeDataView([0x01, 0x80]))).toBeNull();
+    expect(parseCyclingPowerMeasurement(makeDataView([0x00, 0x00])).powerW).toBe(0);
+    expect(parseCyclingPowerMeasurement(makeDataView([0x01, 0x00, 0x64, 0x00])).powerW).toBe(100);
+  });
+
+  it('drops CPS crank cadence to 0 after idle timeout and sanitizes non-finite encoder inputs', () => {
+    const pkt = (p: number, r: number, t: number) => {
+      const b = new ArrayBuffer(8);
+      const v = new DataView(b);
+      v.setUint16(0, 0x0020, true);
+      v.setInt16(2, p, true);
+      v.setUint16(4, r, true);
+      v.setUint16(6, t, true);
+      return v;
+    };
+    const a = parseCyclingPowerMeasurement(pkt(200, 10, 1000), undefined, 1000);
+    const b = parseCyclingPowerMeasurement(pkt(200, 12, 2024), a.crankState, 2000);
+    expect(b.cadenceRpm).toBeGreaterThan(100);
+    const hold = parseCyclingPowerMeasurement(pkt(0, 12, 2024), b.crankState, 4000);
+    expect(hold.cadenceRpm).toBe(b.cadenceRpm);
+    const drop = parseCyclingPowerMeasurement(pkt(0, 12, 2024), hold.crankState, 5500);
+    expect(drop.cadenceRpm).toBe(0);
+
+    expect(new DataView(encodeTargetPower(Number.NaN).buffer).getInt16(1, true)).toBe(100);
+    expect(new DataView(encodeTargetPower(Number.POSITIVE_INFINITY).buffer).getInt16(1, true)).toBe(100);
+    expect(new DataView(encodeSimulationParams({ gradePct: Number.NaN, crr: Number.NaN, cw: Number.NaN }).buffer).getInt16(3, true)).toBe(0);
+    expect(Array.from(encodeTargetResistanceLevel(Number.NaN))).toEqual([0x04, 0]);
   });
 });
