@@ -10,14 +10,23 @@ export { solveLegIK } from './kinematics/ikSolver';
 export { createHoloReplayMaterial } from './shaders/holoReplayMaterial';
 
 export { WHEEL_OUTER_RADIUS_M, getWheelTireTexture } from './textures/tireTextures';
+export { getLensEnvMap } from './textures/lensEnvTexture';
 
 export { createCyclistRig3D } from './cyclist/createCyclistRig3D';
 export { loadCustomGlbRig } from './cyclist/glbRigLoader';
 export {
   alignSegmentBetween,
+  alignLimbBetween,
   buildAeroTubeSegment,
   buildTubeSegment,
+  buildCyclistThighGeometry,
+  buildCyclistCalfGeometry,
+  buildCyclistUpperArmGeometry,
+  buildCyclistForearmGeometry,
+  buildAnatomicalLimbGeometry,
   buildSculptedLimbGeometry,
+  buildCurvedTorsoGeometry,
+  type CurvedTorsoOptions,
 } from './cyclist/meshPrimitives';
 export { buildAeroWheel } from './cyclist/wheels';
 export {
@@ -27,6 +36,9 @@ export {
   type FrameBuilder,
   type FrameBuilderContext,
 } from './cyclist/frames';
+export { buildProHeadAndHelmet, buildSeparatedHeadGear } from './cyclist/headAndHelmet';
+export { buildCyclistBody } from './cyclist/cyclistBody';
+export { buildCyclistApparel } from './cyclist/cyclistApparel';
 export {
   buildRiderAnatomy,
   type ArmJointRefs,
@@ -35,6 +47,7 @@ export {
 } from './cyclist/riderAnatomy';
 export {
   UCI_RAINBOW_COLORS,
+  type CyclistApparelGroups,
   type CyclistRigUpdateState,
   type CyclistRig3D,
   type CreateCyclistRigOptions,

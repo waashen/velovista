@@ -18,9 +18,22 @@ export interface CyclistRigUpdateState {
   elapsedTime: number;
 }
 
+export interface CyclistApparelGroups {
+  root: THREE.Group;
+  jersey: THREE.Group;
+  shorts: THREE.Group;
+  socks: THREE.Group;
+  shoes: THREE.Group;
+  gloves: THREE.Group;
+  helmet: THREE.Group;
+  eyewear: THREE.Group;
+}
+
 export interface CyclistRig3D {
   root: THREE.Group;
   headAnchor: THREE.Object3D;
+  body?: THREE.Group;
+  apparel?: CyclistApparelGroups;
   update(dt: number, state: CyclistRigUpdateState): void;
   dispose(): void;
 }
@@ -53,6 +66,7 @@ export interface CyclistMaterials {
   jerseyMat: THREE.Material;
   bibMat: THREE.Material;
   skinMat: THREE.Material;
+  headSkinMat: THREE.Material;
   sockMat: THREE.Material;
   stripeMat: THREE.Material;
   shoeMat: THREE.Material;
