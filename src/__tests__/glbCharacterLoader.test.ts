@@ -1,15 +1,21 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { createRiderPoseBlendState, solveRiderPose } from '../core/dynamics/riderPose';
+import { APPAREL_CATALOG } from '../data/garageCatalog';
 import { resolveRiderStyle } from '../data/riderStyles';
 import { createCyclistRig3D } from '../engine3d/cyclist/createCyclistRig3D';
-import { exportCyclistRigToGlb, loadGlbCharacter } from '../engine3d/cyclist/glbCharacterLoader';
+import {
+  classifyGlbApparelMaterial,
+  createGlbApparelController,
+  exportCyclistRigToGlb,
+  loadGlbCharacter,
+} from '../engine3d/cyclist/glbCharacterLoader';
 import {
   createGlbHumanoidDriver,
   mapHumanoidBones,
 } from '../engine3d/cyclist/humanoidBoneDriver';
 
-const BB = { x: 0, y: 0.275, z: -0.08 };
+const BB = { x: 0, y: 0.268, z: -0.08 };
 const ALL_POSTURES = ['cruise', 'climb', 'climb-stand', 'sprint', 'tuck', 'offbike'] as const;
 
 function buildSyntheticBoneHierarchy(names: Array<{ name: string; parent?: string; pos: [number, number, number] }>) {
@@ -993,5 +999,246 @@ describe('GLB humanoid character loader, retargeting & exporter', () => {
     });
     expect(rigB.getGlbReport?.()?.flippedFacing).toBe(true);
     rigB.dispose();
+  });
+
+  it('applies a convex cycling C-curve to upright external .GLB spines (lower back more vertical than upper back)', () => {
+    const syn = buildSyntheticBoneHierarchy([
+      { name: 'DEF-pelvis', pos: [0, 0.9, 0] },
+      { name: 'DEF-spine_01', parent: 'DEF-pelvis', pos: [0, 0.09, 0] },
+      { name: 'DEF-spine_02', parent: 'DEF-spine_01', pos: [0, 0.145, 0] },
+      { name: 'DEF-neck', parent: 'DEF-spine_02', pos: [0, 0.25, 0] },
+      { name: 'DEF-head', parent: 'DEF-neck', pos: [0, 0.085, 0] },
+      { name: 'DEF-clavicle_R', parent: 'DEF-spine_02', pos: [-0.025, 0.22, 0.02] },
+      { name: 'DEF-upper_arm_R', parent: 'DEF-clavicle_R', pos: [-0.14, 0.02, 0] },
+      { name: 'DEF-forearm_R', parent: 'DEF-upper_arm_R', pos: [-0.26, 0, 0] },
+      { name: 'DEF-hand_R', parent: 'DEF-forearm_R', pos: [-0.22, 0, 0] },
+      { name: 'DEF-clavicle_L', parent: 'DEF-spine_02', pos: [0.025, 0.22, 0.02] },
+      { name: 'DEF-upper_arm_L', parent: 'DEF-clavicle_L', pos: [0.14, 0.02, 0] },
+      { name: 'DEF-forearm_L', parent: 'DEF-upper_arm_L', pos: [0.26, 0, 0] },
+      { name: 'DEF-hand_L', parent: 'DEF-forearm_L', pos: [0.22, 0, 0] },
+      { name: 'DEF-thigh_R', parent: 'DEF-pelvis', pos: [-0.088, 0, 0] },
+      { name: 'DEF-shin_R', parent: 'DEF-thigh_R', pos: [0, -0.405, 0] },
+      { name: 'DEF-foot_R', parent: 'DEF-shin_R', pos: [0, -0.385, 0] },
+      { name: 'DEF-thigh_L', parent: 'DEF-pelvis', pos: [0.088, 0, 0] },
+      { name: 'DEF-shin_L', parent: 'DEF-thigh_L', pos: [0, -0.405, 0] },
+      { name: 'DEF-foot_L', parent: 'DEF-shin_L', pos: [0, -0.385, 0] },
+    ]);
+    const driver = createGlbHumanoidDriver(syn.root);
+    const pPel = new THREE.Vector3();
+    const pSp1 = new THREE.Vector3();
+    const pSp2 = new THREE.Vector3();
+    const pNck = new THREE.Vector3();
+    const segElevDeg = (a: THREE.Vector3, b: THREE.Vector3) =>
+      (Math.atan2(b.y - a.y, Math.hypot(b.x - a.x, b.z - a.z)) * 180) / Math.PI;
+
+    for (const posture of ['cruise', 'sprint', 'tuck'] as const) {
+      const blend = createRiderPoseBlendState();
+      const pose = solveRiderPose(blend, 1.0, {
+        crankAngle: posture === 'tuck' ? Math.PI / 2 : 0.4,
+        cadenceRpm: posture === 'tuck' ? 0 : 90,
+        powerW: posture === 'sprint' ? 780 : 200,
+        ftpW: 220,
+        gradePct: posture === 'tuck' ? -8 : 0,
+        leanRad: 0,
+        elapsedTime: 0,
+        posture,
+        bbPosition: BB,
+      });
+      driver.update(pose);
+      syn.root.updateMatrixWorld(true);
+      syn.byName.get('DEF-pelvis')!.getWorldPosition(pPel);
+      syn.byName.get('DEF-spine_01')!.getWorldPosition(pSp1);
+      syn.byName.get('DEF-spine_02')!.getWorldPosition(pSp2);
+      syn.byName.get('DEF-neck')!.getWorldPosition(pNck);
+      const lowerDeg = segElevDeg(pPel, pSp1);
+      const upperDeg = segElevDeg(pSp2, pNck);
+      expect(lowerDeg - upperDeg, `${posture} lower back should be more vertical than upper back`).toBeGreaterThanOrEqual(15);
+    }
+
+    const offPose = solveRiderPose(createRiderPoseBlendState(), 1.0, {
+      crankAngle: 0,
+      cadenceRpm: 0,
+      powerW: 0,
+      ftpW: 220,
+      gradePct: 0,
+      leanRad: 0,
+      elapsedTime: 0,
+      posture: 'offbike',
+      bbPosition: BB,
+    });
+    driver.update(offPose);
+    syn.root.updateMatrixWorld(true);
+    syn.byName.get('DEF-pelvis')!.getWorldPosition(pPel);
+    syn.byName.get('DEF-spine_01')!.getWorldPosition(pSp1);
+    syn.byName.get('DEF-spine_02')!.getWorldPosition(pSp2);
+    syn.byName.get('DEF-neck')!.getWorldPosition(pNck);
+    expect(Math.abs(segElevDeg(pPel, pSp1) - segElevDeg(pSp2, pNck))).toBeLessThan(5);
+  });
+
+  it('recolors VeloVista GLB clothing zones live while preserving face, skin, hair, and hardware', () => {
+    const group = new THREE.Group();
+    const clothingSpecs: Array<{ name: string; initialHex: number; slot: string }> = [
+      { name: 'Mat_Jersey_Alpecin_Denim', initialHex: 0x1b3152, slot: 'jersey_main' },
+      { name: 'Mat_Jersey_Crimson', initialHex: 0xd62839, slot: 'jersey_stripe' },
+      { name: 'Mat_Jersey_White', initialHex: 0xf4f6fa, slot: 'jersey_white' },
+      { name: 'Mat_BibShorts', initialHex: 0x11151e, slot: 'bibs' },
+      { name: 'Mat_Socks', initialHex: 0xf4f6fa, slot: 'socks' },
+      { name: 'Mat_Shoe_Upper', initialHex: 0xf6f8fc, slot: 'shoe_upper' },
+      { name: 'Mat_Helmet_Shell', initialHex: 0xf7f9fc, slot: 'helmet_shell' },
+      { name: 'Mat_Eyewear_Lens_PrizmRuby', initialHex: 0xe05224, slot: 'eyewear_lens' },
+    ];
+    const preservedSpecs: Array<{ name: string; initialHex: number; withMap?: boolean }> = [
+      { name: 'Mat_Skin', initialHex: 0xce936d },
+      { name: 'Mat_Face', initialHex: 0xffffff, withMap: true },
+      { name: 'Mat_Lips', initialHex: 0xad6b58 },
+      { name: 'Mat_Hair', initialHex: 0x5f4830 },
+      { name: 'Mat_Shoe_Sole', initialHex: 0x121620 },
+      { name: 'Mat_Shoe_BOA_Silver', initialHex: 0xc8d0dc },
+      { name: 'Mat_Helmet_Dark', initialHex: 0x141820 },
+      { name: 'Mat_Helmet_Accent', initialHex: 0x242b36 },
+      { name: 'Mat_Eyewear_Frame', initialHex: 0xf5f7fb },
+    ];
+
+    const matsByName = new Map<string, THREE.MeshStandardMaterial>();
+    const geo = new THREE.BoxGeometry(0.1, 0.1, 0.1);
+    const dummyTex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+
+    for (const spec of clothingSpecs) {
+      expect(classifyGlbApparelMaterial(spec.name)).toBe(spec.slot);
+      const mat = new THREE.MeshStandardMaterial({ name: spec.name, color: spec.initialHex });
+      matsByName.set(spec.name, mat);
+      group.add(new THREE.Mesh(geo, mat));
+    }
+    for (const spec of preservedSpecs) {
+      expect(classifyGlbApparelMaterial(spec.name)).toBeNull();
+      const mat = new THREE.MeshStandardMaterial({
+        name: spec.name,
+        color: spec.initialHex,
+        ...(spec.withMap ? { map: dummyTex } : {}),
+      });
+      matsByName.set(spec.name, mat);
+      group.add(new THREE.Mesh(geo, mat));
+    }
+
+    const ctrl = createGlbApparelController(group);
+    expect(ctrl.slotCount).toBe(8);
+
+    const kitsToTest = [
+      'wc-rainbow',
+      'sunset-factory',
+      'midnight-stealth',
+      'kyoto-blossom',
+      'alpecin-classics',
+    ];
+    for (const kitId of kitsToTest) {
+      const kit = APPAREL_CATALOG.find((a) => a.id === kitId)!;
+      expect(kit, `Missing kit ${kitId}`).toBeDefined();
+      expect(ctrl.apply(kit)).toBe(8);
+
+      expect(matsByName.get('Mat_Jersey_Alpecin_Denim')!.color.getHex()).toBe(kit.jerseyHex);
+      expect(matsByName.get('Mat_Jersey_Crimson')!.color.getHex()).toBe(kit.stripeHex);
+      expect(matsByName.get('Mat_Jersey_White')!.color.getHex()).toBe(
+        kit.gussetHex ?? (kit.rainbowBands ? 0xef4444 : 0xf8fafc),
+      );
+      expect(matsByName.get('Mat_BibShorts')!.color.getHex()).toBe(kit.bibHex);
+      expect(matsByName.get('Mat_Socks')!.color.getHex()).toBe(kit.sockHex);
+      expect(matsByName.get('Mat_Shoe_Upper')!.color.getHex()).toBe(kit.shoeHex);
+      expect(matsByName.get('Mat_Helmet_Shell')!.color.getHex()).toBe(kit.helmetHex);
+      expect(matsByName.get('Mat_Eyewear_Lens_PrizmRuby')!.color.getHex()).toBe(kit.visorHex);
+
+      for (const spec of preservedSpecs) {
+        expect(matsByName.get(spec.name)!.color.getHex()).toBe(spec.initialHex);
+      }
+    }
+
+    // Reverting to null restores every clothing zone to its original baked color
+    expect(ctrl.apply(null)).toBe(8);
+    for (const spec of clothingSpecs) {
+      expect(matsByName.get(spec.name)!.color.getHex()).toBe(spec.initialHex);
+    }
+
+    // Attaching a GLB character to a CyclistRig3D automatically applies the rig's apparel preset
+    const sunsetKit = APPAREL_CATALOG.find((a) => a.id === 'sunset-factory')!;
+    let receivedKitId: string | null = null;
+    const mockGlb = {
+      root: group,
+      report: {
+        convention: 'blender' as const,
+        matchedSlots: [],
+        missingSlots: [],
+        totalBones: 49,
+        skinnedMeshCount: 1,
+        morphTargetNames: [],
+        fingerBoneCount: 0,
+        scaleFactor: 1,
+        flippedFacing: false,
+        hasSpine: true,
+        isRideableHumanoid: true,
+      },
+      headBone: null,
+      apparelSlotCount: ctrl.slotCount,
+      applyApparel: (kit: typeof sunsetKit | null) => {
+        receivedKitId = kit?.id ?? null;
+        return ctrl.apply(kit);
+      },
+      update: () => {},
+      setStature: () => {},
+      dispose: () => {},
+    };
+    const rig = createCyclistRig3D({ role: 'player', apparel: sunsetKit });
+    rig.setGlbCharacter?.(mockGlb, true, false);
+    expect(receivedKitId).toBe('sunset-factory');
+    expect(matsByName.get('Mat_Jersey_Alpecin_Denim')!.color.getHex()).toBe(sunsetKit.jerseyHex);
+    rig.dispose();
+
+    geo.dispose();
+    dummyTex.dispose();
+    matsByName.forEach((m) => m.dispose());
+  });
+
+  it('keeps clavicle local rotations free of axial counter-twist across all 6 postures', () => {
+    const syn = buildSyntheticBoneHierarchy([
+      { name: 'DEF-pelvis', pos: [0, 0.90, 0] },
+      { name: 'DEF-spine_01', parent: 'DEF-pelvis', pos: [0, 0.09, 0] },
+      { name: 'DEF-spine_02', parent: 'DEF-spine_01', pos: [0, 0.145, 0] },
+      { name: 'DEF-neck', parent: 'DEF-spine_02', pos: [0, 0.25, -0.012] },
+      { name: 'DEF-head', parent: 'DEF-neck', pos: [0, 0.083, 0.006] },
+      { name: 'DEF-clavicle_R', parent: 'DEF-spine_02', pos: [-0.025, 0.22, 0.022] },
+      { name: 'DEF-upper_arm_R', parent: 'DEF-clavicle_R', pos: [-0.143, 0.02, -0.027] },
+      { name: 'DEF-forearm_R', parent: 'DEF-upper_arm_R', pos: [-0.254, 0, 0] },
+      { name: 'DEF-hand_R', parent: 'DEF-forearm_R', pos: [-0.22, 0, 0] },
+      { name: 'DEF-clavicle_L', parent: 'DEF-spine_02', pos: [0.025, 0.22, 0.022] },
+      { name: 'DEF-upper_arm_L', parent: 'DEF-clavicle_L', pos: [0.143, 0.02, -0.027] },
+      { name: 'DEF-forearm_L', parent: 'DEF-upper_arm_L', pos: [0.254, 0, 0] },
+      { name: 'DEF-hand_L', parent: 'DEF-forearm_L', pos: [0.22, 0, 0] },
+      { name: 'DEF-thigh_R', parent: 'DEF-pelvis', pos: [-0.09, 0, 0] },
+      { name: 'DEF-shin_R', parent: 'DEF-thigh_R', pos: [0, -0.41, 0] },
+      { name: 'DEF-foot_R', parent: 'DEF-shin_R', pos: [0, -0.40, 0] },
+      { name: 'DEF-thigh_L', parent: 'DEF-pelvis', pos: [0.09, 0, 0] },
+      { name: 'DEF-shin_L', parent: 'DEF-thigh_L', pos: [0, -0.41, 0] },
+      { name: 'DEF-foot_L', parent: 'DEF-shin_L', pos: [0, -0.40, 0] },
+    ]);
+    const bindClavR = syn.byName.get('DEF-clavicle_R')!.quaternion.clone();
+    const bindClavL = syn.byName.get('DEF-clavicle_L')!.quaternion.clone();
+
+    const driver = createGlbHumanoidDriver(syn.root, { autoScale: true });
+    for (const posture of ALL_POSTURES) {
+      const pose = solveRiderPose(createRiderPoseBlendState(), 1.0, {
+        crankAngle: posture === 'tuck' ? Math.PI / 2 : 0.4,
+        cadenceRpm: posture === 'offbike' ? 0 : 88,
+        powerW: posture === 'sprint' ? 900 : 200,
+        ftpW: 220,
+        gradePct: posture.includes('climb') ? 8 : 0,
+        leanRad: 0,
+        elapsedTime: 0,
+        posture,
+        bbPosition: BB,
+      });
+      driver.update(pose);
+      const degR = (syn.byName.get('DEF-clavicle_R')!.quaternion.angleTo(bindClavR) * 180) / Math.PI;
+      const degL = (syn.byName.get('DEF-clavicle_L')!.quaternion.angleTo(bindClavL) * 180) / Math.PI;
+      expect(degR, `${posture} DEF-clavicle_R delta`).toBeLessThan(35);
+      expect(degL, `${posture} DEF-clavicle_L delta`).toBeLessThan(35);
+    }
   });
 });

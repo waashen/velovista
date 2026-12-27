@@ -235,6 +235,10 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
       apparel: initialLoadout.apparel,
       style: initialLoadout.style,
     });
+    if (propsRef.current.customModelUrl) {
+      if (playerRig.body) playerRig.body.visible = false;
+      if (playerRig.apparel) playerRig.apparel.root.visible = false;
+    }
     scene.add(playerRig.root);
 
     const ghostRig: CyclistRig3D = createCyclistRig3D({ role: 'ghost', ghostStyle });
@@ -308,6 +312,8 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
         })
         .catch((err) => {
           console.warn('[ThreeRoadStage] Failed to load custom GLB:', err);
+          if (playerRig.body) playerRig.body.visible = true;
+          if (playerRig.apparel) playerRig.apparel.root.visible = true;
         });
     };
 

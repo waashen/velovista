@@ -6,7 +6,7 @@ import { computeAirDensity } from './services/physicsEngine';
 import { formatDistance } from './utils/units';
 import { usePersistedRideData } from './hooks/usePersistedRideData';
 import { useToast } from './hooks/useToast';
-import { useRouteMedia } from './hooks/useRouteMedia';
+import { DEFAULT_PRO_CYCLIST_MODEL, useRouteMedia } from './hooks/useRouteMedia';
 import { useResistanceWorkout } from './hooks/useResistanceWorkout';
 import { useTrainerBluetooth } from './hooks/useTrainerBluetooth';
 import { useViewportControls } from './hooks/useViewportControls';
@@ -233,7 +233,6 @@ export default function App() {
     onToggleMute: () => viewport.setIsMuted((m) => !m),
     onCycleCamera: viewport.cycleCamera,
     onToggleGarage: () => setActiveModal((m) => (m === 'garage' ? null : 'garage')),
-    onCycleRouteOverlay: viewport.cycleRouteOverlay,
     onToggleShortcuts: () => setActiveModal((m) => (m === 'shortcuts' ? null : 'shortcuts')),
     onEscape: () => {
       setActiveModal(null);
@@ -525,12 +524,16 @@ export default function App() {
         onChangeUnlinkVideoSpeed={handleChangeUnlinkVideoSpeed}
         ghostStyle={viewport.ghostStyle}
         onChangeGhostStyle={viewport.setGhostStyle}
-        customModelName={media.customModel?.fileName ?? null}
+        customModelName={
+          media.customModel && media.customModel.url !== DEFAULT_PRO_CYCLIST_MODEL.url
+            ? media.customModel.fileName
+            : null
+        }
         onImportCustomModel={(url, fileName) => {
           media.importCustomModel(url, fileName);
           showToast('3D Model Loaded', fileName, 'info');
         }}
-        onClearCustomModel={media.clearCustomModel}
+        onClearCustomModel={media.resetToDefaultModel}
         unitSystem={unitSystem}
       />
 
@@ -577,6 +580,7 @@ export default function App() {
               showToast('3D Avatar Loaded', fileName, 'info');
             }}
             onClearCustomGlb={media.clearCustomModel}
+            onResetDefaultGlb={media.resetToDefaultModel}
             unitSystem={unitSystem}
           />
         )}

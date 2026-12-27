@@ -163,15 +163,15 @@ export function buildFrameCockpit(
       });
   const saddle = new THREE.Mesh(buildRacingSaddleGeometry(), saddleMat);
   saddle.name = 'bikeSaddle';
-  saddle.position.set(0, 0.884 + saddleCompY, 0);
+  saddle.position.set(0, 0.877 + saddleCompY, 0);
   saddle.castShadow = castShadow;
   target.add(saddle);
 
   for (const s of [-1, 1]) {
     target.add(
       buildTubeSegment(
-        new THREE.Vector3(s * 0.022, 0.874 + saddleCompY, -0.305),
-        new THREE.Vector3(s * 0.022, 0.864 + saddleCompY, -0.18),
+        new THREE.Vector3(s * 0.022, 0.867 + saddleCompY, -0.305),
+        new THREE.Vector3(s * 0.022, 0.857 + saddleCompY, -0.18),
         0.0038,
         0.0038,
         spokeMat,
@@ -181,12 +181,12 @@ export function buildFrameCockpit(
     );
   }
   const seatClamp = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.022, 0.044), darkPartMat);
-  seatClamp.position.set(0, 0.866 + saddleCompY, -0.246);
+  seatClamp.position.set(0, 0.859 + saddleCompY, -0.249);
   target.add(seatClamp);
 
   // Varia-style radar taillight on rear of seatpost
   const tailLight = new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.036, 4, 8), tailLightMat);
-  tailLight.position.set(0, 0.805, -0.264);
+  tailLight.position.set(0, 0.798, -0.252);
   target.add(tailLight);
 
   // Standard aligned bottle & dark carbon cage (Y1Rs mounts its own flush Elite aero bottle)
@@ -206,28 +206,31 @@ export function buildFrameCockpit(
     );
   }
 
+  const rearAxleZ = anchors?.vRearAxleL.z ?? -0.482;
+  const frontAxleZ = anchors?.vFrontAxleL.z ?? 0.496;
+
   // Flat-mount disc brake calipers (+X left rotor side)
   const frontCaliper = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.052, 0.036), darkPartMat);
-  frontCaliper.position.set(0.048, 0.395, 0.48);
+  frontCaliper.position.set(0.048, 0.395, frontAxleZ - 0.03);
   target.add(frontCaliper);
 
   const rearCaliper = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.038, 0.048), darkPartMat);
-  rearCaliper.position.set(0.048, 0.365, -0.445);
+  rearCaliper.position.set(0.048, 0.365, rearAxleZ + 0.055);
   target.add(rearCaliper);
 
   // Chain runs & compact rear derailleur (-X right drive side)
   const chainTopA = new THREE.Vector3(-0.046, vBB.y + 0.098, vBB.z);
-  const chainTopB = new THREE.Vector3(-0.044, 0.34 + 0.044, -0.5);
+  const chainTopB = new THREE.Vector3(-0.044, 0.34 + 0.044, rearAxleZ);
   const chainBotA = new THREE.Vector3(-0.046, vBB.y - 0.096, vBB.z);
-  const chainBotB = new THREE.Vector3(-0.046, 0.272, -0.515);
+  const chainBotB = new THREE.Vector3(-0.046, 0.272, rearAxleZ - 0.015);
   target.add(
     buildTubeSegment(chainTopA, chainTopB, 0.0042, 0.0042, spokeMat, 6, false),
     buildTubeSegment(chainBotA, chainBotB, 0.0042, 0.0042, spokeMat, 6, false),
   );
   const rdBody = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.038, 0.032), darkPartMat);
-  rdBody.position.set(-0.06, 0.312, -0.506);
+  rdBody.position.set(-0.06, 0.312, rearAxleZ - 0.006);
   const rdCage = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.064, 0.024), darkPartMat);
-  rdCage.position.set(-0.048, 0.285, -0.512);
+  rdCage.position.set(-0.048, 0.285, rearAxleZ - 0.012);
   target.add(rdBody, rdCage);
 
   // Crankset group (-X is physical right drive side when facing +Z)

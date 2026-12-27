@@ -8,6 +8,11 @@ export interface CustomModelAsset {
   fileName: string;
 }
 
+export const DEFAULT_PRO_CYCLIST_MODEL: CustomModelAsset = {
+  url: './models/velovista-pro-cyclist.glb',
+  fileName: 'velovista-pro-cyclist.glb',
+};
+
 function revokeIfBlobUrl(url: string | null | undefined) {
   if (url && url.startsWith('blob:')) {
     URL.revokeObjectURL(url);
@@ -21,7 +26,9 @@ export function useRouteMedia() {
     kind: 'procedural',
     theme: 'alpine',
   });
-  const [customModel, setCustomModel] = useState<CustomModelAsset | null>(null);
+  const [customModel, setCustomModel] = useState<CustomModelAsset | null>(
+    DEFAULT_PRO_CYCLIST_MODEL,
+  );
 
   const videoBlobUrlRef = useRef<string | null>(null);
   const customModelUrlRef = useRef<string | null>(null);
@@ -97,6 +104,10 @@ export function useRouteMedia() {
     setCustomModel(null);
   }, []);
 
+  const resetToDefaultModel = useCallback(() => {
+    setCustomModel(DEFAULT_PRO_CYCLIST_MODEL);
+  }, []);
+
   return {
     routes,
     activeRoute,
@@ -108,5 +119,6 @@ export function useRouteMedia() {
     customModel,
     importCustomModel,
     clearCustomModel,
+    resetToDefaultModel,
   };
 }

@@ -24,6 +24,7 @@ export async function loadCustomGlbRig(
     role,
     thighLengthM: options.style?.thighLengthM,
     shinLengthM: options.style?.shinLengthM,
+    apparel: options.apparel,
     autoScale: true,
   });
 

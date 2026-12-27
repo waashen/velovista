@@ -337,7 +337,7 @@ export function createCyclistRig3D(options: CreateCyclistRigOptions): CyclistRig
     'rearWheel',
     wheelStyle,
   );
-  rearWheel.position.set(0, 0.34, -0.5);
+  rearWheel.position.set(0, 0.34, -0.482);
   bikeSwayGroup.add(rearWheel);
 
   const frontWheel = buildAeroWheel(
@@ -351,22 +351,22 @@ export function createCyclistRig3D(options: CreateCyclistRigOptions): CyclistRig
     'frontWheel',
     wheelStyle,
   );
-  frontWheel.position.set(0, 0.34, 0.51);
+  frontWheel.position.set(0, 0.34, 0.496);
   bikeSwayGroup.add(frontWheel);
 
-  // 2. Frame & Cockpit (tuned for 0.339m tire clearance, 72.5 deg head angle & style saddle height)
+  // 2. Official Colnago Y1Rs Size M Frame & Cockpit (Stack 540, Reach 386, Hs 126.5, HTA 73.0°, STA 74.0°, BB drop 72, CS 408, FC 581, WB 978)
   const saddleCompY = 0.172 - riderStyle.crankLengthM + riderStyle.saddleHeightOffsetM;
   const anchors: FrameAnchors = {
-    vBB: new THREE.Vector3(0, 0.275, -0.08),
-    vSeatCluster: new THREE.Vector3(0, 0.735, -0.222),
-    vSeatTop: new THREE.Vector3(0, 0.87 + saddleCompY, -0.248),
-    vHeadTop: new THREE.Vector3(0, 0.818, 0.324),
-    vHeadBot: new THREE.Vector3(0, 0.702, 0.362),
-    vStemTip: new THREE.Vector3(0, 0.845, 0.44),
-    vRearAxleL: new THREE.Vector3(-0.068, 0.34, -0.5),
-    vRearAxleR: new THREE.Vector3(0.068, 0.34, -0.5),
-    vFrontAxleL: new THREE.Vector3(-0.052, 0.34, 0.51),
-    vFrontAxleR: new THREE.Vector3(0.052, 0.34, 0.51),
+    vBB: new THREE.Vector3(0, 0.268, -0.08),
+    vSeatCluster: new THREE.Vector3(0, 0.728, -0.214),
+    vSeatTop: new THREE.Vector3(0, 0.863 + saddleCompY, -0.251 - saddleCompY * 0.2867),
+    vHeadTop: new THREE.Vector3(0, 0.808, 0.306),
+    vHeadBot: new THREE.Vector3(0, 0.687, 0.343),
+    vStemTip: new THREE.Vector3(0, 0.844, 0.418),
+    vRearAxleL: new THREE.Vector3(-0.068, 0.34, -0.482),
+    vRearAxleR: new THREE.Vector3(0.068, 0.34, -0.482),
+    vFrontAxleL: new THREE.Vector3(-0.052, 0.34, 0.496),
+    vFrontAxleR: new THREE.Vector3(0.052, 0.34, 0.496),
   };
 
   FRAME_BUILDERS[frameStyle]({
@@ -783,6 +783,9 @@ export function createCyclistRig3D(options: CreateCyclistRigOptions): CyclistRig
       anatomy.riderGroup.add(character.root);
       anatomy.bodyGroup.visible = false;
       anatomy.apparelGroups.root.visible = !hideProceduralApparel;
+      if (!materials.isHolo && options.apparel) {
+        character.applyApparel?.(options.apparel);
+      }
       if (lastPose) {
         character.update(lastPose);
       }

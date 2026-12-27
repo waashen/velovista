@@ -55,10 +55,6 @@ export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
           <span>Open Garage (Bikes, Wheels &amp; Apparel)</span>
         </div>
         <div>
-          <kbd>R</kbd>
-          <span>Cycle Route Map Overlay (Mini / Full / Hide)</span>
-        </div>
-        <div>
           <kbd>F</kbd>
           <span>Toggle Fullscreen Mode</span>
         </div>

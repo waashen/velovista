@@ -191,7 +191,7 @@ export function TopHeaderBar({
         <button
           className={`icon-btn ${routeOverlayMode !== 'hidden' ? 'active' : ''}`}
           onClick={onToggleRouteOverlay}
-          title="Toggle Route Map Overlay [R]"
+          title="Toggle Route Map Overlay"
           aria-label="Toggle route map overlay"
         >
           <MapIcon size={18} />

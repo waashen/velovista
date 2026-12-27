@@ -159,36 +159,36 @@ const GRIP_CONTACTS: Record<
   }
 > = {
   tops: {
-    xAbs: 0.145,
-    y: 0.852,
-    z: 0.44,
+    xAbs: 0.142,
+    y: 0.85,
+    z: 0.416,
     rotX: 0.34,
     rotYSign: 0.12,
     rotZSign: -0.14,
     wrapTightness: 1.0,
   },
   hoods: {
-    xAbs: 0.194,
-    y: 0.882,
-    z: 0.488,
+    xAbs: 0.189,
+    y: 0.876,
+    z: 0.478,
     rotX: -0.06,
     rotYSign: -0.08,
     rotZSign: -1.16,
     wrapTightness: 0.82,
   },
   'aero-hoods': {
-    xAbs: 0.188,
-    y: 0.882,
-    z: 0.502,
+    xAbs: 0.185,
+    y: 0.876,
+    z: 0.492,
     rotX: 0.22,
     rotYSign: -0.14,
     rotZSign: -0.94,
     wrapTightness: 0.74,
   },
   drops: {
-    xAbs: 0.204,
-    y: 0.72,
-    z: 0.472,
+    xAbs: 0.2,
+    y: 0.716,
+    z: 0.46,
     rotX: -0.12,
     rotYSign: -0.06,
     rotZSign: -1.48,
@@ -338,9 +338,9 @@ export function solveRiderPose(
 
   const saddleCompY = 0.172 - style.crankLengthM + style.saddleHeightOffsetM;
   const offbikeHipY = 0.056 + (style.thighLengthM + style.shinLengthM) * 0.978;
-  // Osteological Mid-HJC sits +54.5 mm above the 0.8915 m saddle deck so ischial tuberosities rest flush ON the saddle
+  // Osteological Mid-HJC sits +54.5 mm above the 0.8845 m saddle deck (72 mm BB drop) so ischial tuberosities rest flush ON the saddle
   const hipBaseY =
-    0.946 +
+    0.939 +
     saddleCompY +
     0.021 * climbStandFactor +
     0.004 * sprintFactor -
@@ -368,7 +368,7 @@ export function solveRiderPose(
     style.sprintTorsoPitchOffsetRad * sprintFactor +
     style.tuckTorsoPitchOffsetRad * descentTuckFactor;
   const rideTorsoPitch =
-    0.06 +
+    0.02 +
     0.13 * descentTuckFactor -
     0.06 * climbShiftFactor -
     0.1 * climbStandFactor +
@@ -397,18 +397,18 @@ export function solveRiderPose(
   // Genuine 3-bone spine bend, counter-twist & lateral flex (Pelvis -> Lumbar -> Thoracic)
   const aeroStyleExtra = Math.max(0, 0.14 - style.shoulderWidthM) * 4.2;
   const rideLumbarX =
-    0.015 * cruiseBias -
+    0.035 * cruiseBias -
     0.04 * climbShiftFactor -
     0.1 * climbStandFactor +
     (0.09 + Math.cos(crankAngle * 2) * 0.015) * sprintFactor +
     0.05 * descentTuckFactor +
     aeroStyleExtra * 0.4 * cruiseBias;
   const rideThoracicX =
-    0.025 * cruiseBias -
+    0.065 * cruiseBias -
     0.04 * climbShiftFactor -
     0.1 * climbStandFactor +
     (0.125 + Math.cos(crankAngle * 2) * 0.025) * sprintFactor +
-    0.12 * descentTuckFactor +
+    0.16 * descentTuckFactor +
     aeroStyleExtra * 0.6 * cruiseBias;
 
   const spineWave = Math.sin(crankAngle);
@@ -498,16 +498,17 @@ export function solveRiderPose(
   );
   const styleCervicalAdj =
     Math.max(-0.08, Math.min(0.14, (-style.headTuckOffsetY * 2.2 + style.headTuckOffsetZ * 1.6) * headTuckBlend));
+  // MVDP 83-photo-calibrated cervical neck elevation (Cruise ~28°, Climb ~32°, Stand ~35°, Aero Tuck ~16°, Sprint ~15°, Off-Bike ~86.6°)
   const cervicalPitchRad = lerp(
     Math.max(
-      0.38,
+      0.55,
       Math.min(
-        1.26,
-        0.94 -
-          0.32 * climbStandFactor -
-          0.16 * climbShiftFactor +
-          0.14 * sprintFactor +
-          0.24 * descentTuckFactor +
+        1.34,
+        1.08 -
+          0.12 * climbStandFactor -
+          0.07 * climbShiftFactor +
+          0.23 * sprintFactor +
+          0.21 * descentTuckFactor +
           styleCervicalAdj,
       ),
     ),
@@ -527,9 +528,14 @@ export function solveRiderPose(
     neckBasePos.z + (rawNz / rawNLen) * neckLengthM,
   );
 
-  // Atlanto-occipital (C1) extension keeps gaze down the road without chin/collar clipping
+  // MVDP photo-calibrated head/face downward pitch (Climb +22°, Cruise +23°, Stand +25°, Aero Tuck +33°, Sprint +36°, Off-Bike 0°)
+  // preserving natural 96°–112° mentocervical angle with clear chin-to-collar spacing.
   const headRotX = lerp(
-    -0.08 + 0.06 * rideTorsoPitch - 0.08 * sprintFactor - 0.08 * descentTuckFactor,
+    0.401 -
+      0.017 * climbShiftFactor +
+      0.035 * climbStandFactor +
+      0.227 * sprintFactor +
+      0.175 * descentTuckFactor,
     0,
     ob,
   );
@@ -631,26 +637,30 @@ export function solveRiderPose(
     const clavicleStartPos = transformThoracicPoint(vec3(s * 0.02, scLocal.y, scLocal.z));
 
     // True anatomical SC elevation (+E_SUP superior) & protraction (+E_VENT anterior)
+    // Relax/depress shoulders in Stand posture (never shrug!) while keeping slight natural sway
     const pullSign = -s * Math.sin(crankAngle);
     const elevRad =
-      (0.05 +
+      (0.05 -
+        0.19 * climbStandFactor +
         pullSign *
-          (0.11 * climbStandFactor * climbStandSwayNorm +
+          (0.055 * climbStandFactor * climbStandSwayNorm +
             0.18 * sprintFactor * sprintSwayNorm +
             0.03 * climbShiftFactor) +
-        Math.max(0, -style.shoulderDropM) * 3.8 * (1 - standFactor * 0.5) +
+        Math.max(0, -style.shoulderDropM) *
+          3.8 *
+          Math.max(0, 1 - climbStandFactor * 0.95 - sprintFactor * 0.5) +
         0.07 * descentTuckFactor) *
         (1 - ob) -
       0.1 * ob;
     const protractRad =
       (-pullSign *
-        (0.07 * climbStandFactor * climbStandSwayNorm + 0.13 * sprintFactor * sprintSwayNorm) +
+        (0.05 * climbStandFactor * climbStandSwayNorm + 0.13 * sprintFactor * sprintSwayNorm) +
         (Math.max(0, 0.146 - style.shoulderWidthM) * 4.5 +
           Math.max(0, -style.shoulderDropM) * 3.2) *
-          (1 - climbStandFactor * 0.55) +
+          (1 - climbStandFactor * 0.65) +
         0.12 * sprintFactor +
-        0.1 * descentTuckFactor -
-        0.08 * climbStandFactor) *
+        0.1 * descentTuckFactor +
+        0.04 * climbStandFactor) *
         (1 - ob) -
       0.08 * ob;
 

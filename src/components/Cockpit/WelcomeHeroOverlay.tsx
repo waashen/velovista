@@ -42,7 +42,6 @@ export function WelcomeHeroOverlay({
           <span>[1–5] Power Zones</span>
           <span>[B] Sprint Boost</span>
           <span>[C] Camera View</span>
-          <span>[R] Route Map</span>
           <span>[F] Fullscreen</span>
         </div>
       </div>

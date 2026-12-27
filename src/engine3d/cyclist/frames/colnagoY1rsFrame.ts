@@ -18,24 +18,25 @@ export function buildColnagoY1rsFrame(ctx: FrameBuilderContext): void {
   const { vBB, vSeatTop, vHeadTop, vHeadBot, vRearAxleL, vRearAxleR, vFrontAxleL, vFrontAxleR } =
     anchors;
 
-  // Rear wheel centered at (0, 0.34, -0.50), outer radius 0.339m -> front edge at z = -0.161
-  const vStMid1 = new THREE.Vector3(0, 0.365, -0.132);
-  const vStMid2 = new THREE.Vector3(0, 0.455, -0.158);
-  const vDefyNode = new THREE.Vector3(0, 0.542, -0.192);
-  const vDefyStayJoinL = new THREE.Vector3(-0.014, 0.545, -0.196);
-  const vDefyStayJoinR = new THREE.Vector3(0.014, 0.545, -0.196);
+  // Rear wheel centered at (0, 0.34, -0.482), outer radius 0.339m -> front edge at z = -0.143
+  // Seat tube (~73.8°) runs almost parallel with the 74.0° virtual seatpost line
+  const vStMid1 = new THREE.Vector3(0, 0.41, -0.121);
+  const vStMid2 = new THREE.Vector3(0, 0.5, -0.147);
+  const vDefyNode = new THREE.Vector3(0, 0.585, -0.172);
+  const vDefyStayJoinL = new THREE.Vector3(-0.014, 0.585, -0.175);
+  const vDefyStayJoinR = new THREE.Vector3(0.014, 0.585, -0.175);
 
-  // DEFY Dual-Y signature cluster: strut leans FORWARD to top tube, upper Y-arm cantilevers BACK
-  const vTopJoin = new THREE.Vector3(0, 0.73, -0.118);
-  const vSeatCollar = new THREE.Vector3(0, 0.768, -0.228);
+  // High compact DEFY Dual-Y signature cluster aligned parallel to the 74.0° seatpost
+  const vTopJoin = new THREE.Vector3(0, 0.728, -0.196);
+  const vSeatCollar = new THREE.Vector3(0, 0.754, -0.22);
 
-  // Front bayonet nose fairing & external fork shoulders clearing 0.339m front tire
-  const vBayonetBot = new THREE.Vector3(0, 0.696, 0.386);
-  const vBayonetTop = new THREE.Vector3(0, 0.822, 0.348);
-  const vForkShoulderL = new THREE.Vector3(-0.043, 0.678, 0.384);
-  const vForkShoulderR = new THREE.Vector3(0.043, 0.678, 0.384);
-  const vForkMidL = new THREE.Vector3(-0.048, 0.51, 0.448);
-  const vForkMidR = new THREE.Vector3(0.048, 0.51, 0.448);
+  // Front bayonet nose fairing & external fork shoulders clearing 0.339m front tire (rear edge z = +0.157)
+  const vBayonetBot = new THREE.Vector3(0, 0.684, 0.366);
+  const vBayonetTop = new THREE.Vector3(0, 0.816, 0.326);
+  const vForkShoulderL = new THREE.Vector3(-0.043, 0.668, 0.364);
+  const vForkShoulderR = new THREE.Vector3(0.043, 0.668, 0.364);
+  const vForkMidL = new THREE.Vector3(-0.048, 0.504, 0.432);
+  const vForkMidR = new THREE.Vector3(0.048, 0.504, 0.432);
 
   const vChainStartL = new THREE.Vector3(-0.022, vBB.y, vBB.z);
   const vChainStartR = new THREE.Vector3(0.022, vBB.y, vBB.z);
@@ -70,11 +71,11 @@ export function buildColnagoY1rsFrame(ctx: FrameBuilderContext): void {
     buildAeroTubeSegment(vForkMidR, vFrontAxleR, 0.01, 0.042, 0.026, rearCarbonMat, castShadow),
   );
 
-  // Curved front-wheel-hugging Kamm-tail down tube (~40mm clear of front tire)
+  // Curved front-wheel-hugging Kamm-tail down tube clearing 0.339m front tire (z = +0.157)
   const vDt0 = vHeadBot;
-  const vDt1 = new THREE.Vector3(0, 0.59, 0.232);
-  const vDt2 = new THREE.Vector3(0, 0.468, 0.146);
-  const vDt3 = new THREE.Vector3(0, 0.358, 0.032);
+  const vDt1 = new THREE.Vector3(0, 0.58, 0.218);
+  const vDt2 = new THREE.Vector3(0, 0.462, 0.132);
+  const vDt3 = new THREE.Vector3(0, 0.352, 0.025);
   target.add(
     buildAeroTubeSegment(vDt0, vDt1, 0.019, 0.06, 0.058, frameMat, castShadow),
     buildAeroTubeSegment(vDt1, vDt2, 0.019, 0.058, 0.056, frameMat, castShadow),
@@ -83,8 +84,8 @@ export function buildColnagoY1rsFrame(ctx: FrameBuilderContext): void {
   );
 
   // Integrated Colnago x Elite flush aero bottle cage shroud + dark aero bidon
-  const shroudA = new THREE.Vector3(0, 0.355, 0.035);
-  const shroudB = new THREE.Vector3(0, 0.525, 0.185);
+  const shroudA = new THREE.Vector3(0, 0.348, 0.028);
+  const shroudB = new THREE.Vector3(0, 0.516, 0.172);
   const sDir = new THREE.Vector3().subVectors(shroudB, shroudA).normalize();
   const sPerp = new THREE.Vector3(0, sDir.z, -sDir.y).normalize();
   if (sPerp.y < 0) sPerp.negate();
@@ -158,34 +159,34 @@ export function buildColnagoY1rsFrame(ctx: FrameBuilderContext): void {
     });
   }
 
-  // Proprietary CC.Y1 gullwing "WYND" V-stem integrated cockpit (open center V!)
-  const vMountBase = new THREE.Vector3(0, 0.828, 0.365);
-  const vComputerPos = new THREE.Vector3(0, 0.856, 0.478);
+  // Proprietary CC.Y1 gullwing "WYND" V-stem integrated cockpit (115mm stem, 377mm hoods, 400mm drops, 79mm reach, 130mm drop)
+  const vMountBase = new THREE.Vector3(0, 0.822, 0.34);
+  const vComputerPos = new THREE.Vector3(0, 0.848, 0.456);
   target.add(
     buildTubeSegment(vMountBase, vComputerPos, 0.007, 0.006, darkPartMat, 6, false),
   );
   const gpsUnit = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.012, 0.078), darkPartMat);
-  gpsUnit.position.set(0, 0.86, 0.484);
+  gpsUnit.position.set(0, 0.852, 0.462);
   gpsUnit.rotation.x = -0.18;
   target.add(gpsUnit);
 
   for (const s of [-1, 1]) {
     // Open V-stem riser arm rising forward, upward, and outward from bayonet steerer top
-    const vStemBase = new THREE.Vector3(s * 0.012, 0.818, 0.344);
-    const vPeak = new THREE.Vector3(s * 0.086, 0.858, 0.428);
-    const vTopOuter = new THREE.Vector3(s * 0.19, 0.848, 0.448);
+    const vStemBase = new THREE.Vector3(s * 0.012, 0.814, 0.312);
+    const vPeak = new THREE.Vector3(s * 0.088, 0.848, 0.398);
+    const vTopOuter = new THREE.Vector3(s * 0.1885, 0.844, 0.418);
 
     target.add(
       buildAeroTubeSegment(vStemBase, vPeak, 0.012, 0.034, 0.03, darkPartMat, castShadow),
       buildAeroTubeSegment(vPeak, vTopOuter, 0.013, 0.028, 0.025, darkPartMat, castShadow),
     );
 
-    // Narrow flared race drops
+    // Narrow flared race drops (79mm bar reach, 130mm drop, 400mm flared drop width)
     const dropCurve = new THREE.CatmullRomCurve3([
       vTopOuter,
-      new THREE.Vector3(s * 0.192, 0.842, 0.506),
-      new THREE.Vector3(s * 0.205, 0.722, 0.508),
-      new THREE.Vector3(s * 0.205, 0.712, 0.422),
+      new THREE.Vector3(s * 0.189, 0.838, 0.497),
+      new THREE.Vector3(s * 0.2, 0.714, 0.497),
+      new THREE.Vector3(s * 0.2, 0.706, 0.412),
     ]);
     const dropMesh = new THREE.Mesh(
       new THREE.TubeGeometry(dropCurve, 18, 0.0145, 8, false),
@@ -196,12 +197,12 @@ export function buildColnagoY1rsFrame(ctx: FrameBuilderContext): void {
 
     // Upturned STI shifter hood + slim carbon brake lever
     const hood = new THREE.Mesh(new THREE.CapsuleGeometry(0.0165, 0.052, 6, 8), darkPartMat);
-    hood.position.set(s * 0.192, 0.868, 0.502);
+    hood.position.set(s * 0.189, 0.864, 0.488);
     hood.rotation.x = 0.26;
     target.add(hood);
 
     const lever = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.092, 0.014), darkPartMat);
-    lever.position.set(s * 0.196, 0.79, 0.528);
+    lever.position.set(s * 0.193, 0.786, 0.514);
     lever.rotation.x = 0.14;
     target.add(lever);
   }

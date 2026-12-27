@@ -10,7 +10,7 @@ import {
 import { computePostureCdaMultiplier, inferRiderPosture } from '../services/physicsEngine';
 import { createCyclistRig3D } from '../engine3d';
 
-const BB = { x: 0, y: 0.275, z: -0.08 };
+const BB = { x: 0, y: 0.268, z: -0.08 };
 const ALL_POSTURES: RiderPosePreset[] = ['cruise', 'climb', 'climb-stand', 'sprint', 'tuck', 'offbike'];
 
 function dist3(
@@ -306,6 +306,16 @@ describe('Pro cyclist biomechanics & RiderStyleProfile archetypes', () => {
     expect(neckElevDeg(cruise)).toBeLessThan(45);
     expect(neckElevDeg(tuck)).toBeLessThan(35);
     expect(neckElevDeg(offbike)).toBeGreaterThan(75);
+
+    // MVDP photo-calibrated head/face downward pitch: +22° Climb, +23° Cruise, +25° Stand, +33° Tuck, +36° Sprint; level Off-Bike
+    for (const preset of ['cruise', 'climb', 'climb-stand', 'sprint', 'tuck'] as const) {
+      const p = solveP(preset);
+      expect(p.headGearWorldRot.x, `${preset} head pitch should be in MVDP range`).toBeGreaterThanOrEqual(0.35);
+      expect(p.headGearWorldRot.x, `${preset} head pitch should be in MVDP range`).toBeLessThanOrEqual(0.68);
+    }
+    expect(solveP('sprint').headGearWorldRot.x).toBeGreaterThan(cruise.headGearWorldRot.x);
+    expect(tuck.headGearWorldRot.x).toBeGreaterThan(cruise.headGearWorldRot.x);
+    expect(Math.abs(offbike.headGearWorldRot.x)).toBeLessThan(0.05);
 
     // 2:1 scapulohumeral rhythm: upward rotation higher when reaching forward vs arms-down offbike
     expect(cruise.arms[0].scapulaUpwardRotDeg).toBeGreaterThanOrEqual(15);
@@ -639,6 +649,24 @@ describe('Pro cyclist biomechanics & RiderStyleProfile archetypes', () => {
     });
     expect(remcoCruise.arms[0].clavicleProtractionDeg).toBeGreaterThan(3);
     expect(remcoCruise.arms[1].clavicleProtractionDeg).toBeGreaterThan(3);
+
+    // Out-of-the-saddle Stand posture keeps shoulders relaxed/depressed (never shrugging)
+    for (const style of RIDER_STYLE_CATALOG) {
+      const standPose = solveRiderPose(createRiderPoseBlendState(), 1.0, {
+        crankAngle: 0,
+        cadenceRpm: 68,
+        powerW: 340,
+        ftpW: 220,
+        gradePct: 9.5,
+        leanRad: 0,
+        elapsedTime: 0,
+        posture: 'climb-stand',
+        bbPosition: BB,
+        style,
+      });
+      expect(standPose.arms[0].clavicleElevationDeg, `${style.id} right clavicle relaxed`).toBeLessThan(0);
+      expect(standPose.arms[1].clavicleElevationDeg, `${style.id} left clavicle relaxed`).toBeLessThan(0);
+    }
   });
 
   it('enforces osteological hip/pelvis FK, 3D leg IK bone rigidity, saddle clearance, and BDC obliquity', () => {

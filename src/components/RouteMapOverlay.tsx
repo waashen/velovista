@@ -79,7 +79,7 @@ export function RouteMapOverlay({
             <button
               className="mini-icon-btn"
               onClick={() => onChangeMode('expanded')}
-              title="Expand Route Map [R]"
+              title="Expand Route Map"
               aria-label="Expand route map"
             >
               <Maximize2 size={12} />
@@ -98,7 +98,7 @@ export function RouteMapOverlay({
         <div
           className="route-map-svg-wrap"
           onClick={() => onChangeMode('expanded')}
-          title="Click to expand map [R]"
+          title="Click to expand map"
         >
           <svg
             viewBox="0 0 200 136"
@@ -247,7 +247,7 @@ export function RouteMapOverlay({
             <button
               className="icon-btn"
               onClick={() => onChangeMode('mini')}
-              title="Minimize to Corner Map [R]"
+              title="Minimize to Corner Map"
               aria-label="Minimize route map"
             >
               <Minimize2 size={16} />

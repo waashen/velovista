@@ -433,8 +433,8 @@ describe('3D cyclist engine, kinematics & disposal', () => {
       expect(handVerts).toBeGreaterThan(200);
       // Shell + pad + strap + collar + 4 finger stalls + thumb stall >= 6 meshes
       expect(countMeshes(glove)).toBeGreaterThanOrEqual(6);
-      // Hands rest ON TOP of the hood ramp (hood center y = 0.867), never buried inside
-      expect(hand.position.y).toBeGreaterThan(0.88);
+      // Hands rest ON TOP of the hood ramp (hood center y = 0.864 on Size M Y1Rs), never buried inside
+      expect(hand.position.y).toBeGreaterThan(0.872);
       expect(glove.position.y).toBeCloseTo(hand.position.y, 4);
       expect(glove.position.z).toBeCloseTo(hand.position.z, 4);
     }
@@ -581,7 +581,7 @@ describe('3D cyclist engine, kinematics & disposal', () => {
         [-1, handR],
         [1, handL],
       ] as const) {
-        expectedHood.set(side * 0.194, 0.882, 0.488);
+        expectedHood.set(side * 0.189, 0.876, 0.478);
         bikeSwayGroup.localToWorld(expectedHood);
         hand.getWorldPosition(actualHand);
         expect(actualHand.distanceTo(expectedHood)).toBeLessThan(0.002);
@@ -601,6 +601,21 @@ describe('3D cyclist engine, kinematics & disposal', () => {
 
     expect(sawPosSway).toBe(true);
     expect(sawNegSway).toBe(true);
+    rig.dispose();
+  });
+
+  it('matches official Colnago Y1Rs Size M wheelbase and axle positions (978 mm WB)', () => {
+    const loadout = resolveLoadout({
+      bikeId: 'colnago-y1rs',
+      wheelsetId: 'enve-ses-45',
+      apparelId: 'pro-raglan-navy',
+    });
+    const rig = createCyclistRig3D({ role: 'player', ...loadout });
+    const rearWheel = rig.root.getObjectByName('rearWheel')!;
+    const frontWheel = rig.root.getObjectByName('frontWheel')!;
+    expect(rearWheel.position.z).toBeCloseTo(-0.482, 3);
+    expect(frontWheel.position.z).toBeCloseTo(0.496, 3);
+    expect(frontWheel.position.z - rearWheel.position.z).toBeCloseTo(0.978, 3);
     rig.dispose();
   });
 

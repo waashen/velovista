@@ -895,6 +895,10 @@ export function createGlbHumanoidDriver(
   const qExtraLean = new THREE.Quaternion();
   const qPelvisCurve = new THREE.Quaternion();
   const qFingerCurl = new THREE.Quaternion();
+  const qCarriedWorld = new THREE.Quaternion();
+  const qCarryDelta = new THREE.Quaternion();
+  const vCarriedDir = new THREE.Vector3();
+  const vOrthoAxis = new THREE.Vector3();
   const vTargetWrists: [THREE.Vector3, THREE.Vector3] = [
     new THREE.Vector3(),
     new THREE.Vector3(),
@@ -980,6 +984,45 @@ export function createGlbHumanoidDriver(
     vDir.normalize();
     qSwing.setFromUnitVectors(cal.restDirWorld, vDir);
     qTargetWorld.copy(qSwing).multiply(cal.bindWorldQ);
+    setBoneRiderRotation(slot, qTargetWorld);
+  };
+
+  /**
+   * Minimal-twist shortest-arc swing relative to the bone's parent-carried bind orientation.
+   * Prevents the 57°-94° axial counter-twist ("candy-wrapper" shoulder pinch) that occurs when
+   * swinging from absolute restDirWorld onto a pitched cycling torso.
+   */
+  const swingBoneFromParentCarried = (
+    slot: HumanoidBoneSlot,
+    tx: number,
+    ty: number,
+    tz: number,
+  ) => {
+    const cal = calibrated[slot];
+    if (!cal || !cal.restDirWorld) return;
+    vDir.set(tx, ty, tz);
+    if (vDir.lengthSq() < 1e-8) return;
+    vDir.normalize();
+
+    if (cal.bone.parent) {
+      cal.bone.parent.updateWorldMatrix(true, false);
+      cal.bone.parent.getWorldQuaternion(qParentWorld);
+      qParentRider.copy(qRiderInv).multiply(qParentWorld);
+      qCarriedWorld.copy(qParentRider).multiply(cal.bindLocalQ);
+    } else {
+      qCarriedWorld.copy(cal.bindWorldQ);
+    }
+
+    qCarryDelta.copy(qCarriedWorld).multiply(qInvParentWorld.copy(cal.bindWorldQ).invert());
+    vCarriedDir.copy(cal.restDirWorld).applyQuaternion(qCarryDelta).normalize();
+
+    if (vCarriedDir.dot(vDir) < -0.999) {
+      vOrthoAxis.crossVectors(vCarriedDir, Math.abs(vCarriedDir.y) < 0.9 ? vUp : vXAxis).normalize();
+      qSwing.setFromAxisAngle(vOrthoAxis, Math.PI);
+    } else {
+      qSwing.setFromUnitVectors(vCarriedDir, vDir);
+    }
+    qTargetWorld.copy(qSwing).multiply(qCarriedWorld);
     setBoneRiderRotation(slot, qTargetWorld);
   };
 
@@ -1210,18 +1253,26 @@ export function createGlbHumanoidDriver(
       root.updateMatrixWorld(true);
     };
 
-    const sagCurveRad = pose.lumbarRot.x + pose.thoracicRot.x;
+    // External T-pose/A-pose GLB skeletons have a straight bind spine (0° built-in arch),
+    // unlike VeloVista's pre-curved procedural spineRest(u) (~0.45 rad kyphosis).
+    // Reconstruct a natural convex cycling C-curve (lower back more vertical, upper back flatter)
+    // weighted so pelvis -> neckBase chord stays locked with zero shoulder drift.
+    const ridingFactor = 1 - pose.offbikeFactor;
+    const totalArchRad =
+      Math.max(0, 0.60 * ridingFactor + 0.55 * (pose.lumbarRot.x + pose.thoracicRot.x)) *
+      ridingFactor;
+    const pelvisCounterRad = -0.56 * totalArchRad;
+    const lumbarBendRad = 0.52 * totalArchRad;
+    const thorBendRad = 0.48 * totalArchRad;
 
     const applySpineAndClavicles = () => {
-      // Split sagittal curvature cleanly around the chord already matched by qSpineSwing
-      // so lumbar + thoracic bend don't double-count on top of neckBase - torsoPos.
-      qPelvisCurve.setFromAxisAngle(vXAxis, -0.45 * sagCurveRad);
+      qPelvisCurve.setFromAxisAngle(vXAxis, pelvisCounterRad);
       qTargetWorld.copy(qTorsoDelta).multiply(qPelvisCurve).multiply(pelvisCal.bindWorldQ);
       setBoneRiderRotation('pelvis', qTargetWorld);
       anchorMidHipToTorso();
 
       qLumbarDelta.setFromEuler(
-        eScratch.set(0.55 * pose.lumbarRot.x, pose.lumbarRot.y, pose.lumbarRot.z, 'XYZ'),
+        eScratch.set(lumbarBendRad, pose.lumbarRot.y, pose.lumbarRot.z, 'XYZ'),
       );
       if (calibrated.lumbar) {
         qTargetWorld
@@ -1232,7 +1283,7 @@ export function createGlbHumanoidDriver(
         setBoneRiderRotation('lumbar', qTargetWorld);
       }
       qThorDelta.setFromEuler(
-        eScratch.set(0.55 * pose.thoracicRot.x, pose.thoracicRot.y, pose.thoracicRot.z, 'XYZ'),
+        eScratch.set(thorBendRad, pose.thoracicRot.y, pose.thoracicRot.z, 'XYZ'),
       );
       if (calibrated.thoracic) {
         qTargetWorld
@@ -1247,7 +1298,7 @@ export function createGlbHumanoidDriver(
       for (let i = 0; i < 2; i++) {
         const ap = pose.arms[i];
         const clavSlot: HumanoidBoneSlot = i === 0 ? 'clavicleR' : 'clavicleL';
-        swingBoneToRiderDir(
+        swingBoneFromParentCarried(
           clavSlot,
           ap.acromionPos.x - ap.clavicleStartPos.x,
           ap.acromionPos.y - ap.clavicleStartPos.y,
@@ -1314,11 +1365,9 @@ export function createGlbHumanoidDriver(
       pose.neckTopPos.z - pose.neckBasePos.z,
     );
     if (calibrated.head) {
-      const extHeadLift =
-        -0.12 * (1 - pose.offbikeFactor) - 0.08 * (pose.sprintFactor + pose.descentTuckFactor);
       qHeadWorld.setFromEuler(
         eScratch.set(
-          pose.headGearWorldRot.x + extHeadLift,
+          pose.headGearWorldRot.x,
           pose.headGearWorldRot.y,
           pose.headGearWorldRot.z,
           'XYZ',
@@ -1354,13 +1403,13 @@ export function createGlbHumanoidDriver(
           extForearmLen[i],
           pole,
         );
-        swingBoneToRiderDir(
+        swingBoneFromParentCarried(
           upperSlot,
           solvedElbow.x - vA.x,
           solvedElbow.y - vA.y,
           solvedElbow.z - vA.z,
         );
-        swingBoneToRiderDir(
+        swingBoneFromParentCarried(
           elbowSlot,
           wristTarget.x - solvedElbow.x,
           wristTarget.y - solvedElbow.y,

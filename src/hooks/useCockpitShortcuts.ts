@@ -16,7 +16,6 @@ export interface CockpitShortcutHandlers {
   onToggleMute: () => void;
   onCycleCamera: () => void;
   onToggleGarage: () => void;
-  onCycleRouteOverlay: () => void;
   onToggleShortcuts: () => void;
   onEscape: () => void;
 }
@@ -29,6 +28,7 @@ export function useCockpitShortcuts(handlers: CockpitShortcutHandlers) {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
 
       const h = handlersRef.current;
       const key = e.key.toLowerCase();
@@ -68,9 +68,6 @@ export function useCockpitShortcuts(handlers: CockpitShortcutHandlers) {
       } else if (key === 'g') {
         e.preventDefault();
         h.onToggleGarage();
-      } else if (key === 'r') {
-        e.preventDefault();
-        h.onCycleRouteOverlay();
       } else if (e.key === '?') {
         e.preventDefault();
         h.onToggleShortcuts();

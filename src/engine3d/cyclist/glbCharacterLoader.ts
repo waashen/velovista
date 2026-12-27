@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { RiderPose } from '../../core/dynamics/riderPose';
+import type { ApparelCatalogItem } from '../../types/ride';
 import { disposeObject3D } from '../core/disposeObject3D';
 import { createHoloReplayMaterial } from '../shaders/holoReplayMaterial';
 import {
@@ -8,10 +9,162 @@ import {
 } from './humanoidBoneDriver';
 import type { CyclistRig3D } from './types';
 
+export type GlbApparelSlot =
+  | 'jersey_main'
+  | 'jersey_stripe'
+  | 'jersey_white'
+  | 'bibs'
+  | 'socks'
+  | 'shoe_upper'
+  | 'helmet_shell'
+  | 'eyewear_lens';
+
+export interface GlbApparelController {
+  readonly slotCount: number;
+  apply(apparel: ApparelCatalogItem | null): number;
+}
+
+export function classifyGlbApparelMaterial(materialName: string): GlbApparelSlot | null {
+  const n = materialName.trim().toLowerCase();
+  if (!n) return null;
+
+  // Preserve organic/face/skin/hair and rigid hardware materials untouched
+  if (
+    n.includes('skin') ||
+    n.includes('face') ||
+    n.includes('lip') ||
+    n.includes('hair') ||
+    n.includes('sole') ||
+    n.includes('boa') ||
+    n.includes('cleat') ||
+    n.includes('strap') ||
+    n.includes('dial') ||
+    n.includes('frame')
+  ) {
+    return null;
+  }
+
+  if (n.includes('jersey')) {
+    if (
+      n.includes('crimson') ||
+      n.includes('red') ||
+      n.includes('stripe') ||
+      n.includes('accent')
+    ) {
+      return 'jersey_stripe';
+    }
+    if (
+      n.includes('white') ||
+      n.includes('gusset') ||
+      n.includes('secondary') ||
+      n.includes('band')
+    ) {
+      return 'jersey_white';
+    }
+    return 'jersey_main';
+  }
+  if (n.includes('bib') || n.includes('short')) return 'bibs';
+  if (n.includes('sock')) return 'socks';
+  if (n.includes('shoe')) return 'shoe_upper';
+  if (n.includes('helmet')) {
+    if (
+      n.includes('dark') ||
+      n.includes('accent') ||
+      n.includes('pad') ||
+      n.includes('vent')
+    ) {
+      return null;
+    }
+    return 'helmet_shell';
+  }
+  if (
+    n.includes('visor') ||
+    (n.includes('eyewear') && n.includes('lens')) ||
+    (n.includes('sunglass') && n.includes('lens'))
+  ) {
+    return 'eyewear_lens';
+  }
+  return null;
+}
+
+export function createGlbApparelController(root: THREE.Object3D): GlbApparelController {
+  const entries = new Map<
+    THREE.Material,
+    { mat: THREE.Material & { color: THREE.Color }; slot: GlbApparelSlot; originalColor: THREE.Color }
+  >();
+
+  root.traverse((child) => {
+    if (!(child instanceof THREE.Mesh)) return;
+    const mats = Array.isArray(child.material) ? child.material : [child.material];
+    for (const mat of mats) {
+      if (!mat || entries.has(mat)) continue;
+      if (!('color' in mat) || !(mat.color instanceof THREE.Color)) continue;
+      if ('map' in mat && Boolean((mat as THREE.MeshStandardMaterial).map)) continue;
+      const slot = classifyGlbApparelMaterial(mat.name);
+      if (!slot) continue;
+      entries.set(mat, {
+        mat: mat as THREE.Material & { color: THREE.Color },
+        slot,
+        originalColor: mat.color.clone(),
+      });
+    }
+  });
+
+  return {
+    get slotCount() {
+      return entries.size;
+    },
+    apply(apparel: ApparelCatalogItem | null): number {
+      if (!apparel) {
+        for (const entry of entries.values()) {
+          entry.mat.color.copy(entry.originalColor);
+          entry.mat.needsUpdate = true;
+        }
+        return entries.size;
+      }
+
+      for (const entry of entries.values()) {
+        let hex: number;
+        switch (entry.slot) {
+          case 'jersey_main':
+            hex = apparel.jerseyHex;
+            break;
+          case 'jersey_stripe':
+            hex = apparel.stripeHex;
+            break;
+          case 'jersey_white':
+            hex = apparel.gussetHex ?? (apparel.rainbowBands ? 0xef4444 : 0xf8fafc);
+            break;
+          case 'bibs':
+            hex = apparel.bibHex;
+            break;
+          case 'socks':
+            hex = apparel.sockHex;
+            break;
+          case 'shoe_upper':
+            hex = apparel.shoeHex;
+            break;
+          case 'helmet_shell':
+            hex = apparel.helmetHex;
+            break;
+          case 'eyewear_lens':
+            hex = apparel.visorHex;
+            break;
+        }
+        entry.mat.color.setHex(hex);
+        entry.mat.needsUpdate = true;
+      }
+      return entries.size;
+    },
+  };
+}
+
 export interface LoadedGlbCharacter {
   root: THREE.Group;
   report: GlbMappingReport;
   headBone: THREE.Bone | null;
+  apparelSlotCount?: number;
+  applyApparel?: (apparel: ApparelCatalogItem | null) => number;
   update(pose: RiderPose): void;
   setStature(thighLengthM: number, shinLengthM: number): void;
   dispose(): void;
@@ -22,6 +175,7 @@ export interface LoadGlbCharacterOptions {
   thighLengthM?: number;
   shinLengthM?: number;
   autoScale?: boolean;
+  apparel?: ApparelCatalogItem | null;
 }
 
 /**
@@ -33,7 +187,7 @@ export async function loadGlbCharacter(
   source: string | ArrayBuffer,
   options: LoadGlbCharacterOptions = {},
 ): Promise<LoadedGlbCharacter> {
-  const { role = 'player', thighLengthM, shinLengthM, autoScale = true } = options;
+  const { role = 'player', thighLengthM, shinLengthM, autoScale = true, apparel } = options;
   const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
   const loader = new GLTFLoader();
 
@@ -83,6 +237,11 @@ export async function loadGlbCharacter(
     }
   });
 
+  const apparelController = isHolo ? null : createGlbApparelController(model);
+  if (apparelController && apparel) {
+    apparelController.apply(apparel);
+  }
+
   const driver = createGlbHumanoidDriver(model, {
     thighLengthM,
     shinLengthM,
@@ -93,6 +252,10 @@ export async function loadGlbCharacter(
     root,
     report: driver.report,
     headBone: driver.headBone,
+    apparelSlotCount: apparelController?.slotCount ?? 0,
+    applyApparel(nextApparel: ApparelCatalogItem | null) {
+      return apparelController ? apparelController.apply(nextApparel) : 0;
+    },
     update(pose: RiderPose) {
       driver.update(pose);
     },

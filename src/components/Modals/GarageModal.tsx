@@ -10,6 +10,7 @@ import {
   resolveLoadout,
 } from '../../data/garageCatalog';
 import { RIDER_STYLE_CATALOG } from '../../data/riderStyles';
+import { DEFAULT_PRO_CYCLIST_MODEL } from '../../hooks/useRouteMedia';
 import {
   WHEEL_OUTER_RADIUS_M,
   createConfiguredRenderer,
@@ -35,6 +36,7 @@ interface GarageModalProps {
   customModelName?: string | null;
   onLoadCustomGlb?: (url: string, fileName: string) => void;
   onClearCustomGlb?: () => void;
+  onResetDefaultGlb?: () => void;
   unitSystem?: UnitSystem;
 }
 
@@ -76,12 +78,16 @@ export function GarageModal({
   customModelName = null,
   onLoadCustomGlb,
   onClearCustomGlb,
+  onResetDefaultGlb,
   unitSystem = 'metric',
 }: GarageModalProps) {
+  const isDefaultProGlb = customModelUrl === DEFAULT_PRO_CYCLIST_MODEL.url;
+  const isUserCustomGlb = Boolean((hasCustomGlb || customModelUrl) && !isDefaultProGlb);
   const [tab, setTab] = useState<GarageTab>('bikes');
   const [posture, setPosture] = useState<GaragePosture>('cruise');
   const [liveAngles, setLiveAngles] = useState<RiderJointAngles | null>(null);
   const [glbReport, setGlbReport] = useState<GlbMappingReport | null>(null);
+  const [glbApparelSlots, setGlbApparelSlots] = useState(0);
   const [glbBusy, setGlbBusy] = useState(false);
   const [glbError, setGlbError] = useState<string | null>(null);
   const glbFileInputRef = useRef<HTMLInputElement | null>(null);
@@ -294,8 +300,10 @@ export function GarageModal({
     if (reuseCachedGlb && cached) {
       // Zero-reload, zero-flicker swap across Style, Bike, Wheel, and Apparel changes
       cached.character.setStature(resolved.style.thighLengthM, resolved.style.shinLengthM);
+      cached.character.applyApparel?.(resolved.apparel);
       nextRig.setGlbCharacter?.(cached.character, true, false);
       setGlbReport({ ...cached.character.report });
+      setGlbApparelSlots(cached.character.apparelSlotCount ?? 0);
       setGlbError(null);
       setGlbBusy(false);
     } else if (customModelUrl) {
@@ -308,6 +316,7 @@ export function GarageModal({
         role: 'player',
         thighLengthM: resolved.style.thighLengthM,
         shinLengthM: resolved.style.shinLengthM,
+        apparel: resolved.apparel,
       })
         .then((loaded) => {
           if (cancelled || rigRef.current !== nextRig) {
@@ -317,10 +326,12 @@ export function GarageModal({
           setGlbReport({ ...loaded.report });
           if (loaded.report.isRideableHumanoid) {
             glbCacheRef.current = { url: customModelUrl, character: loaded };
+            setGlbApparelSlots(loaded.apparelSlotCount ?? 0);
             nextRig.setGlbCharacter?.(loaded, true, false);
           } else {
             if (nextRig.body) nextRig.body.visible = true;
             if (nextRig.apparel) nextRig.apparel.root.visible = true;
+            setGlbApparelSlots(0);
             loaded.dispose();
             setGlbError(
               'No rideable humanoid skeleton found in this .GLB — showing default rider in Garage.',
@@ -332,6 +343,7 @@ export function GarageModal({
           if (nextRig.body) nextRig.body.visible = true;
           if (nextRig.apparel) nextRig.apparel.root.visible = true;
           setGlbReport(null);
+          setGlbApparelSlots(0);
           setGlbError(err instanceof Error ? err.message : 'Failed to load .GLB file.');
         })
         .finally(() => {
@@ -339,6 +351,7 @@ export function GarageModal({
         });
     } else {
       setGlbReport(null);
+      setGlbApparelSlots(0);
       setGlbError(null);
       setGlbBusy(false);
     }
@@ -407,7 +420,7 @@ export function GarageModal({
       title="Garage"
       subtitle="Customize your frame, wheelset, and kit — drag the preview to inspect 360°."
     >
-      {(hasCustomGlb || customModelUrl) && (
+      {isUserCustomGlb && (
         <div className="alert-box warn">
           Custom <strong>.GLB</strong> avatar{' '}
           {customModelName ? <strong>{customModelName}</strong> : null} is riding your Garage bike
@@ -626,11 +639,18 @@ export function GarageModal({
                 );
               })}
 
-            {tab === 'apparel' && (hasCustomGlb || customModelUrl) && (
-              <div className="alert-box warn" style={{ marginBottom: 4 }}>
-                Custom <strong>.GLB</strong> avatars wear their own outfit. Bikes, Wheels, and
-                Style biomechanics still apply live.
-              </div>
+            {tab === 'apparel' && (hasCustomGlb || customModelUrl) && !glbBusy && (
+              glbApparelSlots > 0 ? (
+                <div className="alert-box info" style={{ marginBottom: 4 }}>
+                  Apparel kits recolor <strong>{glbApparelSlots}</strong> clothing zones live on your{' '}
+                  <strong>.GLB</strong> avatar.
+                </div>
+              ) : (
+                <div className="alert-box warn" style={{ marginBottom: 4 }}>
+                  This custom <strong>.GLB</strong> uses baked textures without named clothing slots —
+                  Bikes, Wheels, and Style still apply live.
+                </div>
+              )
             )}
 
             {tab === 'apparel' &&
@@ -729,23 +749,52 @@ export function GarageModal({
               <>
                 <button
                   type="button"
+                  className={`garage-item-card ${isDefaultProGlb ? 'selected' : ''}`}
+                  onClick={() =>
+                    onResetDefaultGlb
+                      ? onResetDefaultGlb()
+                      : onLoadCustomGlb?.(
+                          DEFAULT_PRO_CYCLIST_MODEL.url,
+                          DEFAULT_PRO_CYCLIST_MODEL.fileName,
+                        )
+                  }
+                >
+                  <div className="garage-item-body">
+                    <div className="garage-item-top">
+                      <strong>VeloVista Pro Cyclist</strong>
+                      <span className="garage-badge">
+                        {isDefaultProGlb && glbReport
+                          ? `${glbReport.matchedSlots.length}/21 bones · ${glbReport.convention}${glbReport.fingerBoneCount > 0 ? ` · ${glbReport.fingerBoneCount} fingers` : ''} · scale ${glbReport.scaleFactor.toFixed(2)}×`
+                          : 'Default · 49-Bone .GLB'}
+                      </span>
+                    </div>
+                    <span className="garage-item-sub">
+                      Default sculpted pro cyclist (.glb) with live Apparel kits &amp; articulated
+                      hands.
+                    </span>
+                  </div>
+                  {isDefaultProGlb && <Check size={16} className="text-sky" />}
+                </button>
+
+                <button
+                  type="button"
                   className={`garage-item-card ${!hasCustomGlb && !customModelUrl ? 'selected' : ''}`}
                   onClick={() => onClearCustomGlb?.()}
                 >
                   <div className="garage-item-body">
                     <div className="garage-item-top">
-                      <strong>Default VeloVista Cyclist</strong>
+                      <strong>Nutcracker</strong>
                       <span className="garage-badge">21-Bone SkinnedMesh</span>
                     </div>
                     <span className="garage-item-sub">
-                      Built-in sculpted cyclist with full Apparel kits &amp; live muscle flex.
+                      Built-in procedural cyclist with full Apparel kits &amp; live muscle flex.
                     </span>
                   </div>
                   {!hasCustomGlb && !customModelUrl && <Check size={16} className="text-sky" />}
                 </button>
 
                 <div
-                  className={`garage-item-card ${hasCustomGlb || customModelUrl ? 'selected' : ''}`}
+                  className={`garage-item-card ${isUserCustomGlb ? 'selected' : ''}`}
                   style={{
                     cursor: 'default',
                     flexDirection: 'column',
@@ -756,7 +805,7 @@ export function GarageModal({
                   <div className="garage-item-top">
                     <strong>Custom .GLB Avatar</strong>
                     <span className="garage-badge">
-                      {glbReport
+                      {isUserCustomGlb && glbReport
                         ? `${glbReport.matchedSlots.length}/21 bones · ${glbReport.convention}${glbReport.fingerBoneCount > 0 ? ` · ${glbReport.fingerBoneCount} fingers` : ''} · scale ${glbReport.scaleFactor.toFixed(2)}×`
                         : 'GLB Ready'}
                     </span>
@@ -765,32 +814,34 @@ export function GarageModal({
                     Export the 21-bone rest template to sculpt in Blender, or load a Mixamo /
                     Blender / VeloVista .GLB character driven by live postures.
                   </span>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                  <div className="garage-avatar-actions">
                     <button
                       type="button"
-                      className="garage-posture-pill"
+                      className="garage-avatar-btn"
                       disabled={glbBusy || !onLoadCustomGlb}
                       onClick={() => glbFileInputRef.current?.click()}
                     >
-                      <Upload size={12} style={{ marginRight: 4, verticalAlign: '-1px' }} />
-                      {customModelName ? 'Replace .GLB' : 'Upload .GLB'}
+                      <Upload size={12} />
+                      {isUserCustomGlb ? 'Replace .GLB' : 'Upload .GLB'}
                     </button>
                     <button
                       type="button"
-                      className="garage-posture-pill"
+                      className="garage-avatar-btn"
                       disabled={glbBusy}
                       onClick={handleExportTemplateGlb}
                     >
-                      <Download size={12} style={{ marginRight: 4, verticalAlign: '-1px' }} />
+                      <Download size={12} />
                       Export .GLB Rig Template
                     </button>
-                    {(customModelUrl || hasCustomGlb) && onClearCustomGlb && (
+                    {isUserCustomGlb && (onResetDefaultGlb || onClearCustomGlb) && (
                       <button
                         type="button"
-                        className="garage-posture-pill"
-                        onClick={onClearCustomGlb}
+                        className="garage-avatar-btn"
+                        onClick={() =>
+                          onResetDefaultGlb ? onResetDefaultGlb() : onClearCustomGlb?.()
+                        }
                       >
-                        <RotateCcw size={12} style={{ marginRight: 4, verticalAlign: '-1px' }} />
+                        <RotateCcw size={12} />
                         Reset to Default
                       </button>
                     )}
