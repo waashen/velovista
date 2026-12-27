@@ -11,10 +11,18 @@ import {
 } from '../utils/units';
 import {
   AIR_DENSITY,
+  ROAD_TIRE_SECTION_MM,
+  WHEEL_700C_BSD_MM,
+  WHEEL_700C_CIRCUMFERENCE_M,
+  WHEEL_700C_OUTER_DIAMETER_M,
+  WHEEL_700C_OUTER_RADIUS_M,
   computeAirDensity,
   computePostureCdaMultiplier,
   computeReferenceSpeedKmh,
+  computeWheelAngularVelocityRadPerSec,
+  computeWheelCadenceRpm,
   inferRiderPosture,
+  solveSteadyStateSpeedMps,
   stepBikePhysics,
 } from '../services/physicsEngine';
 import { computeTargetPlaybackRate, extractYouTubeVideoId } from '../services/videoSync';
@@ -244,5 +252,55 @@ describe('Enhanced bike physics, Garage stats & metric/imperial units', () => {
       expect(Number.isFinite(pt.gradePct)).toBe(true);
       expect(Number.isFinite(pt.elevationM)).toBe(true);
     }
+  });
+});
+
+describe('700c wheel kinematics & steady-state speed solver', () => {
+  it('defines ISO/ETRTO 700×28c outer wheel dimensions from 622 mm BSD', () => {
+    expect(WHEEL_700C_BSD_MM).toBe(622);
+    expect(ROAD_TIRE_SECTION_MM).toBe(28);
+    expect(WHEEL_700C_OUTER_DIAMETER_M).toBeCloseTo(0.678, 6);
+    expect(WHEEL_700C_OUTER_RADIUS_M).toBeCloseTo(0.339, 6);
+    expect(WHEEL_700C_CIRCUMFERENCE_M).toBeCloseTo(Math.PI * 0.678, 6);
+  });
+
+  it('computes instantaneous angular velocity and wheel cadence (RPM) from ground speed', () => {
+    expect(computeWheelAngularVelocityRadPerSec(0)).toBe(0);
+    expect(computeWheelCadenceRpm(0)).toBe(0);
+    expect(computeWheelAngularVelocityRadPerSec(-5)).toBe(0);
+    expect(computeWheelCadenceRpm(-5)).toBe(0);
+
+    // Exactly 1 rev/s (v = circumference) -> 2π rad/s and 60 RPM
+    expect(computeWheelAngularVelocityRadPerSec(WHEEL_700C_CIRCUMFERENCE_M)).toBeCloseTo(
+      Math.PI * 2,
+      6,
+    );
+    expect(computeWheelCadenceRpm(WHEEL_700C_CIRCUMFERENCE_M)).toBeCloseTo(60, 6);
+
+    // 10 m/s (36 km/h) on 700×28c wheel -> ~29.50 rad/s, ~281.7 RPM
+    expect(computeWheelAngularVelocityRadPerSec(10)).toBeCloseTo(10 / 0.339, 5);
+    expect(computeWheelCadenceRpm(10)).toBeCloseTo((10 / WHEEL_700C_CIRCUMFERENCE_M) * 60, 5);
+
+    // Bare 622 mm rim diameter (radius = 0.311 m)
+    expect(computeWheelCadenceRpm(10, 0.311)).toBeCloseTo((10 / (2 * Math.PI * 0.311)) * 60, 5);
+  });
+
+  it('solves steady-state road speed for pedaling, climbing, sprinting, and coasting aero tuck', () => {
+    const cruise = solveSteadyStateSpeedMps({ powerW: 180, cadenceRpm: 82, gradePct: 0, posture: 'cruise' });
+    const climb = solveSteadyStateSpeedMps({ powerW: 265, cadenceRpm: 74, gradePct: 7.5, posture: 'climb' });
+    const sprint = solveSteadyStateSpeedMps({ powerW: 780, cadenceRpm: 112, gradePct: 0, posture: 'sprint' });
+    const tuck = solveSteadyStateSpeedMps({ powerW: 0, cadenceRpm: 0, gradePct: -8.5, posture: 'tuck' });
+    const flatCoast = solveSteadyStateSpeedMps({ powerW: 0, cadenceRpm: 0, gradePct: 0, posture: 'cruise' });
+
+    expect(flatCoast).toBe(0);
+    expect(climb).toBeGreaterThan(2);
+    expect(cruise).toBeGreaterThan(climb);
+    expect(sprint).toBeGreaterThan(cruise);
+    expect(tuck).toBeGreaterThan(cruise);
+
+    // Lower CdA yields faster flat steady-state speed
+    const aeroFast = solveSteadyStateSpeedMps({ powerW: 250, cadenceRpm: 90, gradePct: 0, cda: 0.27, posture: 'cruise' });
+    const aeroSlow = solveSteadyStateSpeedMps({ powerW: 250, cadenceRpm: 90, gradePct: 0, cda: 0.35, posture: 'cruise' });
+    expect(aeroFast).toBeGreaterThan(aeroSlow);
   });
 });

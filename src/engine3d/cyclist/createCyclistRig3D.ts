@@ -461,6 +461,8 @@ export function createCyclistRig3D(options: CreateCyclistRigOptions): CyclistRig
   const poseBlendState = createRiderPoseBlendState();
   let lastPose: RiderPose | null = null;
   let activeGlb: LoadedGlbCharacter | null = null;
+  let prevWheelAngle: number | null = null;
+  let smoothWheelBlur = 0;
   const vGlbHeadLocal = new THREE.Vector3();
 
   const update = (dt: number, state: CyclistRigUpdateState) => {
@@ -481,6 +483,19 @@ export function createCyclistRig3D(options: CreateCyclistRigOptions): CyclistRig
     frontWheel.rotation.x = wheelAngle;
     rearWheel.rotation.x = wheelAngle;
     crankGroup.rotation.x = crankAngle;
+
+    // Crossfade discrete spokes into radial motion-blur disc above 150 RPM to prevent 60 FPS aliasing
+    const dWheel = prevWheelAngle !== null ? Math.abs(wheelAngle - prevWheelAngle) : 0;
+    prevWheelAngle = wheelAngle;
+    const wheelOmega = dt > 1e-4 && dWheel < 20 ? dWheel / dt : 0;
+    const wheelRpm = (wheelOmega / (Math.PI * 2)) * 60;
+    const targetBlur = Math.max(0, Math.min(1, (wheelRpm - 150) / 150));
+    smoothWheelBlur =
+      wheelRpm < 1
+        ? 0
+        : smoothWheelBlur + (targetBlur - smoothWheelBlur) * Math.min(1, dt * 8);
+    (frontWheel.userData.setWheelBlur as ((b: number) => void) | undefined)?.(smoothWheelBlur);
+    (rearWheel.userData.setWheelBlur as ((b: number) => void) | undefined)?.(smoothWheelBlur);
 
     // Update Fresnel hologram shader uniforms
     for (const mat of materials.holoMaterials) {

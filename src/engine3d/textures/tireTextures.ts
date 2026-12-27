@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import { WHEEL_700C_OUTER_RADIUS_M } from '../../services/physicsEngine';
 
-/** Exact outer rolling radius of the 3D road wheel (0.314m torus center + 0.025m tire tube). */
-export const WHEEL_OUTER_RADIUS_M = 0.339;
+/** Exact outer rolling radius of the 3D 700×28c road wheel (622mm BSD + 2×28mm tire = 0.339m). */
+export const WHEEL_OUTER_RADIUS_M = WHEEL_700C_OUTER_RADIUS_M;
 
 const cachedTireTextures: Partial<Record<'black' | 'tan', THREE.CanvasTexture | undefined>> = {};
 

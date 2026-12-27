@@ -498,17 +498,18 @@ export function solveRiderPose(
   );
   const styleCervicalAdj =
     Math.max(-0.08, Math.min(0.14, (-style.headTuckOffsetY * 2.2 + style.headTuckOffsetZ * 1.6) * headTuckBlend));
-  // MVDP 83-photo-calibrated cervical neck elevation (Cruise ~28°, Climb ~32°, Stand ~35°, Aero Tuck ~16°, Sprint ~15°, Off-Bike ~86.6°)
+  // Cervical neck pitch calibrated to preserve natural mentocervical angle across postures
+  // (Stand 48°, Climb 51°, Cruise 55°, Aero Tuck 64°, Sprint 65°, Off-Bike 3.4° from vertical)
   const cervicalPitchRad = lerp(
     Math.max(
       0.55,
       Math.min(
-        1.34,
-        1.08 -
+        1.19,
+        0.96 -
           0.12 * climbStandFactor -
           0.07 * climbShiftFactor +
-          0.23 * sprintFactor +
-          0.21 * descentTuckFactor +
+          0.18 * sprintFactor +
+          0.16 * descentTuckFactor +
           styleCervicalAdj,
       ),
     ),
@@ -528,14 +529,21 @@ export function solveRiderPose(
     neckBasePos.z + (rawNz / rawNLen) * neckLengthM,
   );
 
-  // MVDP photo-calibrated head/face downward pitch (Climb +22°, Cruise +23°, Stand +25°, Aero Tuck +33°, Sprint +36°, Off-Bike 0°)
-  // preserving natural 96°–112° mentocervical angle with clear chin-to-collar spacing.
+  // Coupled head/face downward pitch (Stand +27.5°, Climb +27°, Cruise +29°, Aero Tuck +36.5°, Sprint +38°, Off-Bike 0°)
+  // preserving natural mentocervical angle with clear chin-to-collar spacing across all styles & postures.
   const headRotX = lerp(
-    0.401 -
-      0.017 * climbShiftFactor +
-      0.035 * climbStandFactor +
-      0.227 * sprintFactor +
-      0.175 * descentTuckFactor,
+    Math.max(
+      0.38,
+      Math.min(
+        0.675,
+        0.51 -
+          0.04 * climbShiftFactor -
+          0.03 * climbStandFactor +
+          0.15 * sprintFactor +
+          0.13 * descentTuckFactor +
+          styleCervicalAdj * 0.55,
+      ),
+    ),
     0,
     ob,
   );

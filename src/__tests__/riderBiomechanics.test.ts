@@ -208,6 +208,13 @@ describe('Pro cyclist biomechanics & RiderStyleProfile archetypes', () => {
         expect(dist3(pose.neckBasePos, pose.neckTopPos)).toBeCloseTo(pose.neckLengthM, 3);
         expect(pose.neckTopPos.y).toBeGreaterThan(pose.neckBasePos.y);
 
+        // Preserve natural mentocervical angle across all 6 styles x 5 riding postures
+        if (posture !== 'offbike') {
+          const relExtDeg = ((pose.neckRotX - pose.headGearWorldRot.x) * 180) / Math.PI;
+          expect(relExtDeg, `${style.id} ${posture} rel AO extension`).toBeGreaterThanOrEqual(12);
+          expect(relExtDeg, `${style.id} ${posture} rel AO extension`).toBeLessThanOrEqual(32);
+        }
+
         // Exact clavicle length (SC -> AC), AC-over-GH separation, articulated wrist joint (0.216m forearm + 0.026m wrist->palm), and non-hyperextended arm IK
         for (const arm of pose.arms) {
           expect(dist3(arm.clavicleStartPos, arm.acromionPos)).toBeCloseTo(arm.clavicleLengthM, 3);

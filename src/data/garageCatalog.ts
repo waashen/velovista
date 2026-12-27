@@ -111,7 +111,7 @@ export const WHEELSET_CATALOG: WheelsetCatalogItem[] = [
     rimHex: 0x1e293b,
     decalHex: 0xfbbf24,
     spokeHex: 0xe2e8f0,
-    emissiveIntensity: 0.15,
+    emissiveIntensity: 0.28,
     tireVariant: 'tan',
     weightKg: 1.24,
     cdaDelta: 0.0,

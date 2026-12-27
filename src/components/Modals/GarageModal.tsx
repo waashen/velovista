@@ -2,13 +2,19 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Activity, Bike, Box, Check, CircleDot, Download, RotateCcw, Shirt, Upload } from 'lucide-react';
 import type { RiderLoadout, UnitSystem } from '../../types/ride';
-import { formatWeight } from '../../utils/units';
+import { formatSpeedValue, formatWeight, speedUnitLabel } from '../../utils/units';
 import {
   APPAREL_CATALOG,
   BIKE_CATALOG,
   WHEELSET_CATALOG,
   resolveLoadout,
+  resolveLoadoutPhysics,
 } from '../../data/garageCatalog';
+import {
+  computeWheelAngularVelocityRadPerSec,
+  computeWheelCadenceRpm,
+  solveSteadyStateSpeedMps,
+} from '../../services/physicsEngine';
 import { RIDER_STYLE_CATALOG } from '../../data/riderStyles';
 import { DEFAULT_PRO_CYCLIST_MODEL } from '../../hooks/useRouteMedia';
 import {
@@ -54,14 +60,14 @@ const POSTURE_OPTIONS: Array<{ id: GaragePosture; label: string }> = [
 
 const POSTURE_TELEMETRY: Record<
   GaragePosture,
-  { cadenceRpm: number; powerW: number; gradePct: number; wheelSpeedMps: number }
+  { cadenceRpm: number; powerW: number; gradePct: number }
 > = {
-  cruise: { cadenceRpm: 82, powerW: 180, gradePct: 0, wheelSpeedMps: 2.4 },
-  climb: { cadenceRpm: 74, powerW: 265, gradePct: 7.5, wheelSpeedMps: 1.9 },
-  'climb-stand': { cadenceRpm: 72, powerW: 340, gradePct: 10.5, wheelSpeedMps: 2.2 },
-  sprint: { cadenceRpm: 112, powerW: 780, gradePct: 0, wheelSpeedMps: 5.2 },
-  tuck: { cadenceRpm: 0, powerW: 0, gradePct: -8.5, wheelSpeedMps: 6.5 },
-  offbike: { cadenceRpm: 0, powerW: 110, gradePct: 0, wheelSpeedMps: 0 },
+  cruise: { cadenceRpm: 82, powerW: 180, gradePct: 0 },
+  climb: { cadenceRpm: 74, powerW: 265, gradePct: 7.5 },
+  'climb-stand': { cadenceRpm: 72, powerW: 340, gradePct: 10.5 },
+  sprint: { cadenceRpm: 112, powerW: 780, gradePct: 0 },
+  tuck: { cadenceRpm: 0, powerW: 0, gradePct: -8.5 },
+  offbike: { cadenceRpm: 0, powerW: 110, gradePct: 0 },
 };
 
 function toCssHex(num: number): string {
@@ -94,6 +100,25 @@ export function GarageModal({
   const itemsListRef = useRef<HTMLDivElement | null>(null);
   const postureRef = useRef<GaragePosture>('cruise');
   postureRef.current = posture;
+  const resolved = resolveLoadout(loadout);
+  const loadoutPhys = resolveLoadoutPhysics(loadout);
+  const activeTelemetry = POSTURE_TELEMETRY[posture];
+  const targetSpeedMps =
+    posture === 'offbike'
+      ? 0
+      : solveSteadyStateSpeedMps({
+          powerW: activeTelemetry.powerW,
+          cadenceRpm: activeTelemetry.cadenceRpm,
+          gradePct: activeTelemetry.gradePct,
+          bikeWeightKg: loadoutPhys.bikeWeightKg,
+          cda: loadoutPhys.baseCda,
+          crr: loadoutPhys.crr,
+          posture,
+          postureCdaOverrides: loadoutPhys.postureCdaOverrides,
+        });
+  const targetWheelRpm = computeWheelCadenceRpm(targetSpeedMps, WHEEL_OUTER_RADIUS_M);
+  const targetSpeedMpsRef = useRef<number>(targetSpeedMps);
+  targetSpeedMpsRef.current = targetSpeedMps;
   const stageRef = useRef<HTMLDivElement | null>(null);
   const rigRef = useRef<CyclistRig3D | null>(null);
   const glbCacheRef = useRef<{ url: string; character: LoadedGlbCharacter } | null>(null);
@@ -186,6 +211,7 @@ export function GarageModal({
     let elapsed = 0;
     let crank = 0.4;
     let wheel = 0;
+    let wheelSpeedMps = targetSpeedMpsRef.current;
     let lookAtY = 0.76;
 
     const animate = (now: number) => {
@@ -206,7 +232,12 @@ export function GarageModal({
       } else if (spec.cadenceRpm > 0) {
         crank += (spec.cadenceRpm / 60) * Math.PI * 2 * dt;
       }
-      wheel += (spec.wheelSpeedMps / WHEEL_OUTER_RADIUS_M) * dt;
+      if (activePosture === 'offbike') {
+        wheelSpeedMps = 0;
+      } else {
+        wheelSpeedMps += (targetSpeedMpsRef.current - wheelSpeedMps) * Math.min(1, dt * 4);
+      }
+      wheel += computeWheelAngularVelocityRadPerSec(wheelSpeedMps, WHEEL_OUTER_RADIUS_M) * dt;
 
       const targetLookY = activePosture === 'offbike' || activePosture === 'climb-stand' ? 0.84 : 0.76;
       lookAtY += (targetLookY - lookAtY) * Math.min(1, dt * 5);
@@ -409,7 +440,6 @@ export function GarageModal({
     return () => clearInterval(timer);
   }, [open]);
 
-  const resolved = resolveLoadout(loadout);
   const activePhoto = resolved.style.proPhotos[0];
 
   return (
@@ -522,6 +552,16 @@ export function GarageModal({
               </span>
               <span>
                 Cranks <strong>{Math.round(resolved.style.crankLengthM * 10000) / 10}mm</strong>
+              </span>
+              <span>
+                Speed{' '}
+                <strong>
+                  {formatSpeedValue(targetSpeedMps * 3.6, unitSystem, 1)}{' '}
+                  {speedUnitLabel(unitSystem).toLowerCase()}
+                </strong>
+              </span>
+              <span>
+                Wheel <strong>{Math.round(targetWheelRpm)} RPM</strong>
               </span>
             </div>
           )}

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import {
+  ROAD_TILE_LENGTH_M,
   WHEEL_OUTER_RADIUS_M,
   createCyclistRig3D,
   disposeObject3D,
@@ -872,5 +873,84 @@ describe('3D cyclist engine, kinematics & disposal', () => {
     expect(matSpy).toHaveBeenCalledTimes(1);
     expect(ownedTexSpy).toHaveBeenCalledTimes(1);
     expect(sharedTexSpy).not.toHaveBeenCalled();
+  });
+
+  it('uses 12 m road tiles and crossfades discrete spokes into radial motion blur at high RPM', () => {
+    expect(ROAD_TILE_LENGTH_M).toBe(12);
+
+    const rig = createCyclistRig3D({
+      role: 'player',
+      bike: BIKE_CATALOG[0],
+      wheelset: WHEELSET_CATALOG[0],
+      apparel: APPAREL_CATALOG[0],
+    });
+    const frontWheel = rig.root.getObjectByName('frontWheel')!;
+    const wheelSpokes = frontWheel.getObjectByName('wheelSpokes')!;
+    const blurDisc = frontWheel.getObjectByName('spokeBlurDisc') as THREE.Mesh;
+    const spokeMesh = wheelSpokes.children[0] as THREE.Mesh;
+    const spokeMat = spokeMesh.material as THREE.MeshStandardMaterial;
+    const blurMat = blurDisc.material as THREE.MeshStandardMaterial;
+
+    const dt = 0.05;
+    let wheelAngle = 0;
+    const stepAtRpm = (rpm: number, ticks: number) => {
+      const omega = (rpm / 60) * Math.PI * 2;
+      for (let i = 0; i < ticks; i++) {
+        wheelAngle += omega * dt;
+        rig.update(dt, {
+          crankAngle: 0,
+          wheelAngle,
+          cadenceRpm: rpm > 0 ? 85 : 0,
+          powerW: rpm > 0 ? 220 : 0,
+          ftpW: 220,
+          gradePct: 0,
+          leanRad: 0,
+          drafting: false,
+          elapsedTime: i * dt,
+        });
+      }
+    };
+
+    // Slow climbing speed (100 RPM): crisp discrete spokes, no blur disc
+    stepAtRpm(100, 10);
+    expect(wheelSpokes.visible).toBe(true);
+    expect(spokeMat.opacity).toBeCloseTo(1, 3);
+    expect(blurDisc.visible).toBe(false);
+
+    // High sprint/tuck speed (360 RPM): discrete spokes fade out, radial blur disc fades in
+    stepAtRpm(360, 20);
+    expect(wheelSpokes.visible).toBe(false);
+    expect(blurDisc.visible).toBe(true);
+    expect(blurMat.opacity).toBeGreaterThan(0.2);
+    expect(blurMat.opacity).toBeLessThan(0.5);
+
+    // Stationary: restores crisp spokes immediately
+    stepAtRpm(0, 1);
+    expect(wheelSpokes.visible).toBe(true);
+    expect(spokeMat.opacity).toBeCloseTo(1, 3);
+    expect(blurDisc.visible).toBe(false);
+
+    rig.dispose();
+  });
+
+  it('gives Alpe 32mm Tan-Wall (shallow32) a single high-contrast revolutionMarkerDecal on both wheels', () => {
+    const alpeWheels = WHEELSET_CATALOG.find((w) => w.id === 'climb-32-tan')!;
+    const rig = createCyclistRig3D({
+      role: 'player',
+      bike: BIKE_CATALOG[0],
+      wheelset: alpeWheels,
+      apparel: APPAREL_CATALOG[0],
+    });
+    const front = rig.root.getObjectByName('frontWheel')!;
+    const rear = rig.root.getObjectByName('rearWheel')!;
+    const frontMarker = front.getObjectByName('revolutionMarkerDecal');
+    const rearMarker = rear.getObjectByName('revolutionMarkerDecal');
+    expect(frontMarker).toBeDefined();
+    expect(rearMarker).toBeDefined();
+    expect(frontMarker!.children.length).toBe(3);
+    // Verify marker sits strictly inside the 0.339 m tire outer radius
+    const box = new THREE.Box3().setFromObject(frontMarker!);
+    expect(box.max.y - front.position.y).toBeLessThan(WHEEL_OUTER_RADIUS_M);
+    rig.dispose();
   });
 });

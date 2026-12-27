@@ -13,6 +13,80 @@ export const DEFAULT_CDA = 0.32;
 export const DEFAULT_CRR = 0.004;
 export const DRIVETRAIN_EFFICIENCY = 0.97;
 
+/** ISO/ETRTO 700c road rim Bead Seat Diameter (mm). */
+export const WHEEL_700C_BSD_MM = 622;
+/** Standard modern road tire cross-section height (700×28c, mm). */
+export const ROAD_TIRE_SECTION_MM = 28;
+/** Outer rolling diameter of a 700×28c wheel (622 + 2×28 = 678 mm = 0.678 m). */
+export const WHEEL_700C_OUTER_DIAMETER_M =
+  (WHEEL_700C_BSD_MM + 2 * ROAD_TIRE_SECTION_MM) / 1000;
+/** Outer rolling radius of a 700×28c wheel (0.339 m). */
+export const WHEEL_700C_OUTER_RADIUS_M = WHEEL_700C_OUTER_DIAMETER_M / 2;
+/** Outer rolling circumference of a 700×28c wheel (~2.130 m). */
+export const WHEEL_700C_CIRCUMFERENCE_M = Math.PI * WHEEL_700C_OUTER_DIAMETER_M;
+
+/** Returns instantaneous wheel angular velocity (rad/s) for a given ground speed (m/s). */
+export function computeWheelAngularVelocityRadPerSec(
+  speedMps: number,
+  outerRadiusM: number = WHEEL_700C_OUTER_RADIUS_M,
+): number {
+  return Math.max(0, speedMps) / Math.max(0.05, outerRadiusM);
+}
+
+/** Returns instantaneous wheel rotational cadence (RPM) for a given ground speed (m/s). */
+export function computeWheelCadenceRpm(
+  speedMps: number,
+  outerRadiusM: number = WHEEL_700C_OUTER_RADIUS_M,
+): number {
+  return (Math.max(0, speedMps) / (2 * Math.PI * Math.max(0.05, outerRadiusM))) * 60;
+}
+
+/**
+ * Solves steady-state road velocity (m/s) matching the force model in `stepBikePhysics`
+ * for both pedaling efforts and coasting descents (e.g. aero tuck).
+ */
+export function solveSteadyStateSpeedMps(input: BikePhysicsInput): number {
+  const riderMass = input.riderWeightKg ?? 75;
+  const bikeMass = input.bikeWeightKg ?? 9;
+  const totalMass = riderMass + bikeMass;
+  const grade = clamp(input.gradePct, -15, 25) / 100;
+  const theta = Math.atan(grade);
+
+  const rho = computeAirDensity(input.elevationM ?? 0);
+  const postureKey = input.posture ?? 'cruise';
+  const postureMult =
+    input.postureCdaOverrides?.[postureKey] ?? computePostureCdaMultiplier(postureKey);
+  const draftMult = input.draftingBonus ? 0.72 : 1;
+  const effectiveCda = (input.cda ?? DEFAULT_CDA) * postureMult * draftMult;
+  const crr = input.crr ?? DEFAULT_CRR;
+
+  const fGravity = totalMass * GRAVITY * Math.sin(theta);
+  const fRolling = totalMass * GRAVITY * Math.cos(theta) * crr;
+
+  if (input.powerW < 5 && input.cadenceRpm < 10) {
+    const netDownhill = -fGravity - fRolling;
+    if (netDownhill <= 0) return 0;
+    return clamp(Math.sqrt(netDownhill / Math.max(1e-6, 0.5 * rho * effectiveCda)), 0, 25);
+  }
+
+  const fDriveZero = (DRIVETRAIN_EFFICIENCY * Math.max(0, input.powerW)) / 1.5;
+  if (fDriveZero <= fGravity + fRolling) return 0;
+
+  let lo = 0;
+  let hi = 25;
+  for (let i = 0; i < 24; i++) {
+    const mid = (lo + hi) * 0.5;
+    const fDrive = (DRIVETRAIN_EFFICIENCY * Math.max(0, input.powerW)) / Math.max(mid, 1.5);
+    const fResist = fGravity + fRolling + 0.5 * rho * effectiveCda * mid * mid;
+    if (fDrive > fResist) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  return (lo + hi) * 0.5;
+}
+
 export function computeAirDensity(elevationM: number = 0): number {
   return AIR_DENSITY * Math.exp(-Math.max(0, elevationM) / 8500);
 }

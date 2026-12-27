@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import type { ScenicTheme } from '../../types/ride';
 import type { ThemeVisuals } from './themes';
 
+/** World length (meters) represented by one full 512px repeat of the road texture. */
+export const ROAD_TILE_LENGTH_M = 12;
+
 export function createRoadTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
@@ -31,10 +34,9 @@ export function createRoadTexture(): THREE.CanvasTexture {
   ctx.fillRect(18, 0, 12, 512);
   ctx.fillRect(482, 0, 12, 512);
 
-  // Center dashed lane divider
+  // Center dashed lane divider: 3.0 m dash + 9.0 m gap per 12.0 m tile (128 px / 512 px)
   ctx.fillStyle = 'rgba(250, 204, 21, 0.85)';
-  ctx.fillRect(249, 40, 14, 175);
-  ctx.fillRect(249, 296, 14, 175);
+  ctx.fillRect(249, 192, 14, 128);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.ClampToEdgeWrapping;

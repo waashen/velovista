@@ -9,8 +9,10 @@ import type {
 } from '../types/ride';
 import { resolveLoadout } from '../data/garageCatalog';
 import { clamp } from '../utils/math';
+import { computeWheelAngularVelocityRadPerSec } from '../services/physicsEngine';
 import { resolveRouteDistance, sampleRouteAtDistance } from '../services/routeEngine';
 import {
+  ROAD_TILE_LENGTH_M,
   THEME_VISUALS,
   WHEEL_OUTER_RADIUS_M,
   buildArchGantry,
@@ -325,6 +327,8 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
     let smoothGhostDistM = propsRef.current.ghostDistanceM;
     let playerCrank = 0;
     let ghostCrank = 0;
+    let playerWheel = 0;
+    let ghostWheel = 0;
 
     const cameraState = createCameraRigState();
     const vAhead = new THREE.Vector3();
@@ -392,9 +396,10 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
         smoothGhostDistM += (p.ghostDistanceM - smoothGhostDistM) * Math.min(1, dt * 8);
       }
 
+      const playerMps = p.isPaused ? 0 : Math.max(0, p.speedKmh / 3.6);
       const ghostMps = p.isPaused ? 0 : Math.max(0, p.ghostSpeedKmh / 3.6);
-      const playerWheel = smoothDistM / WHEEL_OUTER_RADIUS_M;
-      const ghostWheel = smoothGhostDistM / WHEEL_OUTER_RADIUS_M;
+      playerWheel += computeWheelAngularVelocityRadPerSec(playerMps, WHEEL_OUTER_RADIUS_M) * dt;
+      ghostWheel += computeWheelAngularVelocityRadPerSec(ghostMps, WHEEL_OUTER_RADIUS_M) * dt;
       if (p.cadenceRpm > 4 && !p.isPaused) {
         playerCrank += (p.cadenceRpm / 60) * Math.PI * 2 * dt;
       }
@@ -413,7 +418,7 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
         const wd = smoothDistM + relZ;
         const rx = roadCurveX(wd, theme) - baseRoadX;
         const ry = sampleRouteAtDistance(route, wd).elevationM - baseRoadY;
-        const vTex = wd / 11;
+        const vTex = wd / ROAD_TILE_LENGTH_M;
 
         const rIdx = i * 6;
         roadPositions[rIdx] = rx - ROAD_HALF_W;
@@ -564,7 +569,7 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
       for (const amb of ambientRiders) {
         if (!p.isPaused) {
           amb.distM += amb.speedMps * dt;
-          amb.wheel = amb.distM / WHEEL_OUTER_RADIUS_M;
+          amb.wheel += computeWheelAngularVelocityRadPerSec(amb.speedMps, WHEEL_OUTER_RADIUS_M) * dt;
           amb.crank += (82 / 60) * Math.PI * 2 * dt;
         }
         const wrAmb = resolveRouteDistance(route, amb.distM).effectiveDistanceM;

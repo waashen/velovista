@@ -87,6 +87,7 @@ export {
 
 export { THEME_VISUALS, roadCurveX, type ThemeVisuals } from './world/themes';
 export {
+  ROAD_TILE_LENGTH_M,
   createRoadTexture,
   createSkyDome,
   buildSceneryProp,
