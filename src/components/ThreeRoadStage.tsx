@@ -226,13 +226,14 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
 
     // 3D Riders: Player, Ghost Pacer, and 2 Ambient Peloton Riders
     const initialLoadout = resolveLoadout(propsRef.current.loadout);
-    let activeLoadoutKey = `${initialLoadout.bike.id}|${initialLoadout.wheelset.id}|${initialLoadout.apparel.id}`;
+    let activeLoadoutKey = `${initialLoadout.bike.id}|${initialLoadout.wheelset.id}|${initialLoadout.apparel.id}|${initialLoadout.style.id}`;
 
     let playerRig: CyclistRig3D = createCyclistRig3D({
       role: 'player',
       bike: initialLoadout.bike,
       wheelset: initialLoadout.wheelset,
       apparel: initialLoadout.apparel,
+      style: initialLoadout.style,
     });
     scene.add(playerRig.root);
 
@@ -263,7 +264,7 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
     let disposed = false;
     let activeCustomUrl: string | null = null;
     const maybeSwapPlayerRig = (url: string | null, currentLoadout: RiderLoadout) => {
-      const nextKey = `${currentLoadout.bikeId}|${currentLoadout.wheelsetId}|${currentLoadout.apparelId}`;
+      const nextKey = `${currentLoadout.bikeId}|${currentLoadout.wheelsetId}|${currentLoadout.apparelId}|${currentLoadout.styleId ?? ''}`;
       if (url === activeCustomUrl && (url !== null || nextKey === activeLoadoutKey)) return;
 
       if (!url) {
@@ -277,6 +278,7 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
           bike: resolved.bike,
           wheelset: resolved.wheelset,
           apparel: resolved.apparel,
+          style: resolved.style,
         });
         scene.add(playerRig.root);
         return;

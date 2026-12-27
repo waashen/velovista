@@ -18,11 +18,17 @@ export function disposeObject3D(root: THREE.Object3D): void {
   const geometries = new Set<THREE.BufferGeometry>();
   const materials = new Set<THREE.Material>();
   const textures = new Set<THREE.Texture>();
+  const skeletons = new Set<THREE.Skeleton>();
 
   root.traverse((obj) => {
     const withGeo = obj as { geometry?: unknown };
     if (withGeo.geometry instanceof THREE.BufferGeometry) {
       geometries.add(withGeo.geometry);
+    }
+
+    const withSkel = obj as { skeleton?: unknown };
+    if (withSkel.skeleton instanceof THREE.Skeleton) {
+      skeletons.add(withSkel.skeleton);
     }
 
     const withMat = obj as { material?: unknown };
@@ -47,6 +53,9 @@ export function disposeObject3D(root: THREE.Object3D): void {
     }
   }
 
+  for (const skel of skeletons) {
+    skel.dispose();
+  }
   for (const tex of textures) {
     tex.dispose();
   }

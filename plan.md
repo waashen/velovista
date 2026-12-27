@@ -51,7 +51,7 @@ flowchart LR
 | --- | --- | --- |
 | **Baseline (`v1.1.0`)** | Prototype foundation, Garage, virtual `.FIT`/`.TCX`, separated procedural anatomy | Done |
 | **Phase 1** | Core Trust, Physics Fixes, Metric/Imperial & Domain Architecture | Phase 1A Done (Phase 1B Strava Upload postponed) |
-| **Phase 2** | Enhanced Biomechanics & Realistic Avatars *(Highlight #2)* | Not Started |
+| **Phase 2** | Enhanced Biomechanics & Realistic Avatars *(Highlight #2)* | In Progress (Pro study, `RiderPose` & `RiderStyleProfile` complete) |
 | **Phase 3** | "Watch & Train" YouTube Workouts & Analytics *(Highlight #1)* | Not Started |
 
 ---
@@ -119,8 +119,19 @@ flowchart LR
 
 *Goal: Deliver Zwift/MyWhoosh-grade visual realism paired with bike-fit & Cycling Dynamics insights no mass-market platform exposes cleanly.*
 
+### Pro Cyclist Posture Study & Rider Style Archetypes
+- [x] Watch and analyze race/training footage of 7 reference pro cyclists to extract efficient joint mechanics across **ankle (ankling angle & heel drop), knee (extension, tracking & cadence snap), hip/pelvis (pelvic tilt, stability & forward rotation), upper body (spinal flexion, shoulder shrug & head drop), and arms (elbow bend, forearm angle & hand placement)** — documented in [PRO_BIOMECHANICS_STUDY.md](docs/PRO_BIOMECHANICS_STUDY.md):
+  1. **Tadej Pogačar** (short-crank high-cadence seated power-climber & explosive attacker)
+  2. **Remco Evenepoel** (ultra-aero low-CdA "bullet" posture, flat back, shrugged shoulders, horizontal forearms)
+  3. **Isaac del Toro** (fluid punchy GC climber with lively seated-to-standing transitions)
+  4. **Paul Seixas** (modern tall/lean GC & TT all-rounder with long-lever smooth tracking)
+  5. **Tom Pidcock** (agile puncheur & technical descender with compact tuck & reactive upper body)
+  6. **Jasper Philipsen** (pure sprinter with deep drop-bar crouch, low head, aggressive bike throw & high-torque ankling)
+  7. **Jonas Vingegaard** (pure mountain GC spinner with quiet upper body, smooth high-RPM cadence & steady climbing form)
+- [x] Distill findings into a reusable **`RiderStyleProfile` / Biomechanical Archetype** feature in Sports Dynamics & Garage (`src/data/riderStyles.ts` + `GarageModal.tsx` **Style** tab + live joint-angle readout) so users can select which type of cyclist they are (*Power Climber*, *Aero Bullet*, *Mountain Spinner*, *Pure Sprinter*, *Puncheur & Descender*, *Tall GC All-Rounder*), tuning crank length (`160–172.5 mm`), joint angles, ankling curve, pelvic tilt, torso/arm posture, bike sway, and baseline CdA.
+
 ### Pure Biomechanics vs. Pluggable Rendering
-- [ ] Split pure-TS `RiderPose` (Sports Dynamics) from `RigAdapter` + `Skin` (3D Rendering) so procedural and `.glb` riders share identical kinematics and posture math.
+- [x] Split pure-TS `RiderPose` (`src/core/dynamics/ikMath.ts`, `src/core/dynamics/riderPose.ts` — Sports Dynamics, zero Three.js) from `createCyclistRig3D.ts` (3D Rendering) so procedural and `.glb` riders share identical kinematics and posture math.
 - [ ] Implement humanoid bone-retargeting IK in `src/engine3d/cyclist/glbRigLoader.ts` so loaded rigged `.glb` `SkinnedMesh` avatars pedal smoothly, phase-lock to the crank, and blend postures instead of freezing or looping static clips.
 
 ### Realistic `.glb` Avatar & Materials
@@ -132,7 +143,7 @@ flowchart LR
 ### Parameterized Bike-Fit & Advanced Kinematics
 - [ ] Parameterize Rider Anthropometry & Bike-Fit (height, inseam, torso/arm ratio, saddle height & setback, crank length `165–175 mm`, bar stack/reach, cleat fore-aft) and expose controls in `GarageModal.tsx`.
 - [ ] Upgrade kinematics to torque- & cadence-aware motion: 3D knee tracking (Q-factor / varus-valgus), pelvic rock when over-extended, dead-spot ankling lag at low cadence, and subtle fatigue posture drift.
-- [ ] Move hand IK targets dynamically to **drops in `sprint`** and **aero tuck positions** in `tuck` (instead of staying locked to STI hoods in every posture).
+- [x] Move hand IK targets dynamically to **drops in `sprint`** (and `tuck` for descenders/sprinters) and **aero-hoods** positions in `tuck`/`aero-bullet` (instead of staying locked to STI hoods in every posture).
 
 ### BLE Cycling Dynamics Telemetry
 - [ ] Parse extended fields in `parseCyclingPowerMeasurement` (`src/services/ftmsProtocol.ts`): L/R Pedal Power Balance, Accumulated Torque, Extreme Force/Torque Angles, and Top/Bottom Dead-Spot Angles.
@@ -187,3 +198,5 @@ flowchart LR
 | 2026-12-26 | `v1.1.0` shipped & `plan.md` created | Published GitHub Release `v1.1.0` (`5a49264`); completed 4-area platform gap audit; finalized 3-phase roadmap with Biomechanics/Avatars as Phase 2, YouTube Workouts/Analytics as Phase 3, and Direct Strava Upload in Phase 1. |
 | 2026-12-26 | Phase 1A complete + Metric/Imperial units | Extracted `RideSession` & `tickClock`, added IndexedDB storage + crash recovery + Wake Lock, hardened FTMS/CPS/dropout handling & ERG relief, wired Garage/posture/altitude physics + descent coast-down, upgraded `.FIT`/`.TCX` pauses & multi-lap exports, added Metric/Imperial unit switching, and enabled build-time SW precaching. |
 | 2026-12-26 | Core stability & failure-recovery test suites | Hardened transient IndexedDB open retry, `RideSession` NaN/legacy checkpoint guards, and non-finite FTMS encoder guards; added BLE/storage/clock recovery suites and long-ride/edge-case tests (8/8 files, 74/74 passing). |
+| 2026-12-26 | Phase 2 plan expanded | Added pro cyclist biomechanics study (Pogačar, Evenepoel, del Toro, Seixas, Pidcock, Philipsen, Vingegaard) and selectable `RiderStyleProfile` archetypes to Phase 2 in `plan.md`. |
+| 2026-12-26 | Phase 2A: Pro study, `RiderPose` & Style tab | Completed literature + YouTube frame study (`docs/PRO_BIOMECHANICS_STUDY.md`), built pure-TS `RiderPose` solver (`src/core/dynamics/`), added 6 selectable `RiderStyleProfile` archetypes (`src/data/riderStyles.ts`), dynamic hoods/aero-hoods/drops grip IK, true per-style crank length, Garage **Style** tab + live joint-angle strip. |

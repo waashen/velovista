@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { ApparelCatalogItem } from '../../types/ride';
 import { buildCyclistApparel, type ApparelArmRefs, type ApparelLegRefs } from './cyclistApparel';
 import { buildCyclistBody, type BodyArmRefs, type BodyLegRefs } from './cyclistBody';
+import type { SpineRig } from './meshPrimitives';
 import type { CyclistApparelGroups, CyclistMaterials } from './types';
 
 export interface ArmJointRefs {
@@ -23,10 +24,13 @@ export interface RiderAnatomyRefs {
   bodyTorso: THREE.Mesh;
   headAnchor: THREE.Group;
   neckMesh: THREE.Mesh;
+  neckBaseJoint: THREE.Mesh;
   apparelGroups: CyclistApparelGroups;
   jerseyTorsoPivot: THREE.Group;
-  jerseyShell: THREE.Mesh;
+  jerseyShell: THREE.SkinnedMesh;
+  jerseyCollar: THREE.Mesh;
   shortsPelvisPivot: THREE.Group;
+  spineRigs: SpineRig[];
   headGearAnchor: THREE.Group;
   armJoints: ArmJointRefs[];
   legJoints: LegJointRefs[];
@@ -103,10 +107,13 @@ export function buildRiderAnatomy(
     bodyTorso: body.bodyTorso,
     headAnchor: body.headAnchor,
     neckMesh: body.neckMesh,
+    neckBaseJoint: body.neckBaseJoint,
     apparelGroups: kit.groups,
     jerseyTorsoPivot: kit.jerseyTorsoPivot,
     jerseyShell: kit.jerseyShell,
+    jerseyCollar: kit.jerseyCollar,
     shortsPelvisPivot: kit.shortsPelvisPivot,
+    spineRigs: [body.spineRig, kit.jerseySpineRig, kit.shortsSpineRig],
     headGearAnchor: kit.headGearAnchor,
     armJoints,
     legJoints,

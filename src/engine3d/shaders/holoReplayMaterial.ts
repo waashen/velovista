@@ -20,14 +20,20 @@ export function createHoloReplayMaterial(
       uDrafting: { value: 0 },
     },
     vertexShader: /* glsl */ `
+      #include <skinning_pars_vertex>
       varying vec3 vNormalView;
       varying vec3 vViewPos;
       varying vec3 vLocalPos;
 
       void main() {
-        vLocalPos = position;
-        vNormalView = normalize(normalMatrix * normal);
-        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        #include <beginnormal_vertex>
+        #include <skinbase_vertex>
+        #include <skinnormal_vertex>
+        #include <begin_vertex>
+        #include <skinning_vertex>
+        vLocalPos = transformed;
+        vNormalView = normalize(normalMatrix * objectNormal);
+        vec4 mvPos = modelViewMatrix * vec4(transformed, 1.0);
         vViewPos = -mvPos.xyz;
         gl_Position = projectionMatrix * mvPos;
       }

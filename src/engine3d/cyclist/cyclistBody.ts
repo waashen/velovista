@@ -5,18 +5,27 @@ import {
   buildAnatomicalFootGeometry,
   buildCurvedTorsoGeometry,
   buildCyclistCalfGeometry,
+  buildCyclistClavicleGeometry,
+  buildCyclistDeltoidCapGeometry,
   buildCyclistForearmGeometry,
+  buildCyclistPelvisGeometry,
+  buildCyclistScapulaGeometry,
   buildCyclistThighGeometry,
   buildCyclistUpperArmGeometry,
+  createSpineRig,
+  type SpineRig,
 } from './meshPrimitives';
 import type { CyclistMaterials } from './types';
 
 export interface BodyArmRefs {
   side: -1 | 1;
+  clavicle: THREE.Mesh;
+  scapula: THREE.Mesh;
   shoulderCap: THREE.Mesh;
   upper: THREE.Mesh;
   elbow: THREE.Mesh;
   forearm: THREE.Mesh;
+  wrist: THREE.Mesh;
   hand: THREE.Group;
 }
 
@@ -32,10 +41,12 @@ export interface BodyLegRefs {
 export interface CyclistBodyRefs {
   bodyGroup: THREE.Group;
   bodyTorsoGroup: THREE.Group;
-  bodyTorso: THREE.Mesh;
+  bodyTorso: THREE.SkinnedMesh;
+  spineRig: SpineRig;
   headAnchor: THREE.Group;
   headBodyGroup: THREE.Group;
   neckMesh: THREE.Mesh;
+  neckBaseJoint: THREE.Mesh;
   helmetGroup: THREE.Group;
   eyewearGroup: THREE.Group;
   arms: BodyArmRefs[];
@@ -51,13 +62,7 @@ function buildBareHoodHand(side: -1 | 1, skinMat: THREE.Material, castShadow: bo
   const hand = new THREE.Group();
   hand.name = side === -1 ? 'handRight' : 'handLeft';
 
-  // Sculpted wrist bridge joining cleanly into forearm oval wrist
-  const wrist = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.017, 0.02), skinMat);
-  wrist.name = side === -1 ? 'wristRight' : 'wristLeft';
-  wrist.position.set(0, 0.001, -0.022);
-  hand.add(wrist);
-
-  // Broad rounded metacarpal palm resting across top/ramp of hood
+  // Broad rounded metacarpal palm resting across top/ramp of hood (wrist joint is separate)
   const palm = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.016, 0.046), skinMat);
   palm.name = side === -1 ? 'palmRight' : 'palmLeft';
   palm.position.set(0, 0.002, 0.004);
@@ -165,25 +170,26 @@ export function buildCyclistBody(
   bodyTorsoGroup.name = 'bodyTorsoPivot';
   bodyGroup.add(bodyTorsoGroup);
 
-  // Bare pelvis & glutes (true trochanter width inside shorts)
-  const pelvisCore = new THREE.Mesh(new THREE.SphereGeometry(0.112, 16, 12), skinMat);
+  // Sculpted anatomical pelvis & ischial-pubic cradle (centered on Mid-HJC, floor clears saddle)
+  const pelvisCore = new THREE.Mesh(buildCyclistPelvisGeometry(0), sculptedSkinMat);
   pelvisCore.name = 'bodyPelvis';
-  pelvisCore.scale.set(1.32, 0.64, 0.96);
-  pelvisCore.position.set(0, 0.012, -0.006);
   pelvisCore.castShadow = castShadow;
   bodyTorsoGroup.add(pelvisCore);
 
   for (const s of [-1, 1]) {
-    const glute = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 10), skinMat);
+    const glute = new THREE.Mesh(new THREE.SphereGeometry(0.054, 12, 10), skinMat);
     glute.name = s === -1 ? 'bodyGluteR' : 'bodyGluteL';
-    glute.scale.set(0.96, 0.84, 0.98);
-    glute.position.set(s * 0.064, 0.014, -0.026);
+    glute.scale.set(0.94, 0.72, 0.96);
+    glute.position.set(s * 0.06, 0.018, -0.03);
     glute.castShadow = castShadow;
     bodyTorsoGroup.add(glute);
   }
 
-  // Pure anatomical arched torso (pectorals, sternum, latissimus, spinal groove, NO pockets)
-  const bodyTorso = new THREE.Mesh(
+  // Pure anatomical arched torso skinned across 3-bone spine (Pelvis -> Lumbar -> Thoracic)
+  const spineRig = createSpineRig('body');
+  bodyTorsoGroup.add(spineRig.pelvisBone);
+
+  const bodyTorso = new THREE.SkinnedMesh(
     buildCurvedTorsoGeometry({
       sliceStart: 0,
       sliceEnd: 1,
@@ -195,23 +201,33 @@ export function buildCyclistBody(
   );
   bodyTorso.name = 'bodyTorso';
   bodyTorso.castShadow = castShadow;
+  bodyTorso.frustumCulled = false;
   bodyTorsoGroup.add(bodyTorso);
+  bodyTorso.bind(spineRig.skeleton);
 
-  // Head body (neck, sculpted face with vertex colors, ears, short rear/crown hair)
+  // Articulated cervical neck + head body mounted directly in rider/body space
+  // so the neck bends cleanly from C7/T1 collar base to occiput without clipping
   const headGear = buildSeparatedHeadGear(role, materials, apparel);
   headGear.headAnchor.remove(headGear.helmetGroup);
   headGear.headAnchor.remove(headGear.eyewearGroup);
-  bodyTorsoGroup.add(headGear.headAnchor);
+  bodyGroup.add(headGear.neckBaseJoint, headGear.neckMesh, headGear.headAnchor);
 
-  // Bare sculpted arms with integrated deltoid dome (tStart = -0.14) & articulated 5-digit hands
-  const upperArmGeo = buildCyclistUpperArmGeometry(0, -0.14, 1, true);
+  // Bare sculpted arms with S-clavicle, gliding scapula, acromial-deltoid cap & 5-digit hands
+  const upperArmGeo = buildCyclistUpperArmGeometry(0, -0.1, 1, true);
   const forearmGeo = buildCyclistForearmGeometry(0);
   const arms: BodyArmRefs[] = [];
 
   for (const side of [-1, 1] as const) {
-    const shoulderCap = new THREE.Mesh(new THREE.SphereGeometry(0.041, 14, 10), skinMat);
+    const clavicle = new THREE.Mesh(buildCyclistClavicleGeometry(side, 0), sculptedSkinMat);
+    clavicle.name = side === -1 ? 'bodyClavicleR' : 'bodyClavicleL';
+    clavicle.castShadow = castShadow;
+
+    const scapula = new THREE.Mesh(buildCyclistScapulaGeometry(side, 0), sculptedSkinMat);
+    scapula.name = side === -1 ? 'bodyScapulaR' : 'bodyScapulaL';
+    scapula.castShadow = castShadow;
+
+    const shoulderCap = new THREE.Mesh(buildCyclistDeltoidCapGeometry(side, 0), sculptedSkinMat);
     shoulderCap.name = side === -1 ? 'bodyShoulderR' : 'bodyShoulderL';
-    shoulderCap.scale.set(0.92, 0.92, 1.02);
     shoulderCap.castShadow = castShadow;
 
     const upper = new THREE.Mesh(upperArmGeo, sculptedSkinMat);
@@ -225,16 +241,21 @@ export function buildCyclistBody(
     forearm.name = side === -1 ? 'forearmRight' : 'forearmLeft';
     forearm.castShadow = castShadow;
 
+    const wrist = new THREE.Mesh(new THREE.SphereGeometry(0.0205, 12, 10), skinMat);
+    wrist.name = side === -1 ? 'bodyWristR' : 'bodyWristL';
+    wrist.scale.set(1.1, 0.78, 1.05);
+    wrist.castShadow = castShadow;
+
     const hand = buildBareHoodHand(side, skinMat, castShadow);
 
-    bodyGroup.add(shoulderCap, upper, elbow, forearm, hand);
-    arms.push({ side, shoulderCap, upper, elbow, forearm, hand });
+    bodyGroup.add(clavicle, scapula, shoulderCap, upper, elbow, forearm, wrist, hand);
+    arms.push({ side, clavicle, scapula, shoulderCap, upper, elbow, forearm, wrist, hand });
   }
 
-  // Bare sculpted legs with integrated femoral-head dome (tStart = -0.14) & feet
+  // Bare sculpted legs with integrated femoral-head dome (tStart = -0.11) & feet
   const legs: BodyLegRefs[] = [];
   for (const side of [-1, 1] as const) {
-    const thigh = new THREE.Mesh(buildCyclistThighGeometry(side, 0, -0.14, 1, true), sculptedSkinMat);
+    const thigh = new THREE.Mesh(buildCyclistThighGeometry(side, 0, -0.11, 1, true), sculptedSkinMat);
     thigh.name = side === -1 ? 'thighRight' : 'thighLeft';
     thigh.castShadow = castShadow;
 
@@ -246,7 +267,7 @@ export function buildCyclistBody(
     calf.name = side === -1 ? 'calfRight' : 'calfLeft';
     calf.castShadow = castShadow;
 
-    const ankle = new THREE.Mesh(new THREE.SphereGeometry(0.0285, 14, 12), skinMat);
+    const ankle = new THREE.Mesh(new THREE.SphereGeometry(0.025, 14, 12), skinMat);
     ankle.name = side === -1 ? 'bodyAnkleR' : 'bodyAnkleL';
     ankle.scale.set(0.88, 1.12, 1.08);
     ankle.castShadow = castShadow;
@@ -261,9 +282,11 @@ export function buildCyclistBody(
     bodyGroup,
     bodyTorsoGroup,
     bodyTorso,
+    spineRig,
     headAnchor: headGear.headAnchor,
     headBodyGroup: headGear.headBodyGroup,
     neckMesh: headGear.neckMesh,
+    neckBaseJoint: headGear.neckBaseJoint,
     helmetGroup: headGear.helmetGroup,
     eyewearGroup: headGear.eyewearGroup,
     arms,

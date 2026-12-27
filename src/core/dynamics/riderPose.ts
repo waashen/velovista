@@ -1,0 +1,886 @@
+import type { HandGripTarget, RiderStyleProfile } from '../../types/ride';
+import { resolveRiderStyle } from '../../data/riderStyles';
+import {
+  angleBetweenDeg,
+  clamp01,
+  lerp,
+  rotateEulerXYZ,
+  solveArmIK3D,
+  solveLegIK3D,
+  vec3,
+  type Vec3,
+} from './ikMath';
+
+export type RiderPosePreset = 'auto' | 'cruise' | 'climb' | 'climb-stand' | 'sprint' | 'tuck' | 'offbike';
+
+export interface RiderPoseBlendState {
+  climbStandFactor: number;
+  sprintFactor: number;
+  standFactor: number;
+  descentTuckFactor: number;
+  climbShiftFactor: number;
+  offbikeFactor: number;
+}
+
+export function createRiderPoseBlendState(): RiderPoseBlendState {
+  return {
+    climbStandFactor: 0,
+    sprintFactor: 0,
+    standFactor: 0,
+    descentTuckFactor: 0,
+    climbShiftFactor: 0,
+    offbikeFactor: 0,
+  };
+}
+
+export interface RiderPoseInput {
+  crankAngle: number;
+  cadenceRpm: number;
+  powerW: number;
+  ftpW: number;
+  gradePct: number;
+  leanRad: number;
+  elapsedTime: number;
+  posture?: RiderPosePreset;
+  role?: 'player' | 'ghost' | 'ambient';
+  bbPosition: Vec3;
+  style?: RiderStyleProfile;
+}
+
+export interface RiderArmPose {
+  side: -1 | 1;
+  clavicleStartPos: Vec3;
+  clavicleLengthM: number;
+  clavicleElevationDeg: number;
+  clavicleProtractionDeg: number;
+  acromionPos: Vec3;
+  scapulaMedPos: Vec3;
+  scapulaInfPos: Vec3;
+  scapulaUpwardRotDeg: number;
+  scapulaProtractionDeg: number;
+  shoulderPos: Vec3;
+  elbowPos: Vec3;
+  wristPos: Vec3;
+  wristRot: Vec3;
+  handPos: Vec3;
+  handRot: Vec3;
+  upperMorph: number;
+  forearmMorph: number;
+}
+
+export interface RiderLegPose {
+  side: -1 | 1;
+  hipPos: Vec3;
+  trochanterPos: Vec3;
+  kneePos: Vec3;
+  anklePos: Vec3;
+  footPos: Vec3;
+  footRot: Vec3;
+  sockBridgePos: Vec3;
+  pedalRotX: number;
+  quadMorph: number;
+  hamStretchMorph: number;
+  calfContractMorph: number;
+  calfStretchMorph: number;
+}
+
+export interface RiderJointAngles {
+  kneeExtensionDeg: number;
+  hipAngleDeg: number;
+  ankleAngleDeg: number;
+  footPitchDeg: number;
+  torsoAngleDeg: number;
+  torsoYawDeg: number;
+  clavicleElevationDeg: number;
+  scapulaUpwardRotDeg: number;
+  neckExtensionDeg: number;
+  spineFlexDeg: number;
+  spineTwistDeg: number;
+  elbowAngleDeg: number;
+  wristAngleDeg: number;
+}
+
+export interface RiderPose {
+  styleId: string;
+  crankLengthM: number;
+  saddleCompY: number;
+  climbStandFactor: number;
+  sprintFactor: number;
+  standFactor: number;
+  descentTuckFactor: number;
+  climbShiftFactor: number;
+  offbikeFactor: number;
+  leanGroupRotZ: number;
+  bikeSwayPosX: number;
+  bikeRollRad: number;
+  sternumPos: Vec3;
+  sacrumPos: Vec3;
+  ischialPos: Vec3;
+  thoracicDorsalDir: Vec3;
+  thoracicSuperiorDir: Vec3;
+  torsoPos: Vec3;
+  torsoRot: Vec3;
+  lumbarRot: Vec3;
+  thoracicRot: Vec3;
+  breathMorph: number;
+  aeroTorsoMorph: number;
+  uprightTorsoMorph: number;
+  neckBasePos: Vec3;
+  neckTopPos: Vec3;
+  neckLengthM: number;
+  headAnchorPos: Vec3;
+  headAnchorRot: Vec3;
+  neckPos: Vec3;
+  neckRotX: number;
+  headGearWorldPos: Vec3;
+  headGearWorldRot: Vec3;
+  arms: [RiderArmPose, RiderArmPose];
+  legs: [RiderLegPose, RiderLegPose];
+  jointAngles: RiderJointAngles;
+}
+
+/**
+ * Verified bike-local hand contact coordinates aligned with both
+ * standardFrames.ts and colnagoY1rsFrame.ts handlebar geometry.
+ */
+const GRIP_CONTACTS: Record<HandGripTarget, { xAbs: number; y: number; z: number; rotX: number }> = {
+  hoods: { xAbs: 0.198, y: 0.888, z: 0.476, rotX: 0.34 },
+  'aero-hoods': { xAbs: 0.188, y: 0.884, z: 0.494, rotX: 0.42 },
+  drops: { xAbs: 0.204, y: 0.722, z: 0.478, rotX: 0.14 },
+};
+
+// Spine rest anchors matching SPINE_LUMBAR_U (0.24) & SPINE_THORACIC_U (0.68) in meshPrimitives.ts
+const spineRest = (u: number): Vec3 =>
+  vec3(0, 0.245 * u + Math.sin(u * Math.PI) * 0.044, 0.475 * u - Math.sin(u * Math.PI) * 0.012);
+const P_LUMBAR = spineRest(0.24);
+const P_THORACIC = spineRest(0.68);
+const P_THOR_REL_LUMBAR = vec3(
+  P_THORACIC.x - P_LUMBAR.x,
+  P_THORACIC.y - P_LUMBAR.y,
+  P_THORACIC.z - P_LUMBAR.z,
+);
+
+// Orthonormal upper-thoracic anatomical basis at u = 0.88 in torso-local frame
+const E_SUP = vec3(0, 0.2227, 0.9749); // superior toward C7/head
+const E_DORS = vec3(0, 0.9749, -0.2227); // dorsal/posterior toward upper back
+const E_VENT = vec3(0, -0.9749, 0.2227); // ventral/anterior toward sternum
+
+/** Parametric dorsal ribcage surface point mirroring refined torsoProfile in meshPrimitives.ts. */
+function ribcageDorsalPoint(u: number, phiRad: number, side: -1 | 1, outOffset: number): Vec3 {
+  const center = spineRest(u);
+  const pPrev = spineRest(Math.max(0, u - 0.02));
+  const pNext = spineRest(Math.min(1, u + 0.02));
+  const ty = pNext.y - pPrev.y;
+  const tz = pNext.z - pPrev.z;
+  const tLen = Math.hypot(ty, tz) || 1;
+  const dorsY = tz / tLen;
+  const dorsZ = -ty / tLen;
+
+  let halfX: number;
+  if (u < 0.28) {
+    const t = u / 0.28;
+    halfX = 0.115 + 0.023 * (0.5 + 0.5 * Math.cos(t * Math.PI));
+  } else if (u < 0.8) {
+    const t = (u - 0.28) / 0.52;
+    halfX = 0.115 + Math.sin(Math.min(1, t) * Math.PI * 0.5) * 0.021;
+  } else {
+    const t = (u - 0.8) / 0.2;
+    halfX = 0.136 - t * t * 0.078;
+  }
+
+  const baseDepth =
+    u < 0.78
+      ? 0.088 + Math.sin(Math.min(1, u / 0.78) * Math.PI * 0.78) * 0.032
+      : 0.106 - ((u - 0.78) / 0.22) * 0.056;
+  const dorsalR = baseDepth * 0.96 + outOffset;
+  const xR = halfX + outOffset;
+  const cosT = side * Math.sin(phiRad);
+  const sinT = Math.cos(phiRad);
+
+  return vec3(
+    center.x + cosT * xR,
+    center.y + dorsY * sinT * dorsalR,
+    center.z + dorsZ * sinT * dorsalR,
+  );
+}
+
+/**
+ * Pure TypeScript biomechanics solver producing a complete RiderPose
+ * from rider telemetry, style archetype, and bike bottom-bracket anchor.
+ */
+export function solveRiderPose(
+  blendState: RiderPoseBlendState,
+  dt: number,
+  input: RiderPoseInput,
+): RiderPose {
+  const {
+    crankAngle,
+    cadenceRpm,
+    powerW,
+    ftpW,
+    gradePct,
+    leanRad,
+    elapsedTime,
+    posture = 'auto',
+    role = 'player',
+    bbPosition,
+  } = input;
+  const style = input.style ?? resolveRiderStyle();
+
+  // 1. Posture blend state
+  let targetClimbStand = 0;
+  let targetSprint = 0;
+  let targetTuck = 0;
+  let targetClimb = 0;
+  let targetOffbike = 0;
+
+  if (posture === 'cruise') {
+    // Seated baseline
+  } else if (posture === 'climb') {
+    targetClimb = 1;
+  } else if (posture === 'climb-stand') {
+    targetClimbStand = 1;
+  } else if (posture === 'sprint') {
+    targetSprint = 1;
+  } else if (posture === 'tuck') {
+    targetTuck = 1;
+  } else if (posture === 'offbike') {
+    targetOffbike = 1;
+  } else {
+    const isSteepClimbStand = gradePct > 7.5 && cadenceRpm > 42 && role !== 'ambient';
+    const isFlatSprint =
+      gradePct <= 7.5 && powerW > ftpW * style.standPowerRatio && cadenceRpm > 42 && role !== 'ambient';
+    targetClimbStand = isSteepClimbStand ? 1 : 0;
+    targetSprint = !isSteepClimbStand && isFlatSprint ? 1 : 0;
+    const prevTotalStand = clamp01(blendState.climbStandFactor + blendState.sprintFactor);
+    targetTuck = gradePct < -3.0 && prevTotalStand < 0.2 ? clamp01((-gradePct - 3.0) / 5.0) : 0;
+    targetClimb = gradePct > 3.0 && prevTotalStand < 0.3 ? clamp01((gradePct - 3.0) / 6.0) : 0;
+  }
+
+  const blend = dt >= 0.5 ? 1 : Math.min(1, dt * 5.5);
+  blendState.climbStandFactor += (targetClimbStand - blendState.climbStandFactor) * blend;
+  blendState.sprintFactor += (targetSprint - blendState.sprintFactor) * blend;
+  blendState.descentTuckFactor += (targetTuck - blendState.descentTuckFactor) * blend;
+  blendState.climbShiftFactor += (targetClimb - blendState.climbShiftFactor) * blend;
+  blendState.offbikeFactor += (targetOffbike - blendState.offbikeFactor) * blend;
+
+  const climbStandFactor = blendState.climbStandFactor;
+  const sprintFactor = blendState.sprintFactor;
+  const standFactor = clamp01(climbStandFactor + sprintFactor);
+  blendState.standFactor = standFactor;
+  const descentTuckFactor = blendState.descentTuckFactor;
+  const climbShiftFactor = blendState.climbShiftFactor;
+  const ob = blendState.offbikeFactor;
+
+  // 2. Bike sway & pelvis position (with automatic short-crank saddle compensation)
+  // Standing climb: moderate rhythmic sway (~4–6°), upright tall hips over BB/saddle nose.
+  // True bunch sprint: violent lateral bike whip (~8–12°+) under a low, forward, centered rider.
+  const climbStandSwayNorm = style.climbStandSwayAmpRad / 0.085;
+  const sprintSwayNorm = style.sprintSwayAmpRad / 0.175;
+  const bikeRoll =
+    -Math.sin(crankAngle) *
+      (style.climbStandSwayAmpRad * climbStandFactor + style.sprintSwayAmpRad * sprintFactor) *
+      (1 - ob) +
+    0.04 * ob;
+  const cosB = Math.cos(bikeRoll);
+  const sinB = Math.sin(bikeRoll);
+
+  const saddleCompY = 0.172 - style.crankLengthM + style.saddleHeightOffsetM;
+  const offbikeHipY = 0.056 + (style.thighLengthM + style.shinLengthM) * 0.978;
+  // Osteological Mid-HJC sits +54.5 mm above the 0.8915 m saddle deck so ischial tuberosities rest flush ON the saddle
+  const hipBaseY =
+    0.946 +
+    saddleCompY +
+    0.021 * climbStandFactor +
+    0.004 * sprintFactor -
+    0.014 * descentTuckFactor;
+  const hipBaseZ =
+    -0.24 +
+    style.hipForeAftOffsetM +
+    style.climbHipShiftZ * climbShiftFactor +
+    style.tuckHipShiftZ * descentTuckFactor +
+    0.185 * climbStandFactor +
+    0.252 * sprintFactor +
+    Math.cos(crankAngle * 2) * 0.02 * sprintFactor * (1 - ob);
+  const rockX =
+    Math.sin(crankAngle) *
+    (0.012 + 0.024 * climbStandFactor + 0.012 * sprintFactor) *
+    style.pelvicRockScale *
+    (1 - ob);
+
+  // Coupled anterior pelvic tilt / yaw / physiological BDC hip-drop obliquity
+  const cruiseBias = clamp01(1 - standFactor - descentTuckFactor - climbShiftFactor);
+  const pitchOffset =
+    style.cruiseTorsoPitchOffsetRad * cruiseBias +
+    style.climbTorsoPitchOffsetRad * climbShiftFactor +
+    style.climbStandTorsoPitchOffsetRad * climbStandFactor +
+    style.sprintTorsoPitchOffsetRad * sprintFactor +
+    style.tuckTorsoPitchOffsetRad * descentTuckFactor;
+  const rideTorsoPitch =
+    0.06 +
+    0.13 * descentTuckFactor -
+    0.06 * climbShiftFactor -
+    0.1 * climbStandFactor +
+    0.135 * sprintFactor +
+    Math.cos(crankAngle * 2) * (0.012 * climbStandFactor + 0.02 * sprintFactor) * (1 - ob) +
+    pitchOffset * 0.7;
+
+  // Keep torso & head tightly centered over travel line during high-whip bunch sprints
+  const rideTorsoX = rockX * (0.48 * (1 - sprintFactor) + 0.2 * sprintFactor);
+  const rideTorsoY =
+    hipBaseY +
+    Math.sin(crankAngle * 2) * (0.008 * climbStandFactor + 0.014 * sprintFactor) * (1 - ob);
+  const rideTorsoZ = hipBaseZ;
+  const rideTorsoYaw =
+    Math.sin(crankAngle) *
+    (0.024 * climbStandSwayNorm * climbStandFactor + 0.048 * sprintSwayNorm * sprintFactor) *
+    (1 - ob);
+  const rideTorsoRoll =
+    (-Math.sin(crankAngle) *
+      ((0.026 + 0.014 * climbStandSwayNorm) * climbStandFactor +
+        (0.036 + 0.02 * sprintSwayNorm) * sprintFactor) -
+      Math.cos(crankAngle) * (0.042 * (1 - standFactor) + 0.022 * standFactor)) *
+    style.pelvicRockScale *
+    (1 - ob);
+
+  // Genuine 3-bone spine bend, counter-twist & lateral flex (Pelvis -> Lumbar -> Thoracic)
+  const aeroStyleExtra = Math.max(0, 0.14 - style.shoulderWidthM) * 4.2;
+  const rideLumbarX =
+    0.015 * cruiseBias -
+    0.04 * climbShiftFactor -
+    0.1 * climbStandFactor +
+    (0.09 + Math.cos(crankAngle * 2) * 0.015) * sprintFactor +
+    0.05 * descentTuckFactor +
+    aeroStyleExtra * 0.4 * cruiseBias;
+  const rideThoracicX =
+    0.025 * cruiseBias -
+    0.04 * climbShiftFactor -
+    0.1 * climbStandFactor +
+    (0.125 + Math.cos(crankAngle * 2) * 0.025) * sprintFactor +
+    0.12 * descentTuckFactor +
+    aeroStyleExtra * 0.6 * cruiseBias;
+
+  const spineWave = Math.sin(crankAngle);
+  const twistAmp = (0.016 * cruiseBias + 0.048 * climbStandSwayNorm * climbStandFactor + 0.095 * sprintSwayNorm * sprintFactor) * (1 - ob);
+  const bendAmp = (0.012 * cruiseBias + 0.034 * climbStandSwayNorm * climbStandFactor + 0.068 * sprintSwayNorm * sprintFactor) * style.pelvicRockScale * (1 - ob);
+
+  const lumbarRot = vec3(
+    lerp(rideLumbarX, -0.16, ob),
+    lerp(spineWave * twistAmp * 0.45, 0, ob),
+    lerp(-spineWave * bendAmp * 0.45, 0, ob),
+  );
+  const thoracicRot = vec3(
+    lerp(rideThoracicX, -0.14, ob),
+    lerp(spineWave * twistAmp * 0.72, -0.02, ob),
+    lerp(-spineWave * bendAmp * 0.65, 0, ob),
+  );
+
+  const torsoPos = vec3(
+    lerp(rideTorsoX, 0.32, ob),
+    lerp(rideTorsoY, offbikeHipY, ob),
+    lerp(rideTorsoZ, -0.075, ob),
+  );
+  const torsoRot = vec3(
+    lerp(rideTorsoPitch, -0.82, ob),
+    lerp(rideTorsoYaw, 0, ob),
+    lerp(rideTorsoRoll, 0, ob),
+  );
+
+  // Rigid-body pelvis FK helpers matching pelvisFrame (Mid-HJC origin)
+  const transformPelvisPoint = (pLocal: Vec3): Vec3 => {
+    const r = rotateEulerXYZ(pLocal, torsoRot.x, torsoRot.y, torsoRot.z);
+    return vec3(r.x + torsoPos.x, r.y + torsoPos.y, r.z + torsoPos.z);
+  };
+  // L5-S1 dorsal sacral base: spineRest(0.12) + 0.025 * dorsal -> stands posterior (+71mm Y, -22mm Z) off-bike
+  const sacrumPos = transformPelvisPoint(vec3(0, 0.065, 0.037));
+  const ischialPos = transformPelvisPoint(vec3(0, -0.05, -0.032));
+
+  // Exact forward kinematics through Pelvis -> Lumbar -> Thoracic matching SkinnedMesh bone chain
+  const rotateThoracicVec = (v: Vec3): Vec3 => {
+    const rT = rotateEulerXYZ(v, thoracicRot.x, thoracicRot.y, thoracicRot.z);
+    const rL = rotateEulerXYZ(rT, lumbarRot.x, lumbarRot.y, lumbarRot.z);
+    return rotateEulerXYZ(rL, torsoRot.x, torsoRot.y, torsoRot.z);
+  };
+  const transformThoracicPoint = (pLocal: Vec3): Vec3 => {
+    const dT = vec3(pLocal.x - P_THORACIC.x, pLocal.y - P_THORACIC.y, pLocal.z - P_THORACIC.z);
+    const inLumbar = rotateEulerXYZ(dT, thoracicRot.x, thoracicRot.y, thoracicRot.z);
+    const dL = vec3(
+      inLumbar.x + P_THOR_REL_LUMBAR.x,
+      inLumbar.y + P_THOR_REL_LUMBAR.y,
+      inLumbar.z + P_THOR_REL_LUMBAR.z,
+    );
+    const inPelvis = rotateEulerXYZ(dL, lumbarRot.x, lumbarRot.y, lumbarRot.z);
+    const pPelvis = vec3(
+      inPelvis.x + P_LUMBAR.x,
+      inPelvis.y + P_LUMBAR.y,
+      inPelvis.z + P_LUMBAR.z,
+    );
+    const inWorld = rotateEulerXYZ(pPelvis, torsoRot.x, torsoRot.y, torsoRot.z);
+    return vec3(inWorld.x + torsoPos.x, inWorld.y + torsoPos.y, inWorld.z + torsoPos.z);
+  };
+
+  // 3. Breathing & posture-driven upper-torso / chest / trapezius morphs
+  const ftpNorm = clamp01(powerW / Math.max(100, ftpW));
+  const effort = cadenceRpm > 5 ? Math.max(0.35, Math.min(1.55, powerW / Math.max(80, ftpW))) : 0.15;
+  const breathRate = 2.2 + 3.2 * ftpNorm;
+  const breathMorph = (0.5 + 0.5 * Math.sin(elapsedTime * breathRate)) * (0.28 + 0.62 * ftpNorm);
+  const aeroTorsoMorph = clamp01(
+    (sprintFactor * 0.9 + descentTuckFactor * 0.85 + Math.max(0, 0.14 - style.shoulderWidthM) * 26) *
+      (1 - ob),
+  );
+  const uprightTorsoMorph = clamp01(climbStandFactor * 0.72 + ob);
+
+  // 4. Articulated 2-joint cervical neck (dorsal C7/T1 -> occiput -> skull center)
+  // Positioned flush along the dorsal upper-back wall so flat postures flow smoothly forward
+  const thoracicDorsalDir = rotateThoracicVec(E_DORS);
+  const thoracicSuperiorDir = rotateThoracicVec(E_SUP);
+
+  const neckLengthM = 0.088;
+  const neckBaseLocal = vec3(0, 0.2656, 0.4462); // spineRest(0.94) + 0.026*E_DORS + 0.008*E_SUP
+  const neckBasePos = transformThoracicPoint(neckBaseLocal);
+
+  const headTuckBlend = Math.max(
+    descentTuckFactor,
+    cruiseBias * 0.85,
+    climbStandFactor * 0.35,
+    sprintFactor * 0.9,
+  );
+  const styleCervicalAdj =
+    Math.max(-0.08, Math.min(0.14, (-style.headTuckOffsetY * 2.2 + style.headTuckOffsetZ * 1.6) * headTuckBlend));
+  const cervicalPitchRad = lerp(
+    Math.max(
+      0.38,
+      Math.min(
+        1.26,
+        0.94 -
+          0.32 * climbStandFactor -
+          0.16 * climbShiftFactor +
+          0.14 * sprintFactor +
+          0.24 * descentTuckFactor +
+          styleCervicalAdj,
+      ),
+    ),
+    0.06,
+    ob,
+  );
+  const cervicalYawRad = lerp(rideTorsoYaw * 0.3, -0.04, ob);
+  const cervicalRollRad = lerp(rideTorsoRoll * 0.25, 0, ob);
+
+  const rawNx = Math.sin(cervicalYawRad) * Math.sin(cervicalPitchRad) - Math.sin(cervicalRollRad) * 0.2;
+  const rawNy = Math.cos(cervicalPitchRad);
+  const rawNz = Math.cos(cervicalYawRad) * Math.sin(cervicalPitchRad);
+  const rawNLen = Math.hypot(rawNx, rawNy, rawNz) || 1;
+  const neckTopPos = vec3(
+    neckBasePos.x + (rawNx / rawNLen) * neckLengthM,
+    neckBasePos.y + (rawNy / rawNLen) * neckLengthM,
+    neckBasePos.z + (rawNz / rawNLen) * neckLengthM,
+  );
+
+  // Atlanto-occipital (C1) extension keeps gaze down the road without chin/collar clipping
+  const headRotX = lerp(
+    -0.08 + 0.06 * rideTorsoPitch - 0.08 * sprintFactor - 0.08 * descentTuckFactor,
+    0,
+    ob,
+  );
+  const headRotY = lerp(-leanRad * 0.45 + rideTorsoYaw * 0.12, -0.08, ob);
+  const headRotZ = lerp(-leanRad * 0.62 + rideTorsoRoll * 0.15, 0, ob);
+  const headGearWorldRot = vec3(headRotX, headRotY, headRotZ);
+
+  const skullOff = rotateEulerXYZ(vec3(0, 0.05, 0.018), headRotX, headRotY, headRotZ);
+  const headGearWorldPos = vec3(
+    neckTopPos.x + skullOff.x,
+    neckTopPos.y + skullOff.y,
+    neckTopPos.z + skullOff.z,
+  );
+  const headAnchorPos = headGearWorldPos;
+  const headAnchorRot = headGearWorldRot;
+  const neckPos = neckBasePos;
+  const neckRotX = cervicalPitchRad;
+
+  // 5. 3-Bone / 4-Joint Shoulder Complex: Ventral SC -> Clavicle -> AC roof -> ST Scapula -> GH socket -> 2-Bone Arm IK
+  const scLocal = vec3(0, 0.185, 0.424); // spineRest(0.88) + 0.048*E_VENT (anterior manubrium)
+  const sternumPos = transformThoracicPoint(scLocal);
+
+  const cruiseG = GRIP_CONTACTS[style.cruiseGrip];
+  const climbStandG = GRIP_CONTACTS.hoods;
+  const sprintG = GRIP_CONTACTS.drops;
+  const tuckG = GRIP_CONTACTS[style.tuckGrip];
+
+  const gripWeightSum = Math.max(
+    0.001,
+    cruiseBias + climbShiftFactor + climbStandFactor + sprintFactor + descentTuckFactor,
+  );
+  const wCruise = (cruiseBias + climbShiftFactor) / gripWeightSum;
+  const wClimbStand = climbStandFactor / gripWeightSum;
+  const wSprint = sprintFactor / gripWeightSum;
+  const wTuck = descentTuckFactor / gripWeightSum;
+
+  const targetGripXAbs =
+    cruiseG.xAbs * wCruise +
+    climbStandG.xAbs * wClimbStand +
+    sprintG.xAbs * wSprint +
+    tuckG.xAbs * wTuck;
+  const targetGripY =
+    cruiseG.y * wCruise +
+    climbStandG.y * wClimbStand +
+    sprintG.y * wSprint +
+    tuckG.y * wTuck;
+  const targetGripZ =
+    cruiseG.z * wCruise +
+    climbStandG.z * wClimbStand +
+    sprintG.z * wSprint +
+    tuckG.z * wTuck;
+  const targetGripRotX =
+    cruiseG.rotX * wCruise +
+    climbStandG.rotX * wClimbStand +
+    sprintG.rotX * wSprint +
+    tuckG.rotX * wTuck;
+
+  const clavicleLengthM = Math.max(0.118, style.shoulderWidthM - 0.004);
+
+  const buildArm = (s: -1 | 1): RiderArmPose => {
+    // Joint 1: Sternoclavicular (SC) anchored on anterior manubrium
+    const clavicleStartPos = transformThoracicPoint(vec3(s * 0.02, scLocal.y, scLocal.z));
+
+    // True anatomical SC elevation (+E_SUP superior) & protraction (+E_VENT anterior)
+    const pullSign = -s * Math.sin(crankAngle);
+    const elevRad =
+      (0.05 +
+        pullSign *
+          (0.11 * climbStandFactor * climbStandSwayNorm +
+            0.18 * sprintFactor * sprintSwayNorm +
+            0.03 * climbShiftFactor) +
+        Math.max(0, -style.shoulderDropM) * 3.8 * (1 - standFactor * 0.5) +
+        0.07 * descentTuckFactor) *
+        (1 - ob) -
+      0.1 * ob;
+    const protractRad =
+      (-pullSign *
+        (0.07 * climbStandFactor * climbStandSwayNorm + 0.13 * sprintFactor * sprintSwayNorm) +
+        (Math.max(0, 0.146 - style.shoulderWidthM) * 4.5 +
+          Math.max(0, -style.shoulderDropM) * 3.2) *
+          (1 - climbStandFactor * 0.55) +
+        0.12 * sprintFactor +
+        0.1 * descentTuckFactor -
+        0.08 * climbStandFactor) *
+        (1 - ob) -
+      0.08 * ob;
+
+    // Neutral resting clavicle sweeps posteriorly at -0.34 rad (-19.5°) from SC to AC
+    const horizRad = -0.34 + protractRad;
+    const cLat = s * Math.cos(elevRad) * Math.cos(horizRad);
+    const cSup = Math.sin(elevRad);
+    const cVent = Math.cos(elevRad) * Math.sin(horizRad);
+    const clavLocal = vec3(
+      cLat * clavicleLengthM,
+      (cSup * E_SUP.y + cVent * E_VENT.y) * clavicleLengthM,
+      (cSup * E_SUP.z + cVent * E_VENT.z) * clavicleLengthM,
+    );
+    const clavWorld = rotateThoracicVec(clavLocal);
+
+    // Joint 2: Acromioclavicular (AC) bony roof at lateral clavicle end
+    const acromionPos = vec3(
+      clavicleStartPos.x + clavWorld.x,
+      clavicleStartPos.y + clavWorld.y,
+      clavicleStartPos.z + clavWorld.z,
+    );
+
+    const lx = s * targetGripXAbs;
+    const ly = targetGripY;
+    const lz = targetGripZ;
+    const rHandX = lx * cosB - ly * sinB;
+    const rHandY = lx * sinB + ly * cosB;
+    const rHandZ = lz;
+
+    const handPos = vec3(
+      lerp(rHandX, s === 1 ? 0.455 : 0.132, ob),
+      lerp(rHandY, s === 1 ? offbikeHipY + 0.125 : offbikeHipY + 0.035, ob),
+      lerp(rHandZ, s === 1 ? -0.055 : -0.048, ob),
+    );
+
+    const handRot = vec3(
+      lerp(targetGripRotX, s === 1 ? 1.15 : 1.45, ob),
+      lerp(s * -0.1, s === 1 ? -0.35 : 0.12, ob),
+      lerp(s * -0.32 + bikeRoll, s === 1 ? 0.45 : 0.16, ob),
+    );
+
+    // Radiocarpal wrist joint offset 26 mm behind the palm center along hand local -Z
+    const wristOff = rotateEulerXYZ(vec3(0, 0.002, -0.026), handRot.x, handRot.y, handRot.z);
+    const wristPos = vec3(
+      handPos.x + wristOff.x,
+      handPos.y + wristOff.y,
+      handPos.z + wristOff.z,
+    );
+
+    // Joint 3: Glenohumeral (GH) socket offset inferior/anterior/medial to AC roof + 2:1 scapulohumeral rhythm
+    const reachX = wristPos.x - acromionPos.x;
+    const reachY = wristPos.y - acromionPos.y;
+    const reachZ = wristPos.z - acromionPos.z;
+    const reachLen = Math.hypot(reachX, reachY, reachZ) || 1;
+    const cosArmElev = Math.max(
+      -1,
+      Math.min(
+        1,
+        -(
+          (reachX / reachLen) * thoracicSuperiorDir.x +
+          (reachY / reachLen) * thoracicSuperiorDir.y +
+          (reachZ / reachLen) * thoracicSuperiorDir.z
+        ),
+      ),
+    );
+    const humeralElevRad = Math.acos(cosArmElev);
+    const scapulaUpwardRotRad = Math.max(0.04, Math.min(0.54, (humeralElevRad - 0.3) * 0.34));
+
+    const aRot = 0.35 * scapulaUpwardRotRad;
+    const rLat0 = -0.006;
+    const rSup0 = -0.024;
+    const rVent = 0.01;
+    const rotLat = rLat0 * Math.cos(aRot) - rSup0 * Math.sin(aRot);
+    const rotSup = rLat0 * Math.sin(aRot) + rSup0 * Math.cos(aRot);
+    const ghOffLocal = vec3(
+      s * rotLat,
+      rotSup * E_SUP.y + rVent * E_VENT.y,
+      rotSup * E_SUP.z + rVent * E_VENT.z,
+    );
+    const ghOffWorld = rotateThoracicVec(ghOffLocal);
+    const shoulderPos = vec3(
+      acromionPos.x + ghOffWorld.x,
+      acromionPos.y + ghOffWorld.y,
+      acromionPos.z + ghOffWorld.z,
+    );
+
+    // Joint 4: Scapulothoracic (ST) gliding blade anchored on curved dorsal ribcage
+    const uShift = elevRad * 0.16;
+    const phiMed = Math.max(0.18, Math.min(0.68, 0.28 + protractRad * 0.65));
+    const uMed = Math.max(0.68, Math.min(0.84, 0.76 + uShift));
+    const uInf = Math.max(0.5, Math.min(0.68, 0.56 + uShift + Math.sin(scapulaUpwardRotRad) * 0.06));
+    const phiInf = Math.max(0.22, Math.min(0.92, phiMed + 0.06 + Math.sin(scapulaUpwardRotRad) * 0.42));
+    const scapulaMedPos = transformThoracicPoint(ribcageDorsalPoint(uMed, phiMed, s, 0.002));
+    const scapulaInfPos = transformThoracicPoint(ribcageDorsalPoint(uInf, phiInf, s, 0.002));
+
+    const poleDir = vec3(
+      lerp(
+        s * (style.elbowFlareX + 0.06 * climbStandFactor + 0.28 * sprintFactor),
+        s === 1 ? 0.88 : -0.65,
+        ob,
+      ),
+      lerp(style.elbowPoleY, s === 1 ? -0.15 : -0.35, ob),
+      lerp(-0.58, s === 1 ? -0.35 : -0.68, ob),
+    );
+    const elbowPos = solveArmIK3D(shoulderPos, wristPos, 0.262, 0.216, poleDir);
+
+    const wristRot = vec3(
+      lerp(handRot.x * 0.82, handRot.x * 0.9, ob),
+      handRot.y,
+      handRot.z,
+    );
+
+    const pullPhase = Math.max(0, pullSign);
+    const upperMorph =
+      (0.18 + 0.25 * effort + standFactor * (0.35 + 0.55 * pullPhase)) * (1 - ob) + 0.18 * ob;
+
+    return {
+      side: s,
+      clavicleStartPos,
+      clavicleLengthM,
+      clavicleElevationDeg: Math.round(((elevRad * 180) / Math.PI) * 10) / 10,
+      clavicleProtractionDeg: Math.round(((protractRad * 180) / Math.PI) * 10) / 10,
+      acromionPos,
+      scapulaMedPos,
+      scapulaInfPos,
+      scapulaUpwardRotDeg: Math.round(((scapulaUpwardRotRad * 180) / Math.PI) * 10) / 10,
+      scapulaProtractionDeg: Math.round(((protractRad * 180) / Math.PI) * 10) / 10,
+      shoulderPos,
+      elbowPos,
+      wristPos,
+      wristRot,
+      handPos,
+      handRot,
+      upperMorph,
+      forearmMorph: upperMorph,
+    };
+  };
+
+  const arms: [RiderArmPose, RiderArmPose] = [buildArm(-1), buildArm(1)];
+
+  // 6. Legs (crank length, ankling, pelvic rock & cleat rotation)
+  const buildLeg = (s: -1 | 1): RiderLegPose => {
+    const a = s === -1 ? crankAngle : crankAngle + Math.PI;
+    const crankR = style.crankLengthM;
+    const rawPedalX = s * 0.106;
+    const rawPedalY = bbPosition.y + Math.cos(a) * crankR + 0.01;
+    const rawPedalZ = bbPosition.z + Math.sin(a) * crankR;
+
+    const ankPhase = a - style.anklingPhaseRad;
+    const rShoePitch =
+      style.anklingMeanRad -
+      style.anklingAmpRad * Math.cos(ankPhase) +
+      0.05 * Math.sin(2 * ankPhase) +
+      style.standAnkleBoostRad * standFactor;
+    const pedalRotX = lerp(rShoePitch, 0, ob) - crankAngle;
+
+    const rPedalX = rawPedalX * cosB - rawPedalY * sinB;
+    const rShoePosY = rawPedalX * sinB + rawPedalY * cosB;
+
+    const footPos = vec3(
+      lerp(rPedalX, 0.32 + s * 0.112, ob),
+      lerp(rShoePosY, 0.008, ob),
+      lerp(rawPedalZ, 0.042, ob),
+    );
+    const footRot = vec3(lerp(rShoePitch, 0, ob), lerp(0, s * 0.1, ob), lerp(bikeRoll, 0, ob));
+
+    const ankleOff = rotateEulerXYZ(vec3(0, 0.056, -0.106), footRot.x, footRot.y, footRot.z);
+    const anklePos = vec3(footPos.x + ankleOff.x, footPos.y + ankleOff.y, footPos.z + ankleOff.z);
+
+    const bridgeOff = rotateEulerXYZ(vec3(0, 0.043, -0.106), footRot.x, footRot.y, footRot.z);
+    const sockBridgePos = vec3(
+      footPos.x + bridgeOff.x,
+      footPos.y + bridgeOff.y,
+      footPos.z + bridgeOff.z,
+    );
+
+    // Exact rigid-body pelvis FK for acetabulum / Hip Joint Center (constant 168 mm inter-HJC width)
+    const hipPos = transformPelvisPoint(vec3(s * 0.084, 0, 0));
+
+    // Exact 3D 2-bone leg IK preserving thigh/shin bone lengths across sprint bike whip
+    const kneePoleDir = vec3(
+      lerp(
+        s * (0.04 + style.kneeTrackingXOffsetM * 4.5) - Math.sin(bikeRoll) * 0.45,
+        s * 0.08,
+        ob,
+      ),
+      lerp(0.18, 0.05, ob),
+      1.0,
+    );
+    const kneePos = solveLegIK3D(
+      hipPos,
+      anklePos,
+      style.thighLengthM,
+      style.shinLengthM,
+      kneePoleDir,
+    );
+
+    // Greater Trochanter landmark (~38 mm lateral femoral-neck offset rotating with femur)
+    const fdx = kneePos.x - hipPos.x;
+    const fdy = kneePos.y - hipPos.y;
+    const fdz = kneePos.z - hipPos.z;
+    const fLen = Math.hypot(fdx, fdy, fdz) || 1;
+    const fx = fdx / fLen;
+    const fy = fdy / fLen;
+    const fz = fdz / fLen;
+    const pelvLat = rotateEulerXYZ(vec3(s, 0, 0), torsoRot.x, torsoRot.y, torsoRot.z);
+    const latDotF = pelvLat.x * fx + pelvLat.y * fy + pelvLat.z * fz;
+    let nlx = pelvLat.x - fx * latDotF;
+    let nly = pelvLat.y - fy * latDotF;
+    let nlz = pelvLat.z - fz * latDotF;
+    const nlLen = Math.hypot(nlx, nly, nlz) || 1;
+    nlx /= nlLen;
+    nly /= nlLen;
+    nlz /= nlLen;
+    const trochanterPos = vec3(
+      hipPos.x + nlx * 0.038 + fx * 0.012,
+      hipPos.y + nly * 0.038 + fy * 0.012,
+      hipPos.z + nlz * 0.038 + fz * 0.012,
+    );
+
+    const quadMorph =
+      Math.pow(Math.max(0, Math.sin(a - 0.15)), 1.25) * (0.55 + 0.55 * effort) * (1 - ob) + 0.2 * ob;
+    const hamStretchMorph =
+      Math.pow(Math.max(0, -Math.sin(a - 0.15)), 1.25) * (0.48 + 0.45 * effort) * (1 - ob);
+    const calfContractMorph =
+      Math.pow(Math.max(0, -Math.cos(ankPhase - 0.25)), 1.2) * (0.55 + 0.55 * effort) * (1 - ob) +
+      0.22 * ob;
+    const calfStretchMorph =
+      Math.pow(Math.max(0, Math.cos(ankPhase)), 1.2) * (0.48 + 0.42 * effort) * (1 - ob);
+
+    return {
+      side: s,
+      hipPos,
+      trochanterPos,
+      kneePos,
+      anklePos,
+      footPos,
+      footRot,
+      sockBridgePos,
+      pedalRotX,
+      quadMorph,
+      hamStretchMorph,
+      calfContractMorph,
+      calfStretchMorph,
+    };
+  };
+
+  const legs: [RiderLegPose, RiderLegPose] = [buildLeg(-1), buildLeg(1)];
+
+  // 7. Exact measured 3D joint angles on right side (side = -1), using acromion landmark for bike-fit
+  const rLeg = legs[0];
+  const rArm = arms[0];
+  const shDy = rArm.acromionPos.y - rLeg.hipPos.y;
+  const shDz = rArm.acromionPos.z - rLeg.hipPos.z;
+  const torsoAngleDeg = Math.round((Math.atan2(Math.max(0, shDy), Math.max(1e-4, shDz)) * 180) / Math.PI * 10) / 10;
+  const torsoYawDeg = Math.round(((torsoRot.y * 180) / Math.PI) * 10) / 10;
+  const clavicleElevationDeg = rArm.clavicleElevationDeg;
+  const scapulaUpwardRotDeg = rArm.scapulaUpwardRotDeg;
+  const neckExtensionDeg = Math.round(angleBetweenDeg(rLeg.hipPos, neckBasePos, neckTopPos) * 10) / 10;
+  const spineFlexDeg = Math.round(((lumbarRot.x + thoracicRot.x) * 180) / Math.PI * 10) / 10;
+  const spineTwistDeg = Math.round(((lumbarRot.y + thoracicRot.y) * 180) / Math.PI * 10) / 10;
+  const kneeExtensionDeg = Math.round(angleBetweenDeg(rLeg.hipPos, rLeg.kneePos, rLeg.anklePos) * 10) / 10;
+  const hipAngleDeg = Math.round(angleBetweenDeg(rArm.acromionPos, rLeg.hipPos, rLeg.kneePos) * 10) / 10;
+  const ankleAngleDeg = Math.round(angleBetweenDeg(rLeg.kneePos, rLeg.anklePos, rLeg.footPos) * 10) / 10;
+  const elbowAngleDeg = Math.round(angleBetweenDeg(rArm.shoulderPos, rArm.elbowPos, rArm.wristPos) * 10) / 10;
+  const wristAngleDeg = Math.round(angleBetweenDeg(rArm.elbowPos, rArm.wristPos, rArm.handPos) * 10) / 10;
+  const footPitchDeg = Math.round((rLeg.footRot.x * 180) / Math.PI * 10) / 10;
+
+  return {
+    styleId: style.id,
+    crankLengthM: style.crankLengthM,
+    saddleCompY,
+    climbStandFactor,
+    sprintFactor,
+    standFactor,
+    descentTuckFactor,
+    climbShiftFactor,
+    offbikeFactor: ob,
+    leanGroupRotZ: leanRad * (1 - ob),
+    bikeSwayPosX: -0.24 * ob,
+    bikeRollRad: bikeRoll,
+    sternumPos,
+    sacrumPos,
+    ischialPos,
+    thoracicDorsalDir,
+    thoracicSuperiorDir,
+    torsoPos,
+    torsoRot,
+    lumbarRot,
+    thoracicRot,
+    breathMorph,
+    aeroTorsoMorph,
+    uprightTorsoMorph,
+    neckBasePos,
+    neckTopPos,
+    neckLengthM,
+    headAnchorPos,
+    headAnchorRot,
+    neckPos,
+    neckRotX,
+    headGearWorldPos,
+    headGearWorldRot,
+    arms,
+    legs,
+    jointAngles: {
+      kneeExtensionDeg,
+      hipAngleDeg,
+      ankleAngleDeg,
+      footPitchDeg,
+      torsoAngleDeg,
+      torsoYawDeg,
+      clavicleElevationDeg,
+      scapulaUpwardRotDeg,
+      neckExtensionDeg,
+      spineFlexDeg,
+      spineTwistDeg,
+      elbowAngleDeg,
+      wristAngleDeg,
+    },
+  };
+}

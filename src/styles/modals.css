@@ -428,6 +428,10 @@
   gap: 8px;
 }
 
+.garage-stage-wrap {
+  position: relative;
+}
+
 .garage-preview-stage {
   width: 100%;
   height: 330px;
@@ -438,6 +442,54 @@
   cursor: grab;
 }
 
+.garage-stage-portrait {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px 5px 5px;
+  border-radius: 12px;
+  background: rgba(9, 16, 28, 0.76);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  user-select: none;
+}
+
+.garage-stage-portrait img {
+  width: 44px;
+  height: 44px;
+  border-radius: 9px;
+  object-fit: cover;
+  object-position: center 18%;
+  border: 1.5px solid rgba(56, 189, 248, 0.5);
+  flex-shrink: 0;
+  background: rgba(15, 23, 42, 0.85);
+}
+
+.garage-stage-portrait-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  line-height: 1.2;
+}
+
+.garage-stage-portrait-meta strong {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.garage-stage-portrait-meta span {
+  font-size: 10px;
+  font-weight: 600;
+  color: #fbbf24;
+}
+
 .garage-preview-stage:active {
   cursor: grabbing;
 }
@@ -445,19 +497,19 @@
 .garage-posture-bar {
   display: flex;
   flex-wrap: nowrap;
-  gap: 6px;
+  gap: 4px;
   justify-content: center;
 }
 
 .garage-posture-pill {
   flex: 1;
   min-width: 0;
-  padding: 6px 8px;
+  padding: 5px 6px;
   border-radius: 999px;
   border: 1px solid var(--glass-border);
   background: rgba(255, 255, 255, 0.04);
   color: #cbd5e1;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
@@ -578,4 +630,81 @@
   padding: 6px 10px;
   border-radius: 8px;
   border: 1px dashed rgba(255, 255, 255, 0.14);
+}
+
+.garage-angles-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 10px;
+  padding: 6px 10px;
+  margin-top: 6px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  font-size: 10.5px;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+.garage-angles-strip strong {
+  color: var(--sky);
+  font-weight: 700;
+}
+
+.garage-style-media {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex-shrink: 0;
+  align-items: center;
+}
+
+.garage-style-photo {
+  width: 54px;
+  height: 54px;
+  border-radius: 12px;
+  object-fit: cover;
+  object-position: center 18%;
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  background: rgba(15, 23, 42, 0.8);
+}
+
+.garage-item-card.selected .garage-style-photo {
+  border-color: var(--sky);
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.28);
+}
+
+.garage-style-avatar-mini {
+  width: 54px;
+  height: 34px;
+  border-radius: 7px;
+  object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(15, 23, 42, 0.85);
+}
+
+.garage-item-card.selected .garage-style-avatar-mini {
+  border-color: rgba(56, 189, 248, 0.55);
+}
+
+.garage-style-pros {
+  font-size: 10px;
+  font-weight: 600;
+  color: #fbbf24;
+}
+
+.garage-style-traits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.garage-trait-chip {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #cbd5e1;
 }

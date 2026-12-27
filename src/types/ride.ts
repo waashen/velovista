@@ -6,7 +6,72 @@ export type CameraViewMode = 'chase' | 'pov' | 'side' | 'drone';
 
 export type GhostVisualStyle = 'holoreplay' | 'robopacer';
 
-export type RiderPostureMode = 'cruise' | 'climb' | 'sprint' | 'tuck';
+export type RiderPostureMode = 'cruise' | 'climb' | 'climb-stand' | 'sprint' | 'tuck';
+
+export type RiderStyleId =
+  | 'power-climber'
+  | 'aero-bullet'
+  | 'mountain-spinner'
+  | 'pure-sprinter'
+  | 'agile-puncheur'
+  | 'gc-allrounder';
+
+export type HandGripTarget = 'hoods' | 'aero-hoods' | 'drops';
+
+export interface RiderProPhoto {
+  name: string;
+  imageUrl: string;
+  credit: string;
+}
+
+export interface RiderStyleProfile {
+  id: RiderStyleId;
+  name: string;
+  referencePros: string;
+  avatarUrl: string;
+  proPhotos: RiderProPhoto[];
+  tagline: string;
+  badge: string;
+  summaryTraits: {
+    ankle: string;
+    knee: string;
+    hip: string;
+    torso: string;
+    arms: string;
+  };
+  crankLengthM: number;
+  thighLengthM: number;
+  shinLengthM: number;
+  saddleHeightOffsetM: number;
+  hipForeAftOffsetM: number;
+  climbHipShiftZ: number;
+  tuckHipShiftZ: number;
+  pelvicRockScale: number;
+  kneeTrackingXOffsetM: number;
+  anklingMeanRad: number;
+  anklingAmpRad: number;
+  anklingPhaseRad: number;
+  standAnkleBoostRad: number;
+  cruiseTorsoPitchOffsetRad: number;
+  climbTorsoPitchOffsetRad: number;
+  climbStandTorsoPitchOffsetRad: number;
+  sprintTorsoPitchOffsetRad: number;
+  tuckTorsoPitchOffsetRad: number;
+  shoulderWidthM: number;
+  shoulderDropM: number;
+  headTuckOffsetY: number;
+  headTuckOffsetZ: number;
+  elbowPoleY: number;
+  elbowFlareX: number;
+  cruiseGrip: HandGripTarget;
+  sprintGrip: HandGripTarget;
+  tuckGrip: HandGripTarget;
+  climbStandSwayAmpRad: number;
+  sprintSwayAmpRad: number;
+  standPowerRatio: number;
+  cdaModifier: number;
+  postureCdaOverrides?: Partial<Record<RiderPostureMode, number>>;
+}
 
 export type UnitSystem = 'metric' | 'imperial';
 
@@ -216,4 +281,5 @@ export interface RiderLoadout {
   bikeId: string;
   wheelsetId: string;
   apparelId: string;
+  styleId?: RiderStyleId;
 }

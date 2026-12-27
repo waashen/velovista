@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <defs>
+    <linearGradient id="bg-gc-allrounder" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#091124"/>
+      <stop offset="100%" stop-color="#122854"/>
+    </linearGradient>
+    <radialGradient id="glow-gc-allrounder" cx="52%" cy="44%" r="54%">
+      <stop offset="0%" stop-color="#60a5fa" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#60a5fa" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="160" height="160" rx="22" fill="url(#bg-gc-allrounder)"/>
+  <rect width="160" height="160" rx="22" fill="url(#glow-gc-allrounder)"/>
+  <ellipse cx="80" cy="138" rx="64" ry="7" fill="#000000" opacity="0.45"/>
+
+  <!-- Wheels -->
+  <g fill="none">
+    <circle cx="37" cy="106.8" r="29.2" stroke="#0f172a" stroke-width="4.5"/>
+    <circle cx="37" cy="106.8" r="25.1" stroke="#60a5fa" stroke-width="2" opacity="0.88"/>
+    <circle cx="123.9" cy="106.8" r="29.2" stroke="#0f172a" stroke-width="4.5"/>
+    <circle cx="123.9" cy="106.8" r="25.1" stroke="#60a5fa" stroke-width="2" opacity="0.88"/>
+    <circle cx="37" cy="106.8" r="2.6" fill="#cbd5e1"/>
+    <circle cx="123.9" cy="106.8" r="2.6" fill="#cbd5e1"/>
+  </g>
+
+  <!-- Back leg (depth cue) -->
+  <g opacity="0.62">
+    <line x1="59.4" y1="55.7" x2="85.4" y2="83.7" stroke="#090e1a" stroke-width="11" stroke-linecap="round"/>
+    <line x1="85.4" y1="83.7" x2="50.8" y2="97.3" stroke="#a97a5b" stroke-width="7.5" stroke-linecap="round"/>
+    <line x1="48.1" y1="102.5" x2="65.7" y2="110.5" stroke="#334155" stroke-width="6" stroke-linecap="round"/>
+  </g>
+
+  <!-- Back arm silhouette -->
+  <g opacity="0.52">
+    <line x1="94.1" y1="40.2" x2="97.3" y2="50.7" stroke="#f8fafc" stroke-width="7.5" stroke-linecap="round"/>
+  </g>
+
+  <!-- Road bike frame & cockpit -->
+  <g stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <line x1="37" y1="106.8" x2="73.1" y2="112.3" stroke="#e2e8f0" stroke-width="3" stroke-linecap="round"/>
+    <line x1="37" y1="106.8" x2="60.9" y2="72.8" stroke="#e2e8f0" stroke-width="2.8" stroke-linecap="round"/>
+    <line x1="73.1" y1="112.3" x2="60.9" y2="72.8" stroke="#e2e8f0" stroke-width="3.8" stroke-linecap="round"/>
+    <line x1="60.9" y1="72.8" x2="58.7" y2="61.2" stroke="#0f172a" stroke-width="2.8" stroke-linecap="round"/>
+    <line x1="73.1" y1="112.3" x2="111.1" y2="75.6" stroke="#e2e8f0" stroke-width="4.4" stroke-linecap="round"/>
+    <line x1="60.9" y1="72.8" x2="107.9" y2="65.7" stroke="#e2e8f0" stroke-width="3.4" stroke-linecap="round"/>
+    <line x1="111.1" y1="75.6" x2="107.9" y2="65.7" stroke="#e2e8f0" stroke-width="4.2" stroke-linecap="round"/>
+    <line x1="111.1" y1="75.6" x2="123.9" y2="106.8" stroke="#e2e8f0" stroke-width="3.4" stroke-linecap="round"/>
+    <line x1="107.9" y1="65.7" x2="117.8" y2="63.3" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
+    <!-- Drop handlebar & hood -->
+    <path d="M 117.8 63.3 L 123.5 63.6 Q 125.8 69.3 123.7 73.9 L 116.3 74.8" stroke="#1e293b" stroke-width="3.2"/>
+    <line x1="122.8" y1="63.4" x2="124" y2="59.3" stroke="#334155" stroke-width="4.2"/>
+    <!-- Saddle -->
+    <line x1="50.3" y1="60" x2="69.7" y2="60.3" stroke="#0f172a" stroke-width="4.5"/>
+    <!-- Crank -->
+    <line x1="73.1" y1="112.3" x2="87.2" y2="116.4" stroke="#64748b" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="73.1" cy="112.3" r="7.5" fill="#0f172a" stroke="#475569" stroke-width="1.5"/>
+  </g>
+
+  <!-- Torso (jersey + bib base + subtle spine angle guide) -->
+  <line x1="59.4" y1="56" x2="94.1" y2="40.2" stroke="#60a5fa" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.55"/>
+  <line x1="59.4" y1="56" x2="94.1" y2="40.2" stroke="#2563eb" stroke-width="20" stroke-linecap="round"/>
+  <line x1="59.4" y1="56" x2="69.1" y2="51.5" stroke="#0f172a" stroke-width="21" stroke-linecap="round"/>
+  
+
+  <!-- Front leg (bib shorts, calf, sock, cycling shoe) -->
+  <line x1="59.4" y1="56" x2="91.9" y2="75.9" stroke="#0f172a" stroke-width="13.5" stroke-linecap="round"/>
+  <line x1="91.9" y1="75.9" x2="75.6" y2="109.4" stroke="#e0a984" stroke-width="8.8" stroke-linecap="round"/>
+  <line x1="85.1" y1="90" x2="75.6" y2="109.4" stroke="#f8fafc" stroke-width="8.2" stroke-linecap="round"/>
+  <line x1="75.1" y1="115.2" x2="94.5" y2="115.7" stroke="#f8fafc" stroke-width="7.2" stroke-linecap="round"/>
+  <line x1="75.1" y1="115.2" x2="94.5" y2="115.7" stroke="#f8fafc" stroke-width="3.2" stroke-linecap="round"/>
+
+  <!-- Neck, Head, Aero Helmet & Shield Visor -->
+  <line x1="94.1" y1="40.2" x2="103.9" y2="37.8" stroke="#e0a984" stroke-width="9" stroke-linecap="round"/>
+  <circle cx="106.4" cy="34" r="10.2" fill="#e0a984"/>
+  <path d="M 94 30.1 C 96.1 18.9, 113.3 19.8, 118 31.8 L 104.7 31.8 Z" fill="#f8fafc" stroke="#0f172a" stroke-width="1"/>
+  <path d="M 107.7 31.4 L 117.2 33.1 L 115 38 L 107.3 36.1 Z" fill="#38bdf8" stroke="#0f172a" stroke-width="0.9"/>
+
+  <!-- Front arm & hand -->
+  <line x1="94.1" y1="40.2" x2="100.5" y2="61.2" stroke="#f8fafc" stroke-width="9.8" stroke-linecap="round"/>
+  <line x1="100.5" y1="61.2" x2="120.9" y2="59.6" stroke="#e0a984" stroke-width="7.6" stroke-linecap="round"/>
+  <circle cx="120.9" cy="59.6" r="4.4" fill="#1e293b" stroke="#60a5fa" stroke-width="1"/>
+
+  <!-- Biomechanical joint overlay markers -->
+  <circle cx="75.6" cy="109.4" r="2.7" fill="#60a5fa" stroke="#0b1220" stroke-width="1.3"/>
+  <circle cx="91.9" cy="75.9" r="3" fill="#60a5fa" stroke="#0b1220" stroke-width="1.3"/>
+  <circle cx="59.4" cy="56" r="3.1" fill="#60a5fa" stroke="#0b1220" stroke-width="1.3"/>
+  <circle cx="94.1" cy="40.2" r="3" fill="#60a5fa" stroke="#0b1220" stroke-width="1.3"/>
+  <circle cx="100.5" cy="61.2" r="2.7" fill="#60a5fa" stroke="#0b1220" stroke-width="1.3"/>
+
+  <rect x="0.75" y="0.75" width="158.5" height="158.5" rx="21.5" fill="none" stroke="#60a5fa" stroke-opacity="0.35" stroke-width="1.5"/>
+</svg>

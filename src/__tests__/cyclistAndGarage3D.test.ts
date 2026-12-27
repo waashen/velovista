@@ -339,6 +339,8 @@ describe('3D cyclist engine, kinematics & disposal', () => {
       const checks: Array<[string, 'sphere' | 'limbY' | 'torsoZ']> = [
         ['riderHead', 'sphere'],
         ['helmetOuterShell', 'sphere'],
+        ['bodyPelvis', 'sphere'],
+        ['bibPelvisShell', 'sphere'],
         ['bodyTorso', 'torsoZ'],
         ['jerseyShell', 'torsoZ'],
         ['thighRight', 'limbY'],
@@ -351,6 +353,14 @@ describe('3D cyclist engine, kinematics & disposal', () => {
         ['sockLeft', 'limbY'],
         ['upperArmRight', 'limbY'],
         ['upperArmLeft', 'limbY'],
+        ['bodyClavicleR', 'limbY'],
+        ['bodyClavicleL', 'limbY'],
+        ['bodyScapulaR', 'limbY'],
+        ['bodyScapulaL', 'limbY'],
+        ['bodyShoulderR', 'limbY'],
+        ['bodyShoulderL', 'limbY'],
+        ['jerseyScapulaR', 'limbY'],
+        ['jerseyScapulaL', 'limbY'],
         ['sleeveRight', 'limbY'],
         ['sleeveLeft', 'limbY'],
         ['forearmRight', 'limbY'],
@@ -675,14 +685,15 @@ describe('3D cyclist engine, kinematics & disposal', () => {
       expect(sum / count, `Expected outward normals on ${mesh.name}`).toBeGreaterThan(0.75);
     }
 
-    // True adult cycling shoe proportions: ~270mm length, heel behind cleat, ball at origin
+    // Sleek realistic adult cycling shoe proportions: ~236mm length, heel behind cleat, ball at origin
     shoeShellR.geometry.computeBoundingBox();
     const sBox = shoeShellR.geometry.boundingBox!;
-    expect(sBox.max.z - sBox.min.z).toBeGreaterThan(0.25);
-    expect(sBox.min.z).toBeLessThan(-0.17);
-    expect(sBox.max.z).toBeGreaterThan(0.075);
+    expect(sBox.max.z - sBox.min.z).toBeGreaterThan(0.22);
+    expect(sBox.max.z - sBox.min.z).toBeLessThan(0.25);
+    expect(sBox.min.z).toBeLessThan(-0.15);
+    expect(sBox.max.z).toBeGreaterThan(0.065);
 
-    // Step 16 crank angles seated & standing sprint: dynamic ~34° cleat rotation & locked pedal/ankle
+    // Step 16 crank angles seated & standing climb: dynamic ~34° cleat rotation & locked pedal/ankle
     const expectedAnkle = new THREE.Vector3();
     for (const powerW of [200, 460]) {
       let minPitch = Infinity;
@@ -710,19 +721,19 @@ describe('3D cyclist engine, kinematics & disposal', () => {
         // Clipless pedal platform rotates cleanly with the shoe cleat
         expect(pedalR.rotation.x).toBeCloseTo(shoeR.rotation.x - crankAngle, 4);
 
-        expectedAnkle.set(0, 0.068, -0.136).applyEuler(shoeR.rotation).add(shoeR.position);
+        expectedAnkle.set(0, 0.056, -0.106).applyEuler(shoeR.rotation).add(shoeR.position);
         expect(bodyAnkleR.position.distanceTo(expectedAnkle)).toBeLessThan(0.001);
         expect(sockAnkleR.position.distanceTo(expectedAnkle)).toBeLessThan(0.001);
       }
       expect(maxPitch - minPitch).toBeGreaterThan(0.5); // > 28.6° peak-to-peak dynamic cleat rotation
-      expect(pitchAtPower).toBeLessThan(0.08); // heel drops strongly on power drive
+      expect(pitchAtPower).toBeLessThan(0.12); // heel drops strongly on power drive
       expect(pitchAtRecovery).toBeGreaterThan(0.45); // toe points sharply down on backstroke
     }
 
     rig.dispose();
   });
 
-  it('transitions smoothly across all 5 Garage rider posture presets including off-bike stand', () => {
+  it('transitions smoothly across all 6 Garage rider posture presets including climb-stand and off-bike stand', () => {
     const loadout = resolveLoadout({
       bikeId: 'colnago-y1rs',
       wheelsetId: 'enve-ses-45',
@@ -736,16 +747,16 @@ describe('3D cyclist engine, kinematics & disposal', () => {
     const shoeL = rig.apparel!.shoes.getObjectByName('shoeLeft')!;
 
     const applyPreset = (
-      posture: 'cruise' | 'climb' | 'sprint' | 'tuck' | 'offbike',
+      posture: 'cruise' | 'climb' | 'climb-stand' | 'sprint' | 'tuck' | 'offbike',
       crankAngle: number = 0.6,
     ) => {
       rig.update(1.0, {
         crankAngle,
         wheelAngle: 0,
         cadenceRpm: posture === 'tuck' || posture === 'offbike' ? 0 : 88,
-        powerW: posture === 'sprint' ? 460 : posture === 'climb' ? 265 : 180,
+        powerW: posture === 'sprint' ? 760 : posture === 'climb-stand' ? 360 : posture === 'climb' ? 265 : 180,
         ftpW: 220,
-        gradePct: posture === 'tuck' ? -8.5 : posture === 'climb' ? 7.5 : 0,
+        gradePct: posture === 'tuck' ? -8.5 : posture === 'climb-stand' ? 10.5 : posture === 'climb' ? 7.5 : 0,
         leanRad: 0,
         drafting: false,
         elapsedTime: 0.5,
@@ -765,13 +776,18 @@ describe('3D cyclist engine, kinematics & disposal', () => {
 
     applyPreset('cruise');
     const cruiseHipY = torso.position.y;
+    const cruiseHipZ = torso.position.z;
     const cruisePitch = torso.rotation.x;
 
     applyPreset('climb');
     expect(torso.rotation.x).toBeLessThan(cruisePitch);
 
+    applyPreset('climb-stand');
+    expect(torso.position.y).toBeGreaterThan(cruiseHipY + 0.02);
+
     applyPreset('sprint');
-    expect(torso.position.y - cruiseHipY).toBeGreaterThan(0.06);
+    expect(torso.rotation.x - cruisePitch).toBeGreaterThan(0.12);
+    expect(torso.position.z - cruiseHipZ).toBeGreaterThan(0.18);
 
     applyPreset('tuck', Math.PI / 2);
     expect(torso.rotation.x - cruisePitch).toBeGreaterThan(0.08);
@@ -783,7 +799,7 @@ describe('3D cyclist engine, kinematics & disposal', () => {
     expect(shoeL.position.y).toBeLessThan(0.02);
     const headWorld = new THREE.Vector3();
     head.getWorldPosition(headWorld);
-    expect(headWorld.y).toBeGreaterThan(1.45);
+    expect(headWorld.y).toBeGreaterThan(1.38);
 
     rig.dispose();
   });

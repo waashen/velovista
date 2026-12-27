@@ -2,9 +2,12 @@ import type {
   ApparelCatalogItem,
   BikeCatalogItem,
   RiderLoadout,
+  RiderPostureMode,
+  RiderStyleProfile,
   WheelsetCatalogItem,
 } from '../types/ride';
 import { clamp } from '../utils/math';
+import { DEFAULT_RIDER_STYLE_ID, resolveRiderStyle } from './riderStyles';
 
 /**
  * Data-driven starter Garage catalog.
@@ -208,30 +211,35 @@ export const DEFAULT_LOADOUT: RiderLoadout = {
   bikeId: 'velo-sl8',
   wheelsetId: 'aero-60',
   apparelId: 'pro-raglan-navy',
+  styleId: DEFAULT_RIDER_STYLE_ID,
 };
 
 export function resolveLoadout(loadout: RiderLoadout): {
   bike: BikeCatalogItem;
   wheelset: WheelsetCatalogItem;
   apparel: ApparelCatalogItem;
+  style: RiderStyleProfile;
 } {
   const bike = BIKE_CATALOG.find((b) => b.id === loadout.bikeId) ?? BIKE_CATALOG[0];
   const wheelset =
     WHEELSET_CATALOG.find((w) => w.id === loadout.wheelsetId) ?? WHEELSET_CATALOG[0];
   const apparel =
     APPAREL_CATALOG.find((a) => a.id === loadout.apparelId) ?? APPAREL_CATALOG[0];
-  return { bike, wheelset, apparel };
+  const style = resolveRiderStyle(loadout.styleId);
+  return { bike, wheelset, apparel, style };
 }
 
 export function resolveLoadoutPhysics(loadout: RiderLoadout): {
   bikeWeightKg: number;
   baseCda: number;
   crr: number;
+  postureCdaOverrides?: Partial<Record<RiderPostureMode, number>>;
 } {
-  const { bike, wheelset } = resolveLoadout(loadout);
+  const { bike, wheelset, style } = resolveLoadout(loadout);
   return {
     bikeWeightKg: Math.round((bike.weightKg + (wheelset.weightKg - 1.45)) * 100) / 100,
-    baseCda: clamp(0.32 + bike.cdaDelta + wheelset.cdaDelta, 0.22, 0.42),
+    baseCda: clamp((0.32 + bike.cdaDelta + wheelset.cdaDelta) * style.cdaModifier, 0.18, 0.42),
     crr: wheelset.crr,
+    postureCdaOverrides: style.postureCdaOverrides,
   };
 }

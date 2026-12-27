@@ -3,10 +3,12 @@ import type {
   ApparelCatalogItem,
   BikeCatalogItem,
   GhostVisualStyle,
+  RiderStyleProfile,
   WheelsetCatalogItem,
 } from '../../types/ride';
+import type { RiderPose } from '../../core/dynamics/riderPose';
 
-export type RiderPosturePreset = 'auto' | 'cruise' | 'climb' | 'sprint' | 'tuck' | 'offbike';
+export type RiderPosturePreset = 'auto' | 'cruise' | 'climb' | 'climb-stand' | 'sprint' | 'tuck' | 'offbike';
 
 export interface CyclistRigUpdateState {
   crankAngle: number;
@@ -38,6 +40,7 @@ export interface CyclistRig3D {
   body?: THREE.Group;
   apparel?: CyclistApparelGroups;
   update(dt: number, state: CyclistRigUpdateState): void;
+  getLastPose?: () => RiderPose | null;
   dispose(): void;
 }
 
@@ -50,6 +53,7 @@ export interface CreateCyclistRigOptions {
   bike?: BikeCatalogItem;
   wheelset?: WheelsetCatalogItem;
   apparel?: ApparelCatalogItem;
+  style?: RiderStyleProfile;
 }
 
 export interface CyclistMaterials {

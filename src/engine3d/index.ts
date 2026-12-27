@@ -6,6 +6,14 @@ export {
 } from './core/webGlUtils';
 
 export { solveLegIK, solveArmIK } from './kinematics/ikSolver';
+export {
+  solveRiderPose,
+  createRiderPoseBlendState,
+  type RiderPose,
+  type RiderJointAngles,
+  type RiderPoseBlendState,
+  type RiderPoseInput,
+} from '../core/dynamics/riderPose';
 
 export { createHoloReplayMaterial } from './shaders/holoReplayMaterial';
 
@@ -22,6 +30,8 @@ export {
   buildCyclistThighGeometry,
   buildCyclistCalfGeometry,
   buildCyclistUpperArmGeometry,
+  buildCyclistClavicleGeometry,
+  buildCyclistNeckGeometry,
   buildCyclistForearmGeometry,
   buildAnatomicalFootGeometry,
   buildRoadShoeShellGeometry,

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { ApparelCatalogItem } from '../../types/ride';
-import { buildAeroTubeSegment } from './meshPrimitives';
+import { buildAeroTubeSegment, buildCyclistNeckGeometry } from './meshPrimitives';
 import { UCI_RAINBOW_COLORS, type CyclistMaterials } from './types';
 
 function gauss(x: number, center: number, sigma: number): number {
@@ -435,6 +435,7 @@ export interface SeparatedHeadGear {
   headAnchor: THREE.Group;
   headBodyGroup: THREE.Group;
   neckMesh: THREE.Mesh;
+  neckBaseJoint: THREE.Mesh;
   helmetGroup: THREE.Group;
   eyewearGroup: THREE.Group;
 }
@@ -471,11 +472,14 @@ export function buildSeparatedHeadGear(
   headBodyGroup.name = 'bodyHead';
   headAnchor.add(headBodyGroup);
 
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.051, 0.118, 16), skinMat);
-  neck.position.set(0, -0.048, -0.042);
-  neck.rotation.x = 0.62;
+  const neck = new THREE.Mesh(buildCyclistNeckGeometry(), headSkinMat);
+  neck.name = 'bodyNeck';
   neck.castShadow = castShadow;
-  headBodyGroup.add(neck);
+
+  const neckBaseJoint = new THREE.Mesh(new THREE.SphereGeometry(0.044, 14, 12), skinMat);
+  neckBaseJoint.name = 'bodyNeckBase';
+  neckBaseJoint.scale.set(1.06, 0.92, 1.0);
+  neckBaseJoint.castShadow = castShadow;
 
   const headMesh = new THREE.Mesh(buildSculptedHeadGeometry(), headSkinMat);
   headMesh.name = 'riderHead';
@@ -736,7 +740,7 @@ export function buildSeparatedHeadGear(
     );
   }
 
-  return { headAnchor, headBodyGroup, neckMesh: neck, helmetGroup, eyewearGroup };
+  return { headAnchor, headBodyGroup, neckMesh: neck, neckBaseJoint, helmetGroup, eyewearGroup };
 }
 
 /** Convenience wrapper returning the unified `headAnchor` group. */

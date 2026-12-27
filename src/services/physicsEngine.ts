@@ -23,8 +23,10 @@ export function computePostureCdaMultiplier(posture: RiderPostureMode = 'cruise'
       return 0.78;
     case 'climb':
       return 1.08;
+    case 'climb-stand':
+      return 1.22;
     case 'sprint':
-      return 1.18;
+      return 1.06;
     case 'cruise':
     default:
       return 1.0;
@@ -42,7 +44,10 @@ export function inferRiderPosture(params: {
   if (params.powerW < 40 && params.gradePct <= -3 && params.speedKmh >= 42) {
     return 'tuck';
   }
-  if (params.powerW >= ftp * 1.45 && params.cadenceRpm >= 70) {
+  if (params.gradePct >= 7.5 && params.cadenceRpm >= 42 && params.powerW >= ftp * 1.15) {
+    return 'climb-stand';
+  }
+  if (params.powerW >= ftp * 1.45 && params.cadenceRpm >= 70 && params.gradePct < 7.5) {
     return 'sprint';
   }
   if (params.gradePct >= 6 && params.cadenceRpm > 0 && params.cadenceRpm < 76) {
@@ -66,6 +71,7 @@ export interface BikePhysicsInput {
   crr?: number;
   elevationM?: number;
   posture?: RiderPostureMode;
+  postureCdaOverrides?: Partial<Record<RiderPostureMode, number>>;
 }
 
 export interface BikePhysicsOutput {
@@ -92,7 +98,9 @@ export function stepBikePhysics(
 
   const v = Math.max(0, state.speedMps);
   const rho = computeAirDensity(input.elevationM ?? 0);
-  const postureMult = computePostureCdaMultiplier(input.posture ?? 'cruise');
+  const postureKey = input.posture ?? 'cruise';
+  const postureMult =
+    input.postureCdaOverrides?.[postureKey] ?? computePostureCdaMultiplier(postureKey);
   const draftMult = input.draftingBonus ? 0.72 : 1;
   const effectiveCda = (input.cda ?? DEFAULT_CDA) * postureMult * draftMult;
   const crr = input.crr ?? DEFAULT_CRR;

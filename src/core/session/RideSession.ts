@@ -466,7 +466,12 @@ export class RideSession {
   private stepPhysicsChunk(
     dt: number,
     input: RideSessionTickInput,
-    loadoutPhys: { bikeWeightKg: number; baseCda: number; crr: number },
+    loadoutPhys: {
+      bikeWeightKg: number;
+      baseCda: number;
+      crr: number;
+      postureCdaOverrides?: Partial<Record<import('../../types/ride').RiderPostureMode, number>>;
+    },
     livePowerW: number,
     liveCadenceRpm: number,
     nowMs: number,
@@ -543,6 +548,7 @@ export class RideSession {
         crr: loadoutPhys.crr,
         elevationM: here.elevationM,
         posture,
+        postureCdaOverrides: loadoutPhys.postureCdaOverrides,
         draftingBonus: isDrafting,
       },
       dt,

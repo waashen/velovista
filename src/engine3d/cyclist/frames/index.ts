@@ -148,10 +148,12 @@ export function buildFrameCockpit(
   vBB: THREE.Vector3,
   frameStyle: BikeFrameStyle = 'aero',
   anchors?: FrameAnchors,
+  crankLengthM: number = 0.172,
+  saddleCompY: number = 0,
 ): { crankGroup: THREE.Group; pedalR: THREE.Mesh; pedalL: THREE.Mesh } {
   const { isHolo, darkPartMat, rearCarbonMat, tailLightMat, spokeMat, castShadow } = materials;
 
-  // Sculpted pro racing saddle placed properly atop the seatpost (y = 0.884m)
+  // Sculpted pro racing saddle placed properly atop the seatpost (synced with style saddleCompY)
   const saddleMat = isHolo
     ? darkPartMat
     : new THREE.MeshStandardMaterial({
@@ -161,15 +163,15 @@ export function buildFrameCockpit(
       });
   const saddle = new THREE.Mesh(buildRacingSaddleGeometry(), saddleMat);
   saddle.name = 'bikeSaddle';
-  saddle.position.set(0, 0.884, 0);
+  saddle.position.set(0, 0.884 + saddleCompY, 0);
   saddle.castShadow = castShadow;
   target.add(saddle);
 
   for (const s of [-1, 1]) {
     target.add(
       buildTubeSegment(
-        new THREE.Vector3(s * 0.022, 0.874, -0.305),
-        new THREE.Vector3(s * 0.022, 0.864, -0.18),
+        new THREE.Vector3(s * 0.022, 0.874 + saddleCompY, -0.305),
+        new THREE.Vector3(s * 0.022, 0.864 + saddleCompY, -0.18),
         0.0038,
         0.0038,
         spokeMat,
@@ -179,7 +181,7 @@ export function buildFrameCockpit(
     );
   }
   const seatClamp = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.022, 0.044), darkPartMat);
-  seatClamp.position.set(0, 0.866, -0.246);
+  seatClamp.position.set(0, 0.866 + saddleCompY, -0.246);
   target.add(seatClamp);
 
   // Varia-style radar taillight on rear of seatpost
@@ -246,25 +248,25 @@ export function buildFrameCockpit(
   crankGroup.add(innerRing);
 
   // Crank arms aligned along Y so crankGroup.rotation.x moves top (+Y) forward (+Z) then DOWN (-Y)
-  const crankArmGeo = new THREE.BoxGeometry(0.014, 0.172, 0.026);
+  const crankArmGeo = new THREE.BoxGeometry(0.014, crankLengthM, 0.026);
   const pedalSpindleGeo = new THREE.BoxGeometry(0.075, 0.018, 0.05);
 
   const crankR = new THREE.Mesh(crankArmGeo, darkPartMat);
-  crankR.position.set(-0.072, 0.086, 0); // straight UP at crankAngle = 0
+  crankR.position.set(-0.072, crankLengthM * 0.5, 0); // straight UP at crankAngle = 0
   crankGroup.add(crankR);
 
   const pedalR = new THREE.Mesh(pedalSpindleGeo, spokeMat);
   pedalR.name = 'pedalRight';
-  pedalR.position.set(-0.115, 0.172, 0);
+  pedalR.position.set(-0.115, crankLengthM, 0);
   crankGroup.add(pedalR);
 
   const crankL = new THREE.Mesh(crankArmGeo, darkPartMat);
-  crankL.position.set(0.072, -0.086, 0); // straight DOWN at crankAngle = 0
+  crankL.position.set(0.072, -crankLengthM * 0.5, 0); // straight DOWN at crankAngle = 0
   crankGroup.add(crankL);
 
   const pedalL = new THREE.Mesh(pedalSpindleGeo, spokeMat);
   pedalL.name = 'pedalLeft';
-  pedalL.position.set(0.115, -0.172, 0);
+  pedalL.position.set(0.115, -crankLengthM, 0);
   crankGroup.add(pedalL);
 
   return { crankGroup, pedalR, pedalL };

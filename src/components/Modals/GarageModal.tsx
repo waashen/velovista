@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { Bike, Check, CircleDot, Shirt } from 'lucide-react';
+import { Activity, Bike, Check, CircleDot, Shirt } from 'lucide-react';
 import type { RiderLoadout, UnitSystem } from '../../types/ride';
 import { formatWeight } from '../../utils/units';
 import {
@@ -9,6 +9,7 @@ import {
   WHEELSET_CATALOG,
   resolveLoadout,
 } from '../../data/garageCatalog';
+import { RIDER_STYLE_CATALOG } from '../../data/riderStyles';
 import {
   WHEEL_OUTER_RADIUS_M,
   createConfiguredRenderer,
@@ -16,6 +17,7 @@ import {
   disposeObject3D,
   teardownRenderer,
   type CyclistRig3D,
+  type RiderJointAngles,
   type RiderPosturePreset,
 } from '../../engine3d';
 import { ModalShell } from './ModalShell';
@@ -29,15 +31,16 @@ interface GarageModalProps {
   unitSystem?: UnitSystem;
 }
 
-type GarageTab = 'bikes' | 'wheels' | 'apparel';
+type GarageTab = 'bikes' | 'wheels' | 'apparel' | 'style';
 type GaragePosture = Exclude<RiderPosturePreset, 'auto'>;
 
 const POSTURE_OPTIONS: Array<{ id: GaragePosture; label: string }> = [
   { id: 'cruise', label: 'Cruise' },
   { id: 'climb', label: 'Climb' },
+  { id: 'climb-stand', label: 'Stand' },
   { id: 'sprint', label: 'Sprint' },
   { id: 'tuck', label: 'Aero Tuck' },
-  { id: 'offbike', label: 'Stand' },
+  { id: 'offbike', label: 'Off-Bike' },
 ];
 
 const POSTURE_TELEMETRY: Record<
@@ -46,7 +49,8 @@ const POSTURE_TELEMETRY: Record<
 > = {
   cruise: { cadenceRpm: 82, powerW: 180, gradePct: 0, wheelSpeedMps: 2.4 },
   climb: { cadenceRpm: 74, powerW: 265, gradePct: 7.5, wheelSpeedMps: 1.9 },
-  sprint: { cadenceRpm: 96, powerW: 460, gradePct: 9.5, wheelSpeedMps: 3.4 },
+  'climb-stand': { cadenceRpm: 72, powerW: 340, gradePct: 10.5, wheelSpeedMps: 2.2 },
+  sprint: { cadenceRpm: 112, powerW: 780, gradePct: 0, wheelSpeedMps: 5.2 },
   tuck: { cadenceRpm: 0, powerW: 0, gradePct: -8.5, wheelSpeedMps: 6.5 },
   offbike: { cadenceRpm: 0, powerW: 110, gradePct: 0, wheelSpeedMps: 0 },
 };
@@ -65,6 +69,7 @@ export function GarageModal({
 }: GarageModalProps) {
   const [tab, setTab] = useState<GarageTab>('bikes');
   const [posture, setPosture] = useState<GaragePosture>('cruise');
+  const [liveAngles, setLiveAngles] = useState<RiderJointAngles | null>(null);
   const postureRef = useRef<GaragePosture>('cruise');
   postureRef.current = posture;
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -138,6 +143,7 @@ export function GarageModal({
       bike: resolved.bike,
       wheelset: resolved.wheelset,
       apparel: resolved.apparel,
+      style: resolved.style,
     });
     scene.add(rig.root);
     rigRef.current = rig;
@@ -179,7 +185,7 @@ export function GarageModal({
       }
       wheel += (spec.wheelSpeedMps / WHEEL_OUTER_RADIUS_M) * dt;
 
-      const targetLookY = activePosture === 'offbike' || activePosture === 'sprint' ? 0.86 : 0.76;
+      const targetLookY = activePosture === 'offbike' || activePosture === 'climb-stand' ? 0.84 : 0.76;
       lookAtY += (targetLookY - lookAtY) * Math.min(1, dt * 5);
       camera.lookAt(0, lookAtY, 0);
 
@@ -229,6 +235,7 @@ export function GarageModal({
       bike: resolved.bike,
       wheelset: resolved.wheelset,
       apparel: resolved.apparel,
+      style: resolved.style,
     });
     const activePosture = postureRef.current;
     const spec = POSTURE_TELEMETRY[activePosture];
@@ -247,9 +254,21 @@ export function GarageModal({
     nextRig.root.rotation.y = yawRef.current;
     scene.add(nextRig.root);
     rigRef.current = nextRig;
-  }, [open, loadout.bikeId, loadout.wheelsetId, loadout.apparelId]);
+    setLiveAngles(nextRig.getLastPose?.()?.jointAngles ?? null);
+  }, [open, loadout.bikeId, loadout.wheelsetId, loadout.apparelId, loadout.styleId]);
+
+  // Sample live joint angles cleanly at ~8 Hz while Garage is open
+  useEffect(() => {
+    if (!open) return;
+    const timer = setInterval(() => {
+      const angles = rigRef.current?.getLastPose?.()?.jointAngles;
+      if (angles) setLiveAngles(angles);
+    }, 125);
+    return () => clearInterval(timer);
+  }, [open]);
 
   const resolved = resolveLoadout(loadout);
+  const activePhoto = resolved.style.proPhotos[0];
 
   return (
     <ModalShell
@@ -268,27 +287,53 @@ export function GarageModal({
 
       <div className="garage-layout">
         <div className="garage-preview-card">
-          <div
-            ref={stageRef}
-            className="garage-preview-stage"
-            onPointerDown={(e) => {
-              draggingRef.current = true;
-              lastXRef.current = e.clientX;
-              e.currentTarget.setPointerCapture(e.pointerId);
-            }}
-            onPointerMove={(e) => {
-              if (!draggingRef.current) return;
-              const dx = e.clientX - lastXRef.current;
-              lastXRef.current = e.clientX;
-              yawRef.current += dx * 0.012;
-            }}
-            onPointerUp={() => {
-              draggingRef.current = false;
-            }}
-            onPointerCancel={() => {
-              draggingRef.current = false;
-            }}
-          />
+          <div className="garage-stage-wrap">
+            <div
+              ref={stageRef}
+              className="garage-preview-stage"
+              onPointerDown={(e) => {
+                draggingRef.current = true;
+                lastXRef.current = e.clientX;
+                e.currentTarget.setPointerCapture(e.pointerId);
+              }}
+              onPointerMove={(e) => {
+                if (!draggingRef.current) return;
+                const dx = e.clientX - lastXRef.current;
+                lastXRef.current = e.clientX;
+                yawRef.current += dx * 0.012;
+              }}
+              onPointerUp={() => {
+                draggingRef.current = false;
+              }}
+              onPointerCancel={() => {
+                draggingRef.current = false;
+              }}
+            />
+            {activePhoto && (
+              <div
+                className="garage-stage-portrait"
+                title={`${activePhoto.name} — ${activePhoto.credit}`}
+              >
+                <img
+                  key={activePhoto.imageUrl}
+                  src={activePhoto.imageUrl}
+                  alt={activePhoto.name}
+                  width={44}
+                  height={44}
+                  onError={(e) => {
+                    const img = e.currentTarget;
+                    if (img.dataset.fallbackApplied) return;
+                    img.dataset.fallbackApplied = '1';
+                    img.src = resolved.style.avatarUrl;
+                  }}
+                />
+                <div className="garage-stage-portrait-meta">
+                  <strong>{activePhoto.name}</strong>
+                  <span>{resolved.style.name}</span>
+                </div>
+              </div>
+            )}
+          </div>
           <div className="garage-posture-bar" role="group" aria-label="Rider posture">
             {POSTURE_OPTIONS.map((opt) => (
               <button
@@ -308,7 +353,31 @@ export function GarageModal({
             <span>{resolved.wheelset.name}</span>
             <span>•</span>
             <span>{resolved.apparel.name}</span>
+            <span>•</span>
+            <span>{resolved.style.name}</span>
           </div>
+          {liveAngles && (
+            <div className="garage-angles-strip mono" aria-label="Live biomechanical joint angles">
+              <span>
+                Torso <strong>{liveAngles.torsoAngleDeg.toFixed(0)}°</strong>
+              </span>
+              <span>
+                Elbow <strong>{liveAngles.elbowAngleDeg.toFixed(0)}°</strong>
+              </span>
+              <span>
+                Hip <strong>{liveAngles.hipAngleDeg.toFixed(0)}°</strong>
+              </span>
+              <span>
+                Knee <strong>{liveAngles.kneeExtensionDeg.toFixed(0)}°</strong>
+              </span>
+              <span>
+                Foot <strong>{liveAngles.footPitchDeg.toFixed(0)}°</strong>
+              </span>
+              <span>
+                Cranks <strong>{Math.round(resolved.style.crankLengthM * 10000) / 10}mm</strong>
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="garage-catalog-col">
@@ -330,6 +399,12 @@ export function GarageModal({
               onClick={() => setTab('apparel')}
             >
               <Shirt size={14} /> Apparel
+            </button>
+            <button
+              className={`tab-btn ${tab === 'style' ? 'active' : ''}`}
+              onClick={() => setTab('style')}
+            >
+              <Activity size={14} /> Style
             </button>
           </div>
 
@@ -424,6 +499,61 @@ export function GarageModal({
                         <span className="garage-badge">{item.badge}</span>
                       </div>
                       <span className="garage-item-sub">{item.tagline}</span>
+                    </div>
+                    {selected && <Check size={16} className="text-sky" />}
+                  </button>
+                );
+              })}
+
+            {tab === 'style' &&
+              RIDER_STYLE_CATALOG.map((item) => {
+                const selected = resolved.style.id === item.id;
+                const photo = item.proPhotos[0];
+                return (
+                  <button
+                    key={item.id}
+                    className={`garage-item-card ${selected ? 'selected' : ''}`}
+                    onClick={() => onChangeLoadout({ ...loadout, styleId: item.id })}
+                  >
+                    <div className="garage-style-media">
+                      {photo ? (
+                        <img
+                          className="garage-style-photo"
+                          src={photo.imageUrl}
+                          alt={`${photo.name} — ${item.name}`}
+                          title={`${photo.name} — ${photo.credit}`}
+                          width={54}
+                          height={54}
+                          loading="lazy"
+                          onError={(e) => {
+                            const img = e.currentTarget;
+                            if (img.dataset.fallbackApplied) return;
+                            img.dataset.fallbackApplied = '1';
+                            img.src = item.avatarUrl;
+                          }}
+                        />
+                      ) : null}
+                      <img
+                        className="garage-style-avatar-mini"
+                        src={item.avatarUrl}
+                        alt={`${item.name} posture profile`}
+                        width={54}
+                        height={34}
+                        loading="lazy"
+                      />
+                    </div>
+                    <div className="garage-item-body">
+                      <div className="garage-item-top">
+                        <strong>{item.name}</strong>
+                        <span className="garage-badge">{item.badge}</span>
+                      </div>
+                      <span className="garage-style-pros">Ref: {item.referencePros}</span>
+                      <span className="garage-item-sub">{item.tagline}</span>
+                      <div className="garage-style-traits">
+                        <span className="garage-trait-chip">{item.summaryTraits.hip}</span>
+                        <span className="garage-trait-chip">{item.summaryTraits.arms}</span>
+                        <span className="garage-trait-chip">{item.summaryTraits.ankle}</span>
+                      </div>
                     </div>
                     {selected && <Check size={16} className="text-sky" />}
                   </button>

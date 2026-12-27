@@ -35,6 +35,7 @@ function velovistaSwPrecache(): Plugin {
       }
       for (const file of collectRelativeFiles(outDir, 'assets')) urls.add(file);
       for (const file of collectRelativeFiles(outDir, 'icons')) urls.add(file);
+      for (const file of collectRelativeFiles(outDir, 'images')) urls.add(file);
 
       const sortedUrls = [...urls].sort();
       const hash = createHash('sha256')
