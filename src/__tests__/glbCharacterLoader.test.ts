@@ -7,9 +7,11 @@ import { createCyclistRig3D } from '../engine3d/cyclist/createCyclistRig3D';
 import {
   classifyGlbApparelMaterial,
   createGlbApparelController,
+  enhanceGlbMaterials,
   exportCyclistRigToGlb,
   loadGlbCharacter,
 } from '../engine3d/cyclist/glbCharacterLoader';
+import { ensureMetricBoxUvs } from '../engine3d/textures/pbrMicroTextures';
 import {
   createGlbHumanoidDriver,
   mapHumanoidBones,
@@ -1240,5 +1242,117 @@ describe('GLB humanoid character loader, retargeting & exporter', () => {
       expect(degR, `${posture} DEF-clavicle_R delta`).toBeLessThan(35);
       expect(degL, `${posture} DEF-clavicle_L delta`).toBeLessThan(35);
     }
+  });
+
+  it('generates/repairs metric box UVs while preserving valid UV layouts', () => {
+    // 1. UV-less geometry gets generated box UVs
+    const noUvGeo = new THREE.BoxGeometry(0.1, 0.2, 0.3);
+    noUvGeo.deleteAttribute('uv');
+    expect(noUvGeo.attributes.uv).toBeUndefined();
+    expect(ensureMetricBoxUvs(noUvGeo, 0.05)).toBe(true);
+    expect(noUvGeo.attributes.uv).toBeDefined();
+    expect(noUvGeo.attributes.uv.count).toBe(noUvGeo.attributes.position.count);
+
+    // 2. Collapsed v=0 UV geometry gets repaired
+    const collapsedGeo = new THREE.BoxGeometry(0.1, 0.2, 0.3);
+    const colUv = collapsedGeo.attributes.uv as THREE.BufferAttribute;
+    for (let i = 0; i < colUv.count; i++) colUv.setXY(i, 0.5, 0);
+    expect(ensureMetricBoxUvs(collapsedGeo, 0.05)).toBe(true);
+    const repairedUv = collapsedGeo.attributes.uv as THREE.BufferAttribute;
+    let minV = Infinity;
+    let maxV = -Infinity;
+    for (let i = 0; i < repairedUv.count; i++) {
+      const v = repairedUv.getY(i);
+      if (v < minV) minV = v;
+      if (v > maxV) maxV = v;
+    }
+    expect(maxV - minV).toBeGreaterThan(0.5);
+
+    // 3. Valid UV geometry is left untouched
+    const validGeo = new THREE.BoxGeometry(0.1, 0.2, 0.3);
+    const origFirstU = validGeo.attributes.uv.getX(0);
+    expect(ensureMetricBoxUvs(validGeo, 0.05)).toBe(false);
+    expect(validGeo.attributes.uv.getX(0)).toBe(origFirstU);
+
+    noUvGeo.dispose();
+    collapsedGeo.dispose();
+    validGeo.dispose();
+  });
+
+  it('enhances GLB material PBR properties while preserving Mat_Face maps and 8-zone apparel recoloring', () => {
+    const group = new THREE.Group();
+    const dummyTex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+    const makeMesh = (name: string, matOpts: THREE.MeshStandardMaterialParameters) => {
+      const geo = new THREE.BoxGeometry(0.1, 0.1, 0.1);
+      geo.deleteAttribute('uv');
+      const mat = new THREE.MeshStandardMaterial({ name, ...matOpts });
+      const mesh = new THREE.Mesh(geo, mat);
+      group.add(mesh);
+      return { mesh, mat, geo };
+    };
+
+    const jerseyMain = makeMesh('Mat_Jersey_Alpecin_Denim', { color: 0x1b3152 });
+    const jerseyStripe = makeMesh('Mat_Jersey_Crimson', { color: 0xd62839 });
+    const jerseyWhite = makeMesh('Mat_Jersey_White', { color: 0xf4f6fa });
+    const bibs = makeMesh('Mat_BibShorts', { color: 0x11151e });
+    const socks = makeMesh('Mat_Socks', { color: 0xf4f6fa });
+    const shoeUpper = makeMesh('Mat_Shoe_Upper', { color: 0xf6f8fc });
+    const helmetShell = makeMesh('Mat_Helmet_Shell', { color: 0xf7f9fc });
+    const eyewearLens = makeMesh('Mat_Eyewear_Lens_PrizmRuby', { color: 0xe05224 });
+    const skin = makeMesh('Mat_Skin', { color: 0xce936d });
+    const sole = makeMesh('Mat_Shoe_Sole', { color: 0x121620 });
+    const boa = makeMesh('Mat_Shoe_BOA_Silver', { color: 0xc8d0dc });
+    const face = makeMesh('Mat_Face', { color: 0xffffff, map: dummyTex });
+
+    const count = enhanceGlbMaterials(group);
+    expect(count).toBe(12);
+
+    // Cloth/skin/carbon meshes received repaired UVs while mat.map remains unset for recoloring
+    expect(jerseyMain.geo.attributes.uv).toBeDefined();
+    expect(jerseyMain.mat.map).toBeNull();
+    expect(jerseyMain.mat.roughness).toBeCloseTo(0.92, 2);
+    expect(jerseyMain.mat.envMapIntensity).toBeCloseTo(0.15, 2);
+    expect(bibs.mat.roughness).toBeCloseTo(0.92, 2);
+    expect(skin.mat.roughness).toBeCloseTo(0.72, 2);
+    expect(sole.mat.roughness).toBeCloseTo(0.42, 2);
+    expect(sole.mat.envMapIntensity).toBeCloseTo(1.45, 2);
+    expect(helmetShell.mat.roughness).toBeCloseTo(0.18, 2);
+    expect(helmetShell.mat.envMapIntensity).toBeCloseTo(1.65, 2);
+    expect(shoeUpper.mat.roughness).toBeCloseTo(0.34, 2);
+    expect(eyewearLens.mat.roughness).toBeCloseTo(0.05, 2);
+    expect(eyewearLens.mat.metalness).toBeCloseTo(0.85, 2);
+    expect(eyewearLens.mat.envMapIntensity).toBeCloseTo(2.2, 2);
+    expect(boa.mat.metalness).toBeCloseTo(0.9, 2);
+    expect(boa.mat.envMapIntensity).toBeCloseTo(1.8, 2);
+
+    // Pre-authored Mat_Face texture preserved untouched
+    expect(face.mat.map).toBe(dummyTex);
+    expect(face.mat.envMapIntensity).toBeCloseTo(0.25, 2);
+
+    // Live 8-zone Apparel recoloring continues to detect and recolor all 8 slots
+    const ctrl = createGlbApparelController(group);
+    expect(ctrl.slotCount).toBe(8);
+    expect(ctrl.apply(APPAREL_CATALOG[0])).toBe(8);
+    expect(jerseyMain.mat.color.getHex()).toBe(APPAREL_CATALOG[0].jerseyHex);
+    expect(face.mat.color.getHex()).toBe(0xffffff);
+
+    for (const item of [
+      jerseyMain,
+      jerseyStripe,
+      jerseyWhite,
+      bibs,
+      socks,
+      shoeUpper,
+      helmetShell,
+      eyewearLens,
+      skin,
+      sole,
+      boa,
+      face,
+    ]) {
+      item.geo.dispose();
+      item.mat.dispose();
+    }
+    dummyTex.dispose();
   });
 });

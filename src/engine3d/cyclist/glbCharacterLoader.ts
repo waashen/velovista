@@ -3,6 +3,7 @@ import type { RiderPose } from '../../core/dynamics/riderPose';
 import type { ApparelCatalogItem } from '../../types/ride';
 import { disposeObject3D } from '../core/disposeObject3D';
 import { createHoloReplayMaterial } from '../shaders/holoReplayMaterial';
+import { ensureMetricBoxUvs, getPbrMicroMaps } from '../textures/pbrMicroTextures';
 import {
   createGlbHumanoidDriver,
   type GlbMappingReport,
@@ -159,6 +160,112 @@ export function createGlbApparelController(root: THREE.Object3D): GlbApparelCont
   };
 }
 
+/**
+ * Upgrades non-textured `.glb` material zones with procedural micro-detail normal/roughness
+ * maps, metric box UVs, and tuned IBL `envMapIntensity` while preserving existing baked
+ * PBR maps (such as `Mat_Face`) and keeping live 8-zone Apparel recoloring intact (`mat.map` untouched).
+ */
+export function enhanceGlbMaterials(root: THREE.Object3D): number {
+  const lycraMaps = getPbrMicroMaps('lycra');
+  const carbonMaps = getPbrMicroMaps('carbon');
+  const skinMaps = getPbrMicroMaps('skin');
+  const enhanced = new Set<THREE.Material>();
+
+  root.traverse((child) => {
+    if (!(child instanceof THREE.Mesh)) return;
+    const mats = Array.isArray(child.material) ? child.material : [child.material];
+
+    for (const mat of mats) {
+      if (!(mat instanceof THREE.MeshStandardMaterial)) continue;
+      if (enhanced.has(mat)) continue;
+
+      // Preserve pre-authored PBR textures (e.g., 1024×1024 Mat_Face Albedo/Normal/Roughness)
+      if (mat.map || mat.normalMap) {
+        mat.envMapIntensity = 0.25;
+        mat.needsUpdate = true;
+        enhanced.add(mat);
+        continue;
+      }
+
+      const n = mat.name.trim().toLowerCase();
+      if (!n) continue;
+
+      if (
+        n.includes('jersey') ||
+        n.includes('bib') ||
+        n.includes('short') ||
+        n.includes('sock')
+      ) {
+        ensureMetricBoxUvs(child.geometry, 0.055);
+        if (lycraMaps) {
+          mat.normalMap = lycraMaps.normalMap;
+          mat.normalScale.set(0.32, 0.32);
+          mat.roughnessMap = lycraMaps.roughnessMap;
+        }
+        mat.roughness = 0.92;
+        mat.metalness = 0.0;
+        mat.envMapIntensity = 0.15;
+      } else if (n.includes('skin')) {
+        ensureMetricBoxUvs(child.geometry, 0.075);
+        if (skinMaps) {
+          mat.normalMap = skinMaps.normalMap;
+          mat.normalScale.set(0.22, 0.22);
+          mat.roughnessMap = skinMaps.roughnessMap;
+        }
+        mat.roughness = 0.72;
+        mat.metalness = 0.0;
+        mat.envMapIntensity = 0.22;
+      } else if (
+        n.includes('sole') ||
+        n.includes('helmet_dark') ||
+        n.includes('helmet_accent')
+      ) {
+        ensureMetricBoxUvs(child.geometry, 0.04);
+        if (carbonMaps) {
+          mat.normalMap = carbonMaps.normalMap;
+          mat.normalScale.set(0.42, 0.42);
+          mat.roughnessMap = carbonMaps.roughnessMap;
+        }
+        mat.roughness = 0.42;
+        mat.metalness = 0.22;
+        mat.envMapIntensity = 1.45;
+      } else if (
+        n.includes('helmet') &&
+        !n.includes('dark') &&
+        !n.includes('accent') &&
+        !n.includes('pad') &&
+        !n.includes('vent')
+      ) {
+        mat.roughness = 0.18;
+        mat.metalness = 0.08;
+        mat.envMapIntensity = 1.65;
+      } else if (n.includes('shoe') && !n.includes('sole') && !n.includes('boa')) {
+        mat.roughness = 0.34;
+        mat.metalness = 0.06;
+        mat.envMapIntensity = 0.85;
+      } else if (
+        n.includes('visor') ||
+        ((n.includes('eyewear') || n.includes('sunglass')) && n.includes('lens'))
+      ) {
+        mat.roughness = 0.05;
+        mat.metalness = 0.85;
+        mat.envMapIntensity = 2.2;
+      } else if (n.includes('boa') || n.includes('silver') || n.includes('dial')) {
+        mat.roughness = 0.18;
+        mat.metalness = 0.9;
+        mat.envMapIntensity = 1.8;
+      } else {
+        continue;
+      }
+
+      mat.needsUpdate = true;
+      enhanced.add(mat);
+    }
+  });
+
+  return enhanced.size;
+}
+
 export interface LoadedGlbCharacter {
   root: THREE.Group;
   report: GlbMappingReport;
@@ -237,6 +344,9 @@ export async function loadGlbCharacter(
     }
   });
 
+  if (!isHolo) {
+    enhanceGlbMaterials(model);
+  }
   const apparelController = isHolo ? null : createGlbApparelController(model);
   if (apparelController && apparel) {
     apparelController.apply(apparel);

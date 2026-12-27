@@ -1,6 +1,7 @@
 export { disposeObject3D } from './core/disposeObject3D';
 export {
   createConfiguredRenderer,
+  createStudioEnvironment,
   teardownRenderer,
   type ConfiguredRendererOptions,
 } from './core/webGlUtils';
@@ -19,6 +20,12 @@ export { createHoloReplayMaterial } from './shaders/holoReplayMaterial';
 
 export { WHEEL_OUTER_RADIUS_M, getWheelTireTexture } from './textures/tireTextures';
 export { getLensEnvMap } from './textures/lensEnvTexture';
+export {
+  ensureMetricBoxUvs,
+  getPbrMicroMaps,
+  type PbrMicroMapSet,
+  type PbrMicroMaterialKind,
+} from './textures/pbrMicroTextures';
 
 export { createCyclistRig3D } from './cyclist/createCyclistRig3D';
 export { loadCustomGlbRig, type LoadCustomGlbOptions } from './cyclist/glbRigLoader';

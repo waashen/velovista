@@ -21,6 +21,7 @@ import {
   WHEEL_OUTER_RADIUS_M,
   createConfiguredRenderer,
   createCyclistRig3D,
+  createStudioEnvironment,
   disposeObject3D,
   loadGlbCharacter,
   teardownRenderer,
@@ -137,8 +138,8 @@ export function GarageModal({
       renderer = createConfiguredRenderer({
         antialias: true,
         alpha: true,
-        shadowMapSize: 512,
-        toneMappingExposure: 1.15,
+        shadowMapSize: 1024,
+        toneMappingExposure: 1.08,
       });
     } catch {
       return;
@@ -153,29 +154,74 @@ export function GarageModal({
     const scene = new THREE.Scene();
     sceneRef.current = scene;
 
+    // Studio PMREM Image-Based Lighting tuned for rich dark matte contrast + crisp glossy highlights
+    const studioEnv = createStudioEnvironment(renderer, 0.04);
+    scene.environment = studioEnv.envMap;
+    scene.environmentIntensity = 0.28;
+
     const camera = new THREE.PerspectiveCamera(36, w / Math.max(1, h), 0.1, 40);
     camera.position.set(0, 1.32, 3.65);
     camera.lookAt(0, 0.76, 0);
 
-    // Showroom studio lighting
-    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 1.25));
-    const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
+    // Balanced showroom studio lighting with crisp directional contrast
+    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x0f172a, 0.55));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.95);
     keyLight.position.set(4, 6, 4);
     keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(512, 512);
+    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.bias = -0.0005;
+    keyLight.shadow.camera.near = 1;
+    keyLight.shadow.camera.far = 16;
+    keyLight.shadow.camera.left = -1.6;
+    keyLight.shadow.camera.right = 1.6;
+    keyLight.shadow.camera.top = 1.8;
+    keyLight.shadow.camera.bottom = -1.4;
     scene.add(keyLight);
-    const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.1);
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.85);
     rimLight.position.set(-4, 3, -3);
     scene.add(rimLight);
 
     // Subtle circular showroom plinth
     const plinth = new THREE.Mesh(
       new THREE.CylinderGeometry(1.18, 1.24, 0.08, 40),
-      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.32, metalness: 0.6 }),
+      new THREE.MeshStandardMaterial({
+        color: 0x0f172a,
+        roughness: 0.36,
+        metalness: 0.55,
+        envMapIntensity: 0.35,
+      }),
     );
     plinth.position.y = -0.04;
     plinth.receiveShadow = true;
     scene.add(plinth);
+
+    // Soft radial contact shadow under tires to ground bike on the plinth
+    if (typeof document !== 'undefined') {
+      const shCanvas = document.createElement('canvas');
+      shCanvas.width = 128;
+      shCanvas.height = 128;
+      const shCtx = shCanvas.getContext('2d');
+      if (shCtx) {
+        const g = shCtx.createRadialGradient(64, 64, 6, 64, 64, 62);
+        g.addColorStop(0.0, 'rgba(0, 0, 0, 0.55)');
+        g.addColorStop(0.55, 'rgba(0, 0, 0, 0.22)');
+        g.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+        shCtx.fillStyle = g;
+        shCtx.fillRect(0, 0, 128, 128);
+        const shTex = new THREE.CanvasTexture(shCanvas);
+        const contactShadow = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.85, 1.05),
+          new THREE.MeshBasicMaterial({
+            map: shTex,
+            transparent: true,
+            depthWrite: false,
+          }),
+        );
+        contactShadow.rotation.x = -Math.PI / 2;
+        contactShadow.position.y = 0.003;
+        scene.add(contactShadow);
+      }
+    }
 
     const plinthRing = new THREE.Mesh(
       new THREE.TorusGeometry(1.18, 0.012, 8, 48),
@@ -276,6 +322,7 @@ export function GarageModal({
       }
       sceneRef.current = null;
       disposeObject3D(scene);
+      studioEnv.dispose();
       teardownRenderer(renderer);
     };
   }, [open]);

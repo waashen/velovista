@@ -22,6 +22,7 @@ import {
   createCyclistRig3D,
   createRoadTexture,
   createSkyDome,
+  createStudioEnvironment,
   disposeObject3D,
   loadCustomGlbRig,
   roadCurveX,
@@ -96,10 +97,15 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
     scene.fog = new THREE.FogExp2(visuals.fogColor, visuals.fogDensity);
     scene.add(createSkyDome(visuals));
 
+    // Subtle PMREM environment map for crisp helmet, lens, carbon & alloy specular highlights
+    const studioEnv = createStudioEnvironment(renderer, 0.05);
+    scene.environment = studioEnv.envMap;
+    scene.environmentIntensity = 0.32;
+
     const camera = new THREE.PerspectiveCamera(58, initW / initH, 0.2, 460);
 
-    // Lighting rig (hemisphere + warm golden-hour sun tracking rider)
-    scene.add(new THREE.HemisphereLight(visuals.hemiSky, visuals.hemiGround, 0.92));
+    // Lighting rig (hemisphere dialed back to balance IBL + warm golden-hour sun tracking rider)
+    scene.add(new THREE.HemisphereLight(visuals.hemiSky, visuals.hemiGround, 0.72));
 
     const sun = new THREE.DirectionalLight(visuals.sunColor, 2.15);
     sun.position.set(18, 28, 12);
@@ -655,6 +661,7 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
       ghostRig.dispose();
       ambientRiders.forEach((a) => a.rig.dispose());
       disposeObject3D(scene);
+      studioEnv.dispose();
       teardownRenderer(renderer);
     };
   }, [route, theme, ghostStyle]);

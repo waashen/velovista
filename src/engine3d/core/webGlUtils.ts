@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 export interface ConfiguredRendererOptions {
   antialias?: boolean;
@@ -35,6 +36,26 @@ export function createConfiguredRenderer(
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   return renderer;
+}
+
+/**
+ * Generates a prefiltered studio PMREM environment map from Three.js `RoomEnvironment`
+ * for realistic glossy, carbon, metallic, and eyewear reflections.
+ * Call `dispose()` on unmount to release the GPU render target.
+ */
+export function createStudioEnvironment(
+  renderer: THREE.WebGLRenderer,
+  sigma: number = 0.04,
+): { envMap: THREE.Texture; dispose: () => void } {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const room = new RoomEnvironment();
+  const rt = pmrem.fromScene(room, sigma);
+  room.dispose();
+  pmrem.dispose();
+  return {
+    envMap: rt.texture,
+    dispose: () => rt.dispose(),
+  };
 }
 
 /**

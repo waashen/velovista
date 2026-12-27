@@ -9,6 +9,7 @@ import { resolveRiderStyle } from '../../data/riderStyles';
 import { disposeObject3D } from '../core/disposeObject3D';
 import { createHoloReplayMaterial } from '../shaders/holoReplayMaterial';
 import { getLensEnvMap } from '../textures/lensEnvTexture';
+import { getPbrMicroMaps } from '../textures/pbrMicroTextures';
 import { getWheelTireTexture } from '../textures/tireTextures';
 import { FRAME_BUILDERS, buildFrameCockpit, type FrameAnchors } from './frames';
 import type { LoadedGlbCharacter } from './glbCharacterLoader';
@@ -59,12 +60,24 @@ function buildCyclistMaterials(options: CreateCyclistRigOptions): CyclistMateria
   const bibColor = apparel?.bibHex ?? options.bibColor ?? (isRobo ? 0x0f172a : 0x111827);
   const stripeColor = apparel?.stripeHex ?? (isRobo ? 0x22d3ee : 0xf8fafc);
 
+  const lycraMaps = !isHolo && !isRobo ? getPbrMicroMaps('lycra') : undefined;
+  const carbonMaps = !isHolo ? getPbrMicroMaps('carbon') : undefined;
+  const skinMaps = !isHolo && !isRobo ? getPbrMicroMaps('skin') : undefined;
+
   const frameMat =
     holoFrame ??
     new THREE.MeshStandardMaterial({
       color: bike?.primaryHex ?? (isRobo ? 0x0f172a : role === 'player' ? 0x1e293b : 0x111827),
       roughness: bike?.roughness ?? 0.24,
       metalness: bike?.metalness ?? 0.65,
+      ...(carbonMaps && !isRobo
+        ? {
+            normalMap: carbonMaps.normalMap,
+            normalScale: new THREE.Vector2(0.22, 0.22),
+            roughnessMap: carbonMaps.roughnessMap,
+          }
+        : {}),
+      envMapIntensity: 1.5,
     });
   const frameAccentMat =
     holoHelmet ??
@@ -81,6 +94,14 @@ function buildCyclistMaterials(options: CreateCyclistRigOptions): CyclistMateria
       color: bike?.secondaryHex ?? 0x111827,
       roughness: 0.26,
       metalness: 0.58,
+      ...(carbonMaps
+        ? {
+            normalMap: carbonMaps.normalMap,
+            normalScale: new THREE.Vector2(0.36, 0.36),
+            roughnessMap: carbonMaps.roughnessMap,
+          }
+        : {}),
+      envMapIntensity: 1.4,
     });
   const tireTex = isHolo ? undefined : getWheelTireTexture(wheelset?.tireVariant ?? 'black');
   const tireMat =
@@ -97,6 +118,14 @@ function buildCyclistMaterials(options: CreateCyclistRigOptions): CyclistMateria
       color: wheelset?.rimHex ?? (isRobo ? 0x0f172a : 0x111827),
       roughness: 0.24,
       metalness: 0.65,
+      ...(carbonMaps
+        ? {
+            normalMap: carbonMaps.normalMap,
+            normalScale: new THREE.Vector2(0.34, 0.34),
+            roughnessMap: carbonMaps.roughnessMap,
+          }
+        : {}),
+      envMapIntensity: 1.45,
     });
   const rimAccentHex = wheelset?.decalHex ?? accentColor;
   const rimAccentMat = new THREE.MeshStandardMaterial({
@@ -114,6 +143,7 @@ function buildCyclistMaterials(options: CreateCyclistRigOptions): CyclistMateria
       metalness: 0.72,
       transparent: true,
       opacity: 0.55,
+      envMapIntensity: 1.5,
     });
   const darkPartMat =
     holoFrame ??
@@ -128,6 +158,14 @@ function buildCyclistMaterials(options: CreateCyclistRigOptions): CyclistMateria
       color: jerseyColor,
       roughness: isRobo ? 0.26 : 0.62,
       metalness: isRobo ? 0.72 : 0.06,
+      ...(lycraMaps
+        ? {
+            normalMap: lycraMaps.normalMap,
+            normalScale: new THREE.Vector2(0.28, 0.28),
+            roughnessMap: lycraMaps.roughnessMap,
+          }
+        : {}),
+      envMapIntensity: isRobo ? 1.0 : 0.15,
       side: THREE.DoubleSide,
     });
   const jerseyVertexMat =
@@ -136,6 +174,14 @@ function buildCyclistMaterials(options: CreateCyclistRigOptions): CyclistMateria
       color: 0xffffff,
       roughness: isRobo ? 0.26 : 0.64,
       metalness: isRobo ? 0.72 : 0.05,
+      ...(lycraMaps
+        ? {
+            normalMap: lycraMaps.normalMap,
+            normalScale: new THREE.Vector2(0.28, 0.28),
+            roughnessMap: lycraMaps.roughnessMap,
+          }
+        : {}),
+      envMapIntensity: isRobo ? 1.0 : 0.15,
       side: THREE.DoubleSide,
       vertexColors: true,
     });
@@ -145,6 +191,14 @@ function buildCyclistMaterials(options: CreateCyclistRigOptions): CyclistMateria
       color: bibColor,
       roughness: isRobo ? 0.3 : 0.68,
       metalness: isRobo ? 0.65 : 0.05,
+      ...(lycraMaps
+        ? {
+            normalMap: lycraMaps.normalMap,
+            normalScale: new THREE.Vector2(0.28, 0.28),
+            roughnessMap: lycraMaps.roughnessMap,
+          }
+        : {}),
+      envMapIntensity: isRobo ? 1.0 : 0.15,
       side: THREE.DoubleSide,
     });
   const bibVertexMat =
@@ -153,6 +207,14 @@ function buildCyclistMaterials(options: CreateCyclistRigOptions): CyclistMateria
       color: 0xffffff,
       roughness: isRobo ? 0.3 : 0.68,
       metalness: isRobo ? 0.65 : 0.05,
+      ...(lycraMaps
+        ? {
+            normalMap: lycraMaps.normalMap,
+            normalScale: new THREE.Vector2(0.28, 0.28),
+            roughnessMap: lycraMaps.roughnessMap,
+          }
+        : {}),
+      envMapIntensity: isRobo ? 1.0 : 0.15,
       side: THREE.DoubleSide,
       vertexColors: true,
     });
@@ -173,6 +235,8 @@ function buildCyclistMaterials(options: CreateCyclistRigOptions): CyclistMateria
           sheen: 0.24,
           sheenRoughness: 0.65,
           sheenColor: new THREE.Color(0xf2b595),
+          ...(skinMaps ? { roughnessMap: skinMaps.roughnessMap } : {}),
+          envMapIntensity: 0.22,
         }));
   const sculptedSkinMat =
     holoPrimary ??
@@ -185,6 +249,8 @@ function buildCyclistMaterials(options: CreateCyclistRigOptions): CyclistMateria
           sheen: 0.24,
           sheenRoughness: 0.65,
           sheenColor: new THREE.Color(0xf2b595),
+          ...(skinMaps ? { roughnessMap: skinMaps.roughnessMap } : {}),
+          envMapIntensity: 0.22,
           vertexColors: true,
         }));
   const headSkinMat = sculptedSkinMat;
