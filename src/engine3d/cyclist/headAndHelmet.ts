@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { ApparelCatalogItem } from '../../types/ride';
-import { buildAeroTubeSegment, buildCyclistNeckGeometry } from './meshPrimitives';
+import { buildAeroTubeSegment } from './meshPrimitives';
 import { UCI_RAINBOW_COLORS, type CyclistMaterials } from './types';
 
 function gauss(x: number, center: number, sigma: number): number {
@@ -12,182 +12,151 @@ function lerpNum(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
 
+export interface SculptedHeadVertexSample {
+  x: number;
+  y: number;
+  z: number;
+  cr: number;
+  cg: number;
+  cb: number;
+}
+
 /**
- * Generates a smooth, outward-wound sculpted athlete head & face geometry
- * (facing +Z, +Y up) with CGTrader-inspired chiseled jawline, defined nose bridge,
- * philtrum, confident dark eyebrows, almond eyes, and neutral athletic lips.
+ * Evaluates a single vertex on the sculpted athlete head & face surface
+ * (facing +Z, +Y up, +X left) for polar angle `phi ∈ [0, PI]` (0 = crown,
+ * PI = under-chin) and azimuth `thetaHead ∈ [-PI, PI]` (0 = front face).
  */
-function buildSculptedHeadGeometry(): THREE.BufferGeometry {
-  const latSegs = 46;
-  const lonSegs = 52;
-  const positions: number[] = [];
-  const uvs: number[] = [];
-  const colors: number[] = [];
-  const indices: number[] = [];
+export function sampleSculptedHeadVertex(phi: number, thetaHead: number): SculptedHeadVertexSample {
+  const sinP = Math.sin(phi);
+  const cosP = Math.cos(phi);
+  const sinT = Math.sin(thetaHead);
+  const cosT = Math.cos(thetaHead);
 
-  for (let i = 0; i <= latSegs; i++) {
-    const v = i / latSegs; // 0 = crown (+Y), 1 = under-chin (-Y)
-    const phi = v * Math.PI;
-    const sinP = Math.sin(phi);
-    const cosP = Math.cos(phi);
+  // Chiseled endurance-cyclist jawline & athletic square chin
+  const lowerT = Math.max(0, -cosP);
+  const jawNarrow = 1 - lowerT * lowerT * 0.42;
 
-    // Chiseled endurance-cyclist jawline & athletic square chin
-    const lowerT = Math.max(0, -cosP);
-    const jawNarrow = 1 - lowerT * lowerT * 0.42;
+  let rx = 0.075 * jawNarrow;
+  const ry = cosP >= 0 ? 0.096 : 0.085;
+  const rz = cosT >= 0 ? 0.085 : 0.096;
 
-    for (let j = 0; j <= lonSegs; j++) {
-      const u = j / lonSegs;
-      const s = u * 2 - 1;
-      const theta = Math.sign(s) * Math.pow(Math.abs(s), 1.35) * Math.PI;
-      const sinT = Math.sin(theta);
-      const cosT = Math.cos(theta);
+  // Subtle temple flattening
+  rx -= gauss(cosP, 0.28, 0.26) * Math.pow(Math.abs(sinT), 2.5) * 0.0038;
 
-      let rx = 0.075 * jawNarrow;
-      const ry = cosP >= 0 ? 0.096 : 0.085;
-      const rz = cosT >= 0 ? 0.085 : 0.096;
+  let x = rx * sinP * sinT;
+  let y = ry * cosP;
+  let z = rz * sinP * cosT;
 
-      // Subtle temple flattening
-      rx -= gauss(cosP, 0.28, 0.26) * Math.pow(Math.abs(sinT), 2.5) * 0.0038;
+  // Vertex color modulation (multiplied by warm athletic skin hex 0xcf916c)
+  let cr = 1.0;
+  let cg = 1.0;
+  let cb = 1.0;
 
-      let x = rx * sinP * sinT;
-      let y = ry * cosP;
-      let z = rz * sinP * cosT;
+  if (cosT > 0) {
+    const frontMask = Math.pow(cosT, 1.4);
+    const absX = Math.abs(sinT * sinP);
+    const ax = Math.abs(x);
 
-      // Vertex color modulation (multiplied by warm athletic skin hex 0xcf916c)
-      let cr = 1.0;
-      let cg = 1.0;
-      let cb = 1.0;
+    // Defined supraorbital brow ridge framing shield eyewear
+    z += gauss(y, 0.023, 0.013) * gauss(absX, 0.29, 0.34) * frontMask * 0.0052;
 
-      if (cosT > 0) {
-        const frontMask = Math.pow(cosT, 1.4);
-        const absX = Math.abs(sinT * sinP);
-        const ax = Math.abs(x);
+    // Clean orbital socket recess
+    z -= gauss(y, 0.009, 0.014) * gauss(absX, 0.36, 0.19) * frontMask * 0.006;
 
-        // Defined supraorbital brow ridge framing shield eyewear
-        z += gauss(y, 0.023, 0.013) * gauss(absX, 0.29, 0.34) * frontMask * 0.0052;
+    // Athletic zygomatic cheekbone plane
+    const cheek = gauss(y, -0.01, 0.023) * gauss(absX, 0.6, 0.23) * frontMask;
+    z += cheek * 0.005;
+    x += Math.sign(x || 1) * cheek * 0.004;
 
-        // Clean orbital socket recess
-        z -= gauss(y, 0.009, 0.014) * gauss(absX, 0.36, 0.19) * frontMask * 0.006;
+    // Straight athletic nose bridge, defined tip & nostril alae
+    const noseCenter = gauss(x, 0, 0.0135) * Math.pow(cosT, 4);
+    const noseBridge = gauss(y, 0.009, 0.021) * noseCenter * 0.011;
+    const noseTip = gauss(y, -0.012, 0.012) * gauss(x, 0, 0.014) * Math.pow(cosT, 5) * 0.02;
+    const alae = gauss(y, -0.02, 0.007) * gauss(ax, 0.01, 0.006) * Math.pow(cosT, 4) * 0.0045;
+    const subnasal = gauss(y, -0.026, 0.007) * gauss(x, 0, 0.018) * Math.pow(cosT, 4) * 0.005;
+    z += noseBridge + noseTip + alae - subnasal;
 
-        // Athletic zygomatic cheekbone plane
-        const cheek = gauss(y, -0.01, 0.023) * gauss(absX, 0.6, 0.23) * frontMask;
-        z += cheek * 0.005;
-        x += Math.sign(x || 1) * cheek * 0.004;
+    // Subtle philtrum dip & neutral determined lips
+    const philtrum = gauss(y, -0.03, 0.006) * gauss(x, 0, 0.005) * Math.pow(cosT, 4) * 0.0018;
+    const mouthW = gauss(x, 0, 0.027) * Math.pow(cosT, 3.5);
+    const upperLip = gauss(y, -0.036, 0.0065) * mouthW * 0.0044;
+    const mouthLine = gauss(y, -0.043, 0.006) * mouthW * 0.0042;
+    const lowerLip = gauss(y, -0.05, 0.007) * mouthW * 0.0042;
+    const mentoCrease = gauss(y, -0.059, 0.007) * mouthW * 0.0036;
+    z += upperLip - mouthLine + lowerLip - mentoCrease - philtrum;
 
-        // Straight athletic nose bridge, defined tip & nostril alae
-        const noseCenter = gauss(x, 0, 0.0135) * Math.pow(cosT, 4);
-        const noseBridge = gauss(y, 0.009, 0.021) * noseCenter * 0.011;
-        const noseTip = gauss(y, -0.012, 0.012) * gauss(x, 0, 0.014) * Math.pow(cosT, 5) * 0.02;
-        const alae = gauss(y, -0.02, 0.007) * gauss(ax, 0.01, 0.006) * Math.pow(cosT, 4) * 0.0045;
-        const subnasal = gauss(y, -0.026, 0.007) * gauss(x, 0, 0.018) * Math.pow(cosT, 4) * 0.005;
-        z += noseBridge + noseTip + alae - subnasal;
+    // Strong athletic chin projection
+    z += gauss(y, -0.072, 0.018) * gauss(x, 0, 0.029) * Math.pow(cosT, 3) * 0.0105;
 
-        // Subtle philtrum dip & neutral determined lips
-        const philtrum = gauss(y, -0.03, 0.006) * gauss(x, 0, 0.005) * Math.pow(cosT, 4) * 0.0018;
-        const mouthW = gauss(x, 0, 0.027) * Math.pow(cosT, 3.5);
-        const upperLip = gauss(y, -0.036, 0.0065) * mouthW * 0.0044;
-        const mouthLine = gauss(y, -0.043, 0.006) * mouthW * 0.0042;
-        const lowerLip = gauss(y, -0.05, 0.007) * mouthW * 0.0042;
-        const mentoCrease = gauss(y, -0.059, 0.007) * mouthW * 0.0036;
-        z += upperLip - mouthLine + lowerLip - mentoCrease - philtrum;
+    const faceMask = Math.pow(cosT, 2.2);
 
-        // Strong athletic chin projection
-        z += gauss(y, -0.072, 0.018) * gauss(x, 0, 0.029) * Math.pow(cosT, 3) * 0.0105;
+    // Confident dark eyebrows
+    const browMask =
+      gauss(y, 0.021 - (ax - 0.024) * 0.1, 0.0042) *
+      gauss(ax, 0.026, 0.012) *
+      faceMask *
+      0.84;
+    cr = lerpNum(cr, 0.34, browMask);
+    cg = lerpNum(cg, 0.25, browMask);
+    cb = lerpNum(cb, 0.21, browMask);
 
-        const faceMask = Math.pow(cosT, 2.2);
+    // Almond eyes / dark iris + lash line visible gently through smoke shield glass
+    const eyeWhiteMask =
+      gauss(y, 0.009, 0.0038) * gauss(ax, 0.025, 0.0068) * faceMask * 0.65;
+    cr = lerpNum(cr, 0.94, eyeWhiteMask);
+    cg = lerpNum(cg, 0.9, eyeWhiteMask);
+    cb = lerpNum(cb, 0.87, eyeWhiteMask);
 
-        // Confident dark eyebrows
-        const browMask =
-          gauss(y, 0.021 - (ax - 0.024) * 0.1, 0.0042) *
-          gauss(ax, 0.026, 0.012) *
-          faceMask *
-          0.84;
-        cr = lerpNum(cr, 0.34, browMask);
-        cg = lerpNum(cg, 0.25, browMask);
-        cb = lerpNum(cb, 0.21, browMask);
+    const pupilMask =
+      gauss(y, 0.009, 0.0032) * gauss(ax, 0.025, 0.0032) * faceMask * 0.9;
+    cr = lerpNum(cr, 0.18, pupilMask);
+    cg = lerpNum(cg, 0.16, pupilMask);
+    cb = lerpNum(cb, 0.15, pupilMask);
 
-        // Almond eyes / dark iris + lash line visible gently through smoke shield glass
-        const eyeWhiteMask =
-          gauss(y, 0.009, 0.0038) * gauss(ax, 0.025, 0.0068) * faceMask * 0.65;
-        cr = lerpNum(cr, 0.94, eyeWhiteMask);
-        cg = lerpNum(cg, 0.9, eyeWhiteMask);
-        cb = lerpNum(cb, 0.87, eyeWhiteMask);
+    const lashMask =
+      gauss(y, 0.0122, 0.0018) * gauss(ax, 0.025, 0.0074) * faceMask * 0.85;
+    cr = lerpNum(cr, 0.22, lashMask);
+    cg = lerpNum(cg, 0.17, lashMask);
+    cb = lerpNum(cb, 0.16, lashMask);
 
-        const pupilMask =
-          gauss(y, 0.009, 0.0032) * gauss(ax, 0.025, 0.0032) * faceMask * 0.9;
-        cr = lerpNum(cr, 0.18, pupilMask);
-        cg = lerpNum(cg, 0.16, pupilMask);
-        cb = lerpNum(cb, 0.15, pupilMask);
+    // Soft nostril shadow
+    const nostrilMask =
+      gauss(y, -0.0235, 0.0038) * gauss(ax, 0.0075, 0.0042) * Math.pow(cosT, 3) * 0.55;
+    cr = lerpNum(cr, 0.5, nostrilMask);
+    cg = lerpNum(cg, 0.36, nostrilMask);
+    cb = lerpNum(cb, 0.32, nostrilMask);
 
-        const lashMask =
-          gauss(y, 0.0122, 0.0018) * gauss(ax, 0.025, 0.0074) * faceMask * 0.85;
-        cr = lerpNum(cr, 0.22, lashMask);
-        cg = lerpNum(cg, 0.17, lashMask);
-        cb = lerpNum(cb, 0.16, lashMask);
+    // Subtle muted lips + crisp lip-part line
+    const lipMask =
+      gauss(y, -0.042, 0.0075) * gauss(ax, 0, 0.0165) * Math.pow(cosT, 3) * 0.72;
+    cr = lerpNum(cr, 0.82, lipMask);
+    cg = lerpNum(cg, 0.59, lipMask);
+    cb = lerpNum(cb, 0.54, lipMask);
 
-        // Soft nostril shadow
-        const nostrilMask =
-          gauss(y, -0.0235, 0.0038) * gauss(ax, 0.0075, 0.0042) * Math.pow(cosT, 3) * 0.55;
-        cr = lerpNum(cr, 0.5, nostrilMask);
-        cg = lerpNum(cg, 0.36, nostrilMask);
-        cb = lerpNum(cb, 0.32, nostrilMask);
+    const lipLineMask =
+      gauss(y, -0.0425, 0.0022) * gauss(ax, 0, 0.0145) * Math.pow(cosT, 3.5) * 0.78;
+    cr = lerpNum(cr, 0.52, lipLineMask);
+    cg = lerpNum(cg, 0.35, lipLineMask);
+    cb = lerpNum(cb, 0.32, lipLineMask);
 
-        // Subtle muted lips + crisp lip-part line
-        const lipMask =
-          gauss(y, -0.042, 0.0075) * gauss(ax, 0, 0.0165) * Math.pow(cosT, 3) * 0.72;
-        cr = lerpNum(cr, 0.82, lipMask);
-        cg = lerpNum(cg, 0.59, lipMask);
-        cb = lerpNum(cb, 0.54, lipMask);
-
-        const lipLineMask =
-          gauss(y, -0.0425, 0.0022) * gauss(ax, 0, 0.0145) * Math.pow(cosT, 3.5) * 0.78;
-        cr = lerpNum(cr, 0.52, lipLineMask);
-        cg = lerpNum(cg, 0.35, lipLineMask);
-        cb = lerpNum(cb, 0.32, lipLineMask);
-
-        // Faint cheekbones / jawline sculpting shadow
-        const jawShadow =
-          gauss(y, -0.038, 0.018) * gauss(ax, 0.056, 0.016) * Math.pow(cosT, 1.8) * 0.14;
-        cr = lerpNum(cr, 0.84, jawShadow);
-        cg = lerpNum(cg, 0.78, jawShadow);
-        cb = lerpNum(cb, 0.74, jawShadow);
-      }
-
-      // Clean submental underside tucking into neck with soft shadow
-      if (y < -0.068 && z < 0.035) {
-        y += (0.035 - z) * 0.14;
-        const underShadow = Math.min(1, (-0.068 - y) * 35) * 0.28;
-        cr = lerpNum(cr, 0.68, underShadow);
-        cg = lerpNum(cg, 0.62, underShadow);
-        cb = lerpNum(cb, 0.6, underShadow);
-      }
-
-      positions.push(x, y, z);
-      uvs.push(u, v);
-      colors.push(cr, cg, cb);
-    }
+    // Faint cheekbones / jawline sculpting shadow
+    const jawShadow =
+      gauss(y, -0.038, 0.018) * gauss(ax, 0.056, 0.016) * Math.pow(cosT, 1.8) * 0.14;
+    cr = lerpNum(cr, 0.84, jawShadow);
+    cg = lerpNum(cg, 0.78, jawShadow);
+    cb = lerpNum(cb, 0.74, jawShadow);
   }
 
-  const stride = lonSegs + 1;
-  for (let i = 0; i < latSegs; i++) {
-    for (let j = 0; j < lonSegs; j++) {
-      const a = i * stride + j;
-      const b = a + 1;
-      const c = a + stride;
-      const d = c + 1;
-      // Outward CCW winding: at front equator, (c - a) x (b - a) = (-Y) x (+X) = +Z
-      if (i > 0) indices.push(a, c, b);
-      if (i < latSegs - 1) indices.push(b, c, d);
-    }
+  // Clean submental underside tucking into neck with soft shadow
+  if (y < -0.068 && z < 0.035) {
+    y += (0.035 - z) * 0.14;
+    const underShadow = Math.min(1, (-0.068 - y) * 35) * 0.28;
+    cr = lerpNum(cr, 0.68, underShadow);
+    cg = lerpNum(cg, 0.62, underShadow);
+    cb = lerpNum(cb, 0.6, underShadow);
   }
 
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
-  return geo;
+  return { x, y, z, cr, cg, cb };
 }
 
 /**
@@ -434,8 +403,6 @@ function buildShieldLensGeometry(): THREE.BufferGeometry {
 export interface SeparatedHeadGear {
   headAnchor: THREE.Group;
   headBodyGroup: THREE.Group;
-  neckMesh: THREE.Mesh;
-  neckBaseJoint: THREE.Mesh;
   helmetGroup: THREE.Group;
   eyewearGroup: THREE.Group;
 }
@@ -454,9 +421,7 @@ export function buildSeparatedHeadGear(
   const {
     isHolo,
     isRobo,
-    castShadow,
     skinMat,
-    headSkinMat,
     helmetMat,
     frameAccentMat,
     visorMat,
@@ -467,24 +432,10 @@ export function buildSeparatedHeadGear(
   headAnchor.name = 'headAnchor';
   headAnchor.position.set(0, 0.312, 0.52);
 
-  // 1. BARE HEAD BODY (neck, sculpted face with vertex colors, ears, short rear/crown hair)
+  // 1. HEAD ATTACHMENTS (ears & short rear/crown hair — head & neck skin are welded into unified 13-bone bodyTorso)
   const headBodyGroup = new THREE.Group();
   headBodyGroup.name = 'bodyHead';
   headAnchor.add(headBodyGroup);
-
-  const neck = new THREE.Mesh(buildCyclistNeckGeometry(), headSkinMat);
-  neck.name = 'bodyNeck';
-  neck.castShadow = castShadow;
-
-  const neckBaseJoint = new THREE.Mesh(new THREE.SphereGeometry(0.044, 14, 12), skinMat);
-  neckBaseJoint.name = 'bodyNeckBase';
-  neckBaseJoint.scale.set(1.06, 0.92, 1.0);
-  neckBaseJoint.castShadow = castShadow;
-
-  const headMesh = new THREE.Mesh(buildSculptedHeadGeometry(), headSkinMat);
-  headMesh.name = 'riderHead';
-  headMesh.castShadow = castShadow;
-  headBodyGroup.add(headMesh);
 
   for (const s of [-1, 1]) {
     const earOuter = new THREE.Mesh(
@@ -550,7 +501,7 @@ export function buildSeparatedHeadGear(
 
   const outerShell = new THREE.Mesh(buildAeroHelmetShellGeometry(0, true), shellMat);
   outerShell.name = 'helmetOuterShell';
-  outerShell.castShadow = castShadow;
+  outerShell.castShadow = !isHolo;
   helmetGroup.add(outerShell);
 
   // Inset EPS foam liner cleanly inside shell (never pokes through skin or outer shell)
@@ -740,7 +691,7 @@ export function buildSeparatedHeadGear(
     );
   }
 
-  return { headAnchor, headBodyGroup, neckMesh: neck, neckBaseJoint, helmetGroup, eyewearGroup };
+  return { headAnchor, headBodyGroup, helmetGroup, eyewearGroup };
 }
 
 /** Convenience wrapper returning the unified `headAnchor` group. */

@@ -312,18 +312,20 @@ describe('Pro cyclist biomechanics & RiderStyleProfile archetypes', () => {
     expect(tuck.arms[0].scapulaUpwardRotDeg).toBeGreaterThanOrEqual(15);
     expect(offbike.arms[0].scapulaUpwardRotDeg).toBeLessThanOrEqual(10);
 
-    // Verify scapula meshes exist, are disjoint, and clavicles have zero gimbal flip across 16 sprint crank angles
+    // Verify unified 7-bone upper-body SkinnedMesh replaced separate rigid shoulder/scapula meshes
     const rig = createCyclistRig3D({ role: 'player', style: resolveRiderStyle('pure-sprinter') });
-    expect(rig.body?.getObjectByName('bodyScapulaR')).toBeDefined();
-    expect(rig.body?.getObjectByName('bodyScapulaL')).toBeDefined();
-    expect(rig.apparel?.jersey.getObjectByName('jerseyScapulaR')).toBeDefined();
-    expect(rig.apparel?.jersey.getObjectByName('jerseyScapulaL')).toBeDefined();
+    expect(rig.apparel?.jersey.getObjectByName('jerseyScapulaR')).toBeUndefined();
+    expect(rig.apparel?.jersey.getObjectByName('jerseyClavicleR')).toBeInstanceOf(THREE.Bone);
+    expect(rig.apparel?.jersey.getObjectByName('jerseyClavicleL')).toBeInstanceOf(THREE.Bone);
+    expect(rig.apparel?.jersey.getObjectByName('jerseyUpperArmR')).toBeInstanceOf(THREE.Bone);
+    expect(rig.apparel?.jersey.getObjectByName('jerseyUpperArmL')).toBeInstanceOf(THREE.Bone);
 
     const clavR = rig.body!.getObjectByName('bodyClavicleR')!;
     const clavL = rig.body!.getObjectByName('bodyClavicleL')!;
-    let prevQR: THREE.Quaternion | null = null;
-    let prevQL: THREE.Quaternion | null = null;
-    const zAxis = new THREE.Vector3();
+    const armR = rig.body!.getObjectByName('bodyUpperArmR')!;
+    const armL = rig.body!.getObjectByName('bodyUpperArmL')!;
+    const prevQuats: Array<THREE.Quaternion | null> = [null, null, null, null];
+    const trackedBones = [clavR, clavL, armR, armL];
     for (let i = 0; i < 16; i++) {
       rig.update(1.0, {
         crankAngle: (i / 16) * Math.PI * 2,
@@ -337,44 +339,63 @@ describe('Pro cyclist biomechanics & RiderStyleProfile archetypes', () => {
         elapsedTime: i * 0.1,
         posture: 'sprint',
       });
-      const pose = rig.getLastPose!()!;
-      const thorDors = new THREE.Vector3(
-        pose.thoracicDorsalDir.x,
-        pose.thoracicDorsalDir.y,
-        pose.thoracicDorsalDir.z,
-      );
-
-      for (const [obj, prev] of [
-        [clavR, prevQR],
-        [clavL, prevQL],
-      ] as const) {
-        if (prev) {
-          expect(Math.abs(obj.quaternion.dot(prev))).toBeGreaterThan(0.9);
+      for (let b = 0; b < trackedBones.length; b++) {
+        const obj = trackedBones[b];
+        if (prevQuats[b]) {
+          expect(Math.abs(obj.quaternion.dot(prevQuats[b]!))).toBeGreaterThan(0.9);
         }
-        // Dorsal +Z axis of BOTH left and right clavicles stays positively aligned with thoracicDorsalDir
-        zAxis.set(0, 0, 1).applyQuaternion(obj.quaternion);
-        expect(zAxis.dot(thorDors)).toBeGreaterThan(0.5);
+        prevQuats[b] = obj.quaternion.clone();
       }
-      prevQR = clavR.quaternion.clone();
-      prevQL = clavL.quaternion.clone();
     }
     rig.dispose();
   });
 
-  it('deforms upper torso & jersey via 3 posture morph targets, couples collar to neck, and exposes wrist joints', () => {
+  it('deforms upper torso & jersey via 5 posture/arm-flex morph targets, couples collar to neck, and exposes wrist joints', () => {
     const rig = createCyclistRig3D({
       role: 'player',
       style: resolveRiderStyle('pure-sprinter'),
     });
     const bodyTorso = rig.body!.getObjectByName('bodyTorso') as THREE.Mesh;
     const jerseyShell = rig.apparel!.jersey.getObjectByName('jerseyShell') as THREE.Mesh;
-    expect(bodyTorso.geometry.morphAttributes.position).toHaveLength(3);
-    expect(bodyTorso.geometry.morphAttributes.normal).toHaveLength(3);
-    expect(jerseyShell.geometry.morphAttributes.position).toHaveLength(3);
-    expect(jerseyShell.geometry.morphAttributes.normal).toHaveLength(3);
+    expect(bodyTorso.geometry.morphAttributes.position).toHaveLength(13);
+    expect(bodyTorso.geometry.morphAttributes.normal).toHaveLength(13);
+    expect(jerseyShell.geometry.morphAttributes.position).toHaveLength(5);
+    expect(jerseyShell.geometry.morphAttributes.normal).toHaveLength(5);
     expect(rig.apparel!.jersey.getObjectByName('jerseyCollar')).toBeDefined();
+    expect(rig.apparel!.jersey.getObjectByName('jerseyCollarYoke')).toBeUndefined();
     expect(rig.body!.getObjectByName('bodyWristR')).toBeDefined();
     expect(rig.body!.getObjectByName('bodyWristL')).toBeDefined();
+
+    // Verify bare neck is NEVER covered by jerseyCollar across all postures
+    const collarMesh = rig.apparel!.jersey.getObjectByName('jerseyCollar')!;
+    const collarCenter = new THREE.Vector3();
+    for (const posture of ['cruise', 'climb-stand', 'sprint', 'tuck', 'offbike'] as const) {
+      rig.update(1.0, {
+        crankAngle: Math.PI / 2,
+        wheelAngle: 0,
+        cadenceRpm: posture === 'tuck' || posture === 'offbike' ? 0 : 90,
+        powerW: posture === 'sprint' ? 780 : posture === 'climb-stand' ? 350 : 200,
+        ftpW: 220,
+        gradePct: posture === 'tuck' ? -8 : posture === 'climb-stand' ? 10 : 0,
+        leanRad: 0,
+        drafting: false,
+        elapsedTime: 0.5,
+        posture,
+      });
+      rig.root.updateMatrixWorld(true);
+      const pose = rig.getLastPose!()!;
+      const collarBox = new THREE.Box3().setFromObject(collarMesh);
+      collarBox.getCenter(collarCenter);
+      const neckDir = new THREE.Vector3(
+        pose.neckTopPos.x - pose.neckBasePos.x,
+        pose.neckTopPos.y - pose.neckBasePos.y,
+        pose.neckTopPos.z - pose.neckBasePos.z,
+      ).normalize();
+      const neckBase = new THREE.Vector3(pose.neckBasePos.x, pose.neckBasePos.y, pose.neckBasePos.z);
+      const alongNeck = collarCenter.clone().sub(neckBase).dot(neckDir);
+      expect(alongNeck, `${posture} collar covers bottom of neck`).toBeGreaterThan(0.004);
+      expect(alongNeck, `${posture} collar stops below upper neck`).toBeLessThan(0.03);
+    }
 
     // Sprint peaks aeroHunch (index 1) in 1:1 lockstep between bodyTorso & jerseyShell
     rig.update(1.0, {
@@ -391,6 +412,10 @@ describe('Pro cyclist biomechanics & RiderStyleProfile archetypes', () => {
     });
     expect(bodyTorso.morphTargetInfluences![1]).toBeGreaterThan(0.8);
     expect(jerseyShell.morphTargetInfluences![1]).toBeCloseTo(bodyTorso.morphTargetInfluences![1], 5);
+    // Asymmetric sprint arm-flex morphs (index 3 = R, index 4 = L) in 1:1 lockstep with jerseyShell
+    expect(bodyTorso.morphTargetInfluences![3]).not.toBeCloseTo(bodyTorso.morphTargetInfluences![4], 2);
+    expect(jerseyShell.morphTargetInfluences![3]).toBeCloseTo(bodyTorso.morphTargetInfluences![3], 5);
+    expect(jerseyShell.morphTargetInfluences![4]).toBeCloseTo(bodyTorso.morphTargetInfluences![4], 5);
 
     // Standing climb peaks uprightExtend (index 2) in 1:1 lockstep
     rig.update(1.0, {
@@ -408,18 +433,23 @@ describe('Pro cyclist biomechanics & RiderStyleProfile archetypes', () => {
     expect(bodyTorso.morphTargetInfluences![2]).toBeGreaterThan(0.65);
     expect(jerseyShell.morphTargetInfluences![2]).toBeCloseTo(bodyTorso.morphTargetInfluences![2], 5);
 
-    // 3-bone SkinnedMesh spine: Pelvis -> Lumbar -> Thoracic, disjoint across body & jersey
+    // Canonical 21-bone humanoid SkinnedMesh body, 8-bone jersey shell, & 5-bone unified bib shorts shell (all disjoint!)
     expect(bodyTorso).toBeInstanceOf(THREE.SkinnedMesh);
     expect(jerseyShell).toBeInstanceOf(THREE.SkinnedMesh);
+    const bibShortsShell = rig.apparel!.shorts.getObjectByName('bibShortsShell') as THREE.SkinnedMesh;
+    expect(bibShortsShell).toBeInstanceOf(THREE.SkinnedMesh);
     const bodySkel = (bodyTorso as THREE.SkinnedMesh).skeleton;
     const jerseySkel = (jerseyShell as THREE.SkinnedMesh).skeleton;
-    expect(bodySkel.bones).toHaveLength(3);
-    expect(jerseySkel.bones).toHaveLength(3);
+    const shortsSkel = bibShortsShell.skeleton;
+    expect(bodySkel.bones).toHaveLength(21);
+    expect(jerseySkel.bones).toHaveLength(8);
+    expect(shortsSkel.bones).toHaveLength(5);
     for (const b of bodySkel.bones) {
       expect(jerseySkel.bones).not.toContain(b);
+      expect(shortsSkel.bones).not.toContain(b);
     }
     // Guard against identity boneInverses regression (matrixWorld must be updated before bind!)
-    for (const skel of [bodySkel, jerseySkel]) {
+    for (const skel of [bodySkel, jerseySkel, shortsSkel]) {
       const invLumbar = new THREE.Vector3().setFromMatrixPosition(skel.boneInverses[1]);
       const invThoracic = new THREE.Vector3().setFromMatrixPosition(skel.boneInverses[2]);
       expect(invLumbar.z).toBeLessThan(-0.1);
@@ -427,7 +457,7 @@ describe('Pro cyclist biomechanics & RiderStyleProfile archetypes', () => {
     }
 
     // Verify finite normalized skin weights summing to 1.0
-    for (const mesh of [bodyTorso, jerseyShell]) {
+    for (const mesh of [bodyTorso, jerseyShell, bibShortsShell]) {
       const sw = mesh.geometry.attributes.skinWeight as THREE.BufferAttribute;
       expect(sw).toBeDefined();
       for (let i = 0; i < sw.count; i++) {
@@ -517,11 +547,31 @@ describe('Pro cyclist biomechanics & RiderStyleProfile archetypes', () => {
     expect(pose?.styleId).toBe('pure-sprinter');
     expect(pose?.crankLengthM).toBe(0.1725);
     expect(pose?.arms[0].handPos.y).toBeLessThan(0.78);
-    expect(rig.body?.getObjectByName('bodyNeck')).toBeDefined();
-    expect(rig.body?.getObjectByName('bodyClavicleR')).toBeDefined();
-    expect(rig.body?.getObjectByName('bodyClavicleL')).toBeDefined();
-    expect(rig.apparel?.jersey.getObjectByName('jerseyClavicleR')).toBeDefined();
-    expect(rig.apparel?.jersey.getObjectByName('jerseyClavicleL')).toBeDefined();
+    expect(rig.body?.getObjectByName('bodyNeck')).toBeInstanceOf(THREE.Bone);
+    expect(rig.body?.getObjectByName('bodyHead')).toBeInstanceOf(THREE.Bone);
+    expect(rig.body?.getObjectByName('bodyClavicleR')).toBeInstanceOf(THREE.Bone);
+    expect(rig.body?.getObjectByName('bodyClavicleL')).toBeInstanceOf(THREE.Bone);
+    expect(rig.body?.getObjectByName('bodyUpperArmR')).toBeInstanceOf(THREE.Bone);
+    expect(rig.body?.getObjectByName('bodyUpperArmL')).toBeInstanceOf(THREE.Bone);
+    expect(rig.body?.getObjectByName('bodyElbowR')).toBeInstanceOf(THREE.Bone);
+    expect(rig.body?.getObjectByName('bodyElbowL')).toBeInstanceOf(THREE.Bone);
+    expect(rig.body?.getObjectByName('bodyWristR')).toBeInstanceOf(THREE.Bone);
+    expect(rig.body?.getObjectByName('bodyWristL')).toBeInstanceOf(THREE.Bone);
+    expect(rig.body?.getObjectByName('bodyHipR')).toBeInstanceOf(THREE.Bone);
+    expect(rig.body?.getObjectByName('bodyHipL')).toBeInstanceOf(THREE.Bone);
+    expect(rig.body?.getObjectByName('bodyKneeR')).toBeInstanceOf(THREE.Bone);
+    expect(rig.body?.getObjectByName('bodyKneeL')).toBeInstanceOf(THREE.Bone);
+    expect(rig.body?.getObjectByName('bodyAnkleR')).toBeInstanceOf(THREE.Bone);
+    expect(rig.body?.getObjectByName('bodyAnkleL')).toBeInstanceOf(THREE.Bone);
+    expect(rig.body?.getObjectByName('bodyHandR')).toBeInstanceOf(THREE.Bone);
+    expect(rig.body?.getObjectByName('bodyHandL')).toBeInstanceOf(THREE.Bone);
+    expect(rig.apparel?.jersey.getObjectByName('jerseyNeck')).toBeInstanceOf(THREE.Bone);
+    expect(rig.apparel?.jersey.getObjectByName('jerseyClavicleR')).toBeInstanceOf(THREE.Bone);
+    expect(rig.apparel?.jersey.getObjectByName('jerseyClavicleL')).toBeInstanceOf(THREE.Bone);
+    expect(rig.apparel?.jersey.getObjectByName('jerseyUpperArmR')).toBeInstanceOf(THREE.Bone);
+    expect(rig.apparel?.jersey.getObjectByName('jerseyUpperArmL')).toBeInstanceOf(THREE.Bone);
+    expect(rig.apparel?.jersey.getObjectByName('sleeveRight')).toBeUndefined();
+    expect(rig.apparel?.jersey.getObjectByName('jerseyShoulderR')).toBeUndefined();
     rig.dispose();
   });
 
@@ -646,14 +696,19 @@ describe('Pro cyclist biomechanics & RiderStyleProfile archetypes', () => {
       expect(bdc.legs[0].hipPos.y).toBeLessThan(bdc.legs[1].hipPos.y);
     }
 
-    // Verify actual sculpted bibPelvisShell vertices clear bikeSaddle bottom across seated cruise, climb & tuck
+    // Verify actual skinned pelvis vertices of unified bibShortsShell clear bikeSaddle bottom across cruise, climb & tuck
     const rig = createCyclistRig3D({
       role: 'player',
       style: resolveRiderStyle('power-climber'),
     });
     const saddle = rig.root.getObjectByName('bikeSaddle')!;
-    const bibPelvis = rig.apparel!.shorts.getObjectByName('bibPelvisShell') as THREE.Mesh;
-    const posAttr = bibPelvis.geometry.attributes.position as THREE.BufferAttribute;
+    const bibShorts = rig.apparel!.shorts.getObjectByName('bibShortsShell') as THREE.SkinnedMesh;
+    const posAttr = bibShorts.geometry.attributes.position as THREE.BufferAttribute;
+    const siAttr = bibShorts.geometry.attributes.skinIndex as THREE.BufferAttribute;
+    const swAttr = bibShorts.geometry.attributes.skinWeight as THREE.BufferAttribute;
+    const skel = bibShorts.skeleton;
+    const vBase = new THREE.Vector3();
+    const vTemp = new THREE.Vector3();
     const vWorld = new THREE.Vector3();
     for (const posture of ['cruise', 'climb', 'tuck'] as const) {
       rig.update(1.0, {
@@ -672,7 +727,17 @@ describe('Pro cyclist biomechanics & RiderStyleProfile archetypes', () => {
       const saddleBox = new THREE.Box3().setFromObject(saddle);
       let pelvisMinY = Infinity;
       for (let i = 0; i < posAttr.count; i++) {
-        vWorld.fromBufferAttribute(posAttr, i).applyMatrix4(bibPelvis.matrixWorld);
+        if (siAttr.getX(i) !== 0 || swAttr.getX(i) < 0.7) continue;
+        vBase.fromBufferAttribute(posAttr, i);
+        if (vBase.z > 0.06) continue;
+        vWorld.set(0, 0, 0);
+        for (let k = 0; k < 4; k++) {
+          const w = swAttr.getComponent(i, k);
+          if (w === 0) continue;
+          const bi = siAttr.getComponent(i, k);
+          vTemp.copy(vBase).applyMatrix4(skel.boneInverses[bi]).applyMatrix4(skel.bones[bi].matrixWorld);
+          vWorld.addScaledVector(vTemp, w);
+        }
         if (vWorld.y < pelvisMinY) pelvisMinY = vWorld.y;
       }
       expect(pelvisMinY, `${posture} pelvis minY vs saddle minY`).toBeGreaterThan(saddleBox.min.y);

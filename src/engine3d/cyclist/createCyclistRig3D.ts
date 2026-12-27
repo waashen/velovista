@@ -11,7 +11,14 @@ import { createHoloReplayMaterial } from '../shaders/holoReplayMaterial';
 import { getLensEnvMap } from '../textures/lensEnvTexture';
 import { getWheelTireTexture } from '../textures/tireTextures';
 import { FRAME_BUILDERS, buildFrameCockpit, type FrameAnchors } from './frames';
-import { alignLimbBetween, alignOrientedSegment, alignScapulaBlade } from './meshPrimitives';
+import {
+  E_SUP_REST,
+  Q_HEAD_REST,
+  Q_LEG_REST,
+  alignLimbBetween,
+  getRestArmDir,
+  getRestClavicleDir,
+} from './meshPrimitives';
 import { buildRiderAnatomy } from './riderAnatomy';
 import type {
   CreateCyclistRigOptions,
@@ -378,26 +385,76 @@ export function createCyclistRig3D(options: CreateCyclistRigOptions): CyclistRig
   );
 
   // 3. Sculpted Pro Rider Anatomy & Beacon
-  const anatomy = buildRiderAnatomy(root, leanGroup, role, materials, apparel);
+  const anatomy = buildRiderAnatomy(root, leanGroup, role, materials, apparel, {
+    thighLengthM: riderStyle.thighLengthM,
+    shinLengthM: riderStyle.shinLengthM,
+  });
 
   // Reusable scratch vectors (zero per-frame GC allocations)
   const vHip = new THREE.Vector3();
-  const vTroch = new THREE.Vector3();
   const vKnee = new THREE.Vector3();
   const vAnkle = new THREE.Vector3();
   const vClavStart = new THREE.Vector3();
   const vAc = new THREE.Vector3();
-  const vScapMed = new THREE.Vector3();
-  const vScapInf = new THREE.Vector3();
-  const vThorDors = new THREE.Vector3();
-  const vDeltoidEnd = new THREE.Vector3();
   const vNeckBase = new THREE.Vector3();
   const vNeckTop = new THREE.Vector3();
-  const vCollarTop = new THREE.Vector3();
   const vSh = new THREE.Vector3();
   const vEl = new THREE.Vector3();
   const vWrist = new THREE.Vector3();
   const vHand = new THREE.Vector3();
+
+  // Zero-GC scratch quaternions & rest vectors for canonical 21-bone humanoid / 8-bone jersey / 5-bone shorts driving
+  const restClavR = getRestClavicleDir(-1);
+  const restClavL = getRestClavicleDir(1);
+  const restArmR = getRestArmDir(-1);
+  const restArmL = getRestArmDir(1);
+  const qHeadRestInv = Q_HEAD_REST.clone().invert();
+  const qLegRestInv = Q_LEG_REST.clone().invert();
+  const eScratch = new THREE.Euler(0, 0, 0, 'XYZ');
+  const mBasisScratch = new THREE.Matrix4();
+  const qTorso = new THREE.Quaternion();
+  const qInvTorso = new THREE.Quaternion();
+  const qLumbar = new THREE.Quaternion();
+  const qThor = new THREE.Quaternion();
+  const qThorWorld = new THREE.Quaternion();
+  const qInvThor = new THREE.Quaternion();
+  const qNeckLocal = new THREE.Quaternion();
+  const qNeckWorld = new THREE.Quaternion();
+  const qInvNeckWorld = new THREE.Quaternion();
+  const qHeadWorld = new THREE.Quaternion();
+  const qClavWorld = new THREE.Quaternion();
+  const qInvClav = new THREE.Quaternion();
+  const qUpperArmWorld = new THREE.Quaternion();
+  const qInvUpperArm = new THREE.Quaternion();
+  const qElbowWorld = new THREE.Quaternion();
+  const qInvElbow = new THREE.Quaternion();
+  const qHandWorld = new THREE.Quaternion();
+  const qHipLocal = new THREE.Quaternion();
+  const qHipWorldAbs = new THREE.Quaternion();
+  const qInvHipWorld = new THREE.Quaternion();
+  const qShinWorld = new THREE.Quaternion();
+  const qKneeLocal = new THREE.Quaternion();
+  const qKneeWorldAbs = new THREE.Quaternion();
+  const qInvKneeWorld = new THREE.Quaternion();
+  const qFootWorld = new THREE.Quaternion();
+  const vLiveClav = new THREE.Vector3();
+  const vLiveArm = new THREE.Vector3();
+  const vLiveFore = new THREE.Vector3();
+  const vLiveNeck = new THREE.Vector3();
+  const vGhLocal = new THREE.Vector3();
+  const vHeadWorld = new THREE.Vector3();
+  const vHeadLocal = new THREE.Vector3();
+  const vElbowLocal = new THREE.Vector3();
+  const vWristLocal = new THREE.Vector3();
+  const vHandLocal = new THREE.Vector3();
+  const vLegDir = new THREE.Vector3();
+  const vLegY = new THREE.Vector3();
+  const vLegZ = new THREE.Vector3();
+  const vLegX = new THREE.Vector3();
+  const vFwd = new THREE.Vector3(0, 0, 1);
+  const vKneeLocal = new THREE.Vector3();
+  const vAnkleLocal = new THREE.Vector3();
+  const vSagFwd = new THREE.Vector3();
 
   const poseBlendState = createRiderPoseBlendState();
   let lastPose: RiderPose | null = null;
@@ -469,91 +526,127 @@ export function createCyclistRig3D(options: CreateCyclistRigOptions): CyclistRig
       anatomy.bodyTorso.morphTargetInfluences[0] = pose.breathMorph;
       anatomy.bodyTorso.morphTargetInfluences[1] = pose.aeroTorsoMorph;
       anatomy.bodyTorso.morphTargetInfluences[2] = pose.uprightTorsoMorph;
+      anatomy.bodyTorso.morphTargetInfluences[3] = pose.arms[0].upperMorph;
+      anatomy.bodyTorso.morphTargetInfluences[4] = pose.arms[1].upperMorph;
     }
     if (anatomy.jerseyShell.morphTargetInfluences) {
       anatomy.jerseyShell.morphTargetInfluences[0] = pose.breathMorph;
       anatomy.jerseyShell.morphTargetInfluences[1] = pose.aeroTorsoMorph;
       anatomy.jerseyShell.morphTargetInfluences[2] = pose.uprightTorsoMorph;
+      anatomy.jerseyShell.morphTargetInfluences[3] = pose.arms[0].upperMorph;
+      anatomy.jerseyShell.morphTargetInfluences[4] = pose.arms[1].upperMorph;
     }
 
-    // Bind articulated cervical neck (C7/T1 -> occiput) + neck-coupled collar + head/helmet/eyewear
+    // Bind head attachment anchors (hair, ears, helmet, eyewear) in exact lockstep with skinned headBone
     vNeckBase.set(pose.neckBasePos.x, pose.neckBasePos.y, pose.neckBasePos.z);
     vNeckTop.set(pose.neckTopPos.x, pose.neckTopPos.y, pose.neckTopPos.z);
-    anatomy.neckBaseJoint.position.copy(vNeckBase);
-    alignLimbBetween(anatomy.neckMesh, vNeckBase, vNeckTop, 1);
+    vHeadWorld.set(pose.headGearWorldPos.x, pose.headGearWorldPos.y, pose.headGearWorldPos.z);
 
-    vCollarTop.subVectors(vNeckTop, vNeckBase).normalize().multiplyScalar(0.032).add(vNeckBase);
-    alignLimbBetween(anatomy.jerseyCollar, vNeckBase, vCollarTop, 1);
-
-    anatomy.headAnchor.position.set(
-      pose.headGearWorldPos.x,
-      pose.headGearWorldPos.y,
-      pose.headGearWorldPos.z,
-    );
+    anatomy.headAnchor.position.copy(vHeadWorld);
     anatomy.headAnchor.rotation.set(
       pose.headGearWorldRot.x,
       pose.headGearWorldRot.y,
       pose.headGearWorldRot.z,
     );
 
-    anatomy.headGearAnchor.position.set(
-      pose.headGearWorldPos.x,
-      pose.headGearWorldPos.y,
-      pose.headGearWorldPos.z,
-    );
+    anatomy.headGearAnchor.position.copy(vHeadWorld);
     anatomy.headGearAnchor.rotation.set(
       pose.headGearWorldRot.x,
       pose.headGearWorldRot.y,
       pose.headGearWorldRot.z,
     );
 
-    // Bind 3-bone / 4-joint shoulder complex & arms (hoods, aero-hoods, or drops)
-    vThorDors.set(
-      pose.thoracicDorsalDir.x,
-      pose.thoracicDorsalDir.y,
-      pose.thoracicDorsalDir.z,
-    );
+    // Compute exact thoracic & pelvis world rotations for zero-GC 21-bone humanoid / 8-bone jersey / 5-bone shorts skinning
+    qTorso.setFromEuler(eScratch.set(pose.torsoRot.x, pose.torsoRot.y, pose.torsoRot.z, 'XYZ'));
+    qInvTorso.copy(qTorso).invert();
+    qLumbar.setFromEuler(eScratch.set(pose.lumbarRot.x, pose.lumbarRot.y, pose.lumbarRot.z, 'XYZ'));
+    qThor.setFromEuler(eScratch.set(pose.thoracicRot.x, pose.thoracicRot.y, pose.thoracicRot.z, 'XYZ'));
+    qThorWorld.copy(qTorso).multiply(qLumbar).multiply(qThor);
+    qInvThor.copy(qThorWorld).invert();
 
+    // Drive neckBone (index 7) on both humanoidRig & jerseySpineRig + headBone (index 8) on humanoidRig
+    vLiveNeck.subVectors(vNeckTop, vNeckBase).applyQuaternion(qInvThor).normalize();
+    qNeckLocal.setFromUnitVectors(E_SUP_REST, vLiveNeck);
+    for (const ub of anatomy.upperBodyRigs) {
+      ub.neckBone.quaternion.copy(qNeckLocal);
+    }
+
+    qNeckWorld.copy(qThorWorld).multiply(qNeckLocal);
+    qInvNeckWorld.copy(qNeckWorld).invert();
+    qHeadWorld.setFromEuler(
+      eScratch.set(pose.headGearWorldRot.x, pose.headGearWorldRot.y, pose.headGearWorldRot.z, 'XYZ'),
+    );
+    vHeadLocal.subVectors(vHeadWorld, vNeckBase).applyQuaternion(qInvNeckWorld);
+    anatomy.humanoidRig.headBone.position.copy(vHeadLocal);
+    anatomy.humanoidRig.headBone.quaternion
+      .copy(qInvNeckWorld)
+      .multiply(qHeadWorld)
+      .multiply(qHeadRestInv);
+
+    // Drive unified shoulders/arms/elbows/wrists/hands + separate glove & hand trackers
     for (let i = 0; i < anatomy.armJoints.length; i++) {
       const arm = anatomy.armJoints[i];
       const ap = pose.arms[i];
 
       vClavStart.set(ap.clavicleStartPos.x, ap.clavicleStartPos.y, ap.clavicleStartPos.z);
       vAc.set(ap.acromionPos.x, ap.acromionPos.y, ap.acromionPos.z);
-      vScapMed.set(ap.scapulaMedPos.x, ap.scapulaMedPos.y, ap.scapulaMedPos.z);
-      vScapInf.set(ap.scapulaInfPos.x, ap.scapulaInfPos.y, ap.scapulaInfPos.z);
       vSh.set(ap.shoulderPos.x, ap.shoulderPos.y, ap.shoulderPos.z);
       vEl.set(ap.elbowPos.x, ap.elbowPos.y, ap.elbowPos.z);
       vWrist.set(ap.wristPos.x, ap.wristPos.y, ap.wristPos.z);
       vHand.set(ap.handPos.x, ap.handPos.y, ap.handPos.z);
 
-      // Deltoid cap spans AC roof -> through GH socket 22 mm down upper humerus
-      vDeltoidEnd.subVectors(vEl, vSh).normalize().multiplyScalar(0.022).add(vSh);
+      const restClavDir = i === 0 ? restClavR : restClavL;
+      const restArmDir = i === 0 ? restArmR : restArmL;
 
-      alignOrientedSegment(arm.body.clavicle, vClavStart, vAc, vThorDors, 1);
-      alignScapulaBlade(arm.body.scapula, vScapMed, vAc, vScapInf, vThorDors);
-      alignOrientedSegment(arm.body.shoulderCap, vAc, vDeltoidEnd, vThorDors, 1);
-      alignLimbBetween(arm.body.upper, vSh, vEl, 1);
-      arm.body.elbow.position.copy(vEl);
-      alignLimbBetween(arm.body.forearm, vEl, vWrist, 1);
-      arm.body.wrist.position.copy(vWrist);
-      arm.body.wrist.rotation.set(ap.wristRot.x, ap.wristRot.y, ap.wristRot.z);
+      vLiveClav.subVectors(vAc, vClavStart).applyQuaternion(qInvThor).normalize();
+      for (const ub of anatomy.upperBodyRigs) {
+        const clavBone = i === 0 ? ub.clavicleBoneR : ub.clavicleBoneL;
+        const armBone = i === 0 ? ub.upperArmBoneR : ub.upperArmBoneL;
+        clavBone.quaternion.setFromUnitVectors(restClavDir, vLiveClav);
+        qClavWorld.copy(qThorWorld).multiply(clavBone.quaternion);
+        qInvClav.copy(qClavWorld).invert();
+
+        vGhLocal.subVectors(vSh, vClavStart).applyQuaternion(qInvClav);
+        armBone.position.copy(vGhLocal);
+        vLiveArm.subVectors(vEl, vSh).applyQuaternion(qInvClav).normalize();
+        armBone.quaternion.setFromUnitVectors(restArmDir, vLiveArm);
+      }
+
+      // Drive elbowBone (9/10), wristBone (11/12) & handBone (19/20) on canonical 21-bone humanoidRig
+      const clavBoneBody = i === 0 ? anatomy.humanoidRig.clavicleBoneR : anatomy.humanoidRig.clavicleBoneL;
+      const armBoneBody = i === 0 ? anatomy.humanoidRig.upperArmBoneR : anatomy.humanoidRig.upperArmBoneL;
+      const elbowBoneBody = i === 0 ? anatomy.humanoidRig.elbowBoneR : anatomy.humanoidRig.elbowBoneL;
+      const wristBoneBody = i === 0 ? anatomy.humanoidRig.wristBoneR : anatomy.humanoidRig.wristBoneL;
+      const handBoneBody = i === 0 ? anatomy.humanoidRig.handBoneR : anatomy.humanoidRig.handBoneL;
+
+      qClavWorld.copy(qThorWorld).multiply(clavBoneBody.quaternion);
+      qUpperArmWorld.copy(qClavWorld).multiply(armBoneBody.quaternion);
+      qInvUpperArm.copy(qUpperArmWorld).invert();
+      vElbowLocal.subVectors(vEl, vSh).applyQuaternion(qInvUpperArm);
+      elbowBoneBody.position.copy(vElbowLocal);
+      vLiveFore.subVectors(vWrist, vEl).applyQuaternion(qInvUpperArm).normalize();
+      elbowBoneBody.quaternion.setFromUnitVectors(restArmDir, vLiveFore);
+
+      qElbowWorld.copy(qUpperArmWorld).multiply(elbowBoneBody.quaternion);
+      qInvElbow.copy(qElbowWorld).invert();
+      vWristLocal.subVectors(vWrist, vEl).applyQuaternion(qInvElbow);
+      wristBoneBody.position.copy(vWristLocal);
+      wristBoneBody.quaternion.identity();
+
+      qHandWorld.setFromEuler(eScratch.set(ap.handRot.x, ap.handRot.y, ap.handRot.z, 'XYZ'));
+      vHandLocal.subVectors(vHand, vWrist).applyQuaternion(qInvElbow);
+      handBoneBody.position.copy(vHandLocal);
+      handBoneBody.quaternion.copy(qInvElbow).multiply(qHandWorld);
+
       arm.body.hand.position.copy(vHand);
       arm.body.hand.rotation.set(ap.handRot.x, ap.handRot.y, ap.handRot.z);
 
-      alignOrientedSegment(arm.apparel.clavicle, vClavStart, vAc, vThorDors, 1);
-      alignScapulaBlade(arm.apparel.scapula, vScapMed, vAc, vScapInf, vThorDors);
-      alignOrientedSegment(arm.apparel.shoulderCap, vAc, vDeltoidEnd, vThorDors, 1);
-      alignLimbBetween(arm.apparel.sleeve, vSh, vEl, 1);
       arm.apparel.glove.position.copy(vHand);
       arm.apparel.glove.rotation.set(ap.handRot.x, ap.handRot.y, ap.handRot.z);
-
-      if (arm.body.upper.morphTargetInfluences) arm.body.upper.morphTargetInfluences[0] = ap.upperMorph;
-      if (arm.apparel.sleeve.morphTargetInfluences) arm.apparel.sleeve.morphTargetInfluences[0] = ap.upperMorph;
-      if (arm.body.forearm.morphTargetInfluences) arm.body.forearm.morphTargetInfluences[0] = ap.forearmMorph;
     }
 
-    // Bind legs, cleat rotation & muscle morphs
+    // Bind legs: drive HipR/L (13/14) on both humanoidRig & bibShortsRig, KneeR/L (15/16) & AnkleR/L (17/18) on humanoidRig
+    vSagFwd.copy(vFwd).applyQuaternion(qInvTorso);
     for (let i = 0; i < anatomy.legJoints.length; i++) {
       const leg = anatomy.legJoints[i];
       const lp = pose.legs[i];
@@ -565,27 +658,59 @@ export function createCyclistRig3D(options: CreateCyclistRigOptions): CyclistRig
         pedalL.rotation.x = lp.pedalRotX;
       }
 
+      qFootWorld.setFromEuler(eScratch.set(lp.footRot.x, lp.footRot.y, lp.footRot.z, 'XYZ'));
+
       leg.body.foot.position.set(lp.footPos.x, lp.footPos.y, lp.footPos.z);
       leg.body.foot.rotation.set(lp.footRot.x, lp.footRot.y, lp.footRot.z);
       leg.apparel.shoe.position.set(lp.footPos.x, lp.footPos.y, lp.footPos.z);
       leg.apparel.shoe.rotation.set(lp.footRot.x, lp.footRot.y, lp.footRot.z);
 
       vHip.set(lp.hipPos.x, lp.hipPos.y, lp.hipPos.z);
-      vTroch.set(lp.trochanterPos.x, lp.trochanterPos.y, lp.trochanterPos.z);
       vKnee.set(lp.kneePos.x, lp.kneePos.y, lp.kneePos.z);
       vAnkle.set(lp.anklePos.x, lp.anklePos.y, lp.anklePos.z);
 
-      alignLimbBetween(leg.body.thigh, vHip, vKnee, 1);
-      leg.body.knee.position.copy(vKnee);
-      alignLimbBetween(leg.body.calf, vKnee, vAnkle, 1);
-      leg.body.ankle.position.copy(vAnkle);
-      leg.body.ankle.rotation.copy(leg.body.foot.rotation);
+      // HipR/L local basis in pelvisFrame (zero twist, patella tracks forward +Z)
+      vLegDir.subVectors(vKnee, vHip).applyQuaternion(qInvTorso).normalize();
+      vLegY.copy(vLegDir).negate();
+      vLegZ.copy(vSagFwd).addScaledVector(vLegY, -vSagFwd.dot(vLegY));
+      if (vLegZ.lengthSq() < 1e-6) vLegZ.set(0, 0, 1);
+      vLegZ.normalize();
+      vLegX.crossVectors(vLegY, vLegZ).normalize();
+      mBasisScratch.makeBasis(vLegX, vLegY, vLegZ);
+      qHipLocal.setFromRotationMatrix(mBasisScratch).multiply(qLegRestInv);
 
-      // Bridge acetabulum (HJC) into greater trochanter & rotate hip cap with femur
-      leg.apparel.bibHipCap.position.lerpVectors(vHip, vTroch, 0.5);
-      leg.apparel.bibHipCap.quaternion.copy(leg.body.thigh.quaternion);
-      alignLimbBetween(leg.apparel.bibLeg, vHip, vKnee, 1);
-      alignLimbBetween(leg.apparel.bibGripperBand, vHip, vKnee, 1);
+      const hHipBone = i === 0 ? anatomy.humanoidRig.hipBoneR : anatomy.humanoidRig.hipBoneL;
+      const sHipBone = i === 0 ? anatomy.bibShortsRig.hipBoneR : anatomy.bibShortsRig.hipBoneL;
+      const hKneeBone = i === 0 ? anatomy.humanoidRig.kneeBoneR : anatomy.humanoidRig.kneeBoneL;
+      const hAnkleBone = i === 0 ? anatomy.humanoidRig.ankleBoneR : anatomy.humanoidRig.ankleBoneL;
+      hHipBone.quaternion.copy(qHipLocal);
+      sHipBone.quaternion.copy(qHipLocal);
+
+      // KneeR/L world basis mapped relative to Hip world orientation
+      qHipWorldAbs.copy(qTorso).multiply(qHipLocal);
+      qInvHipWorld.copy(qHipWorldAbs).invert();
+      vKneeLocal.subVectors(vKnee, vHip).applyQuaternion(qInvHipWorld);
+      hKneeBone.position.copy(vKneeLocal);
+
+      vLegDir.subVectors(vAnkle, vKnee).normalize();
+      vLegY.copy(vLegDir).negate();
+      vLegZ.copy(vFwd).addScaledVector(vLegY, -vFwd.dot(vLegY));
+      if (vLegZ.lengthSq() < 1e-6) vLegZ.set(0, 0, 1);
+      vLegZ.normalize();
+      vLegX.crossVectors(vLegY, vLegZ).normalize();
+      mBasisScratch.makeBasis(vLegX, vLegY, vLegZ);
+      qShinWorld.setFromRotationMatrix(mBasisScratch).multiply(qLegRestInv);
+      qKneeLocal.copy(qInvHipWorld).multiply(qShinWorld);
+      hKneeBone.quaternion.copy(qKneeLocal);
+
+      // AnkleR/L mapped relative to Knee world orientation -> foot tracks shoe/pedal 1:1
+      qKneeWorldAbs.copy(qHipWorldAbs).multiply(qKneeLocal);
+      qInvKneeWorld.copy(qKneeWorldAbs).invert();
+      vAnkleLocal.subVectors(vAnkle, vKnee).applyQuaternion(qInvKneeWorld);
+      hAnkleBone.position.copy(vAnkleLocal);
+      hAnkleBone.quaternion.copy(qInvKneeWorld).multiply(qFootWorld);
+
+      // Separate socks & shoes
       alignLimbBetween(leg.apparel.sock, vKnee, vAnkle, 1);
       leg.apparel.sockAnkle.position.copy(vAnkle);
       leg.apparel.sockAnkle.rotation.copy(leg.apparel.shoe.rotation);
@@ -597,21 +722,19 @@ export function createCyclistRig3D(options: CreateCyclistRigOptions): CyclistRig
       );
       leg.apparel.sockFootBridge.rotation.copy(leg.apparel.shoe.rotation);
 
-      if (leg.body.thigh.morphTargetInfluences) {
-        leg.body.thigh.morphTargetInfluences[0] = lp.quadMorph;
-        leg.body.thigh.morphTargetInfluences[1] = lp.hamStretchMorph;
+      // Drive 1:1 muscle morphs across unified bodyTorso (5..12), bibShortsShell (0..3) & socks (0..1)
+      if (anatomy.bodyTorso.morphTargetInfluences) {
+        const base = i === 0 ? 5 : 7;
+        const cBase = i === 0 ? 9 : 11;
+        anatomy.bodyTorso.morphTargetInfluences[base] = lp.quadMorph;
+        anatomy.bodyTorso.morphTargetInfluences[base + 1] = lp.hamStretchMorph;
+        anatomy.bodyTorso.morphTargetInfluences[cBase] = lp.calfContractMorph;
+        anatomy.bodyTorso.morphTargetInfluences[cBase + 1] = lp.calfStretchMorph;
       }
-      if (leg.apparel.bibLeg.morphTargetInfluences) {
-        leg.apparel.bibLeg.morphTargetInfluences[0] = lp.quadMorph;
-        leg.apparel.bibLeg.morphTargetInfluences[1] = lp.hamStretchMorph;
-      }
-      if (leg.apparel.bibGripperBand.morphTargetInfluences) {
-        leg.apparel.bibGripperBand.morphTargetInfluences[0] = lp.quadMorph;
-        leg.apparel.bibGripperBand.morphTargetInfluences[1] = lp.hamStretchMorph;
-      }
-      if (leg.body.calf.morphTargetInfluences) {
-        leg.body.calf.morphTargetInfluences[0] = lp.calfContractMorph;
-        leg.body.calf.morphTargetInfluences[1] = lp.calfStretchMorph;
+      if (anatomy.bibShortsShell.morphTargetInfluences) {
+        const base = i === 0 ? 0 : 2;
+        anatomy.bibShortsShell.morphTargetInfluences[base] = lp.quadMorph;
+        anatomy.bibShortsShell.morphTargetInfluences[base + 1] = lp.hamStretchMorph;
       }
       if (leg.apparel.sock.morphTargetInfluences) {
         leg.apparel.sock.morphTargetInfluences[0] = lp.calfContractMorph;

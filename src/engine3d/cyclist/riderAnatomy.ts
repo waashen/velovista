@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { ApparelCatalogItem } from '../../types/ride';
 import { buildCyclistApparel, type ApparelArmRefs, type ApparelLegRefs } from './cyclistApparel';
 import { buildCyclistBody, type BodyArmRefs, type BodyLegRefs } from './cyclistBody';
-import type { SpineRig } from './meshPrimitives';
+import type { BibShortsRig, CyclistHumanoidRig, SpineRig, UpperBodyRig } from './meshPrimitives';
 import type { CyclistApparelGroups, CyclistMaterials } from './types';
 
 export interface ArmJointRefs {
@@ -21,16 +21,18 @@ export interface RiderAnatomyRefs {
   riderGroup: THREE.Group;
   bodyGroup: THREE.Group;
   bodyTorsoGroup: THREE.Group;
-  bodyTorso: THREE.Mesh;
+  bodyTorso: THREE.SkinnedMesh;
   headAnchor: THREE.Group;
-  neckMesh: THREE.Mesh;
-  neckBaseJoint: THREE.Mesh;
   apparelGroups: CyclistApparelGroups;
   jerseyTorsoPivot: THREE.Group;
   jerseyShell: THREE.SkinnedMesh;
   jerseyCollar: THREE.Mesh;
+  bibShortsShell: THREE.SkinnedMesh;
   shortsPelvisPivot: THREE.Group;
   spineRigs: SpineRig[];
+  upperBodyRigs: [UpperBodyRig, UpperBodyRig];
+  humanoidRig: CyclistHumanoidRig;
+  bibShortsRig: BibShortsRig;
   headGearAnchor: THREE.Group;
   armJoints: ArmJointRefs[];
   legJoints: LegJointRefs[];
@@ -40,8 +42,8 @@ export interface RiderAnatomyRefs {
 
 /**
  * Composes the Tour de France cyclist from two strictly disjoint scene hierarchies:
- * - `bodyGroup` (`cyclistBody`): pure anatomical skin, muscles, hair, bare hands & feet
- * - `apparelGroups` (`cyclistApparel`): jersey, bib shorts, socks, shoes, gloves, helmet & eyewear
+ * - `bodyGroup` (`cyclistBody`): single unified 21-bone humanoid SkinnedMesh + hair/ears
+ * - `apparelGroups` (`cyclistApparel`): jersey, unified 5-bone bib shorts, socks, shoes, gloves, helmet & eyewear
  */
 export function buildRiderAnatomy(
   root: THREE.Group,
@@ -49,6 +51,7 @@ export function buildRiderAnatomy(
   role: 'player' | 'ghost' | 'ambient',
   materials: CyclistMaterials,
   apparel?: ApparelCatalogItem,
+  proportions?: { thighLengthM?: number; shinLengthM?: number },
 ): RiderAnatomyRefs {
   const { isHolo } = materials;
 
@@ -56,13 +59,14 @@ export function buildRiderAnatomy(
   riderGroup.name = 'riderGroup';
   leanGroup.add(riderGroup);
 
-  const body = buildCyclistBody(role, materials, apparel);
+  const body = buildCyclistBody(role, materials, apparel, proportions);
   const kit = buildCyclistApparel(
     role,
     materials,
     body.helmetGroup,
     body.eyewearGroup,
     apparel,
+    proportions,
   );
 
   riderGroup.add(body.bodyGroup, kit.groups.root);
@@ -106,14 +110,16 @@ export function buildRiderAnatomy(
     bodyTorsoGroup: body.bodyTorsoGroup,
     bodyTorso: body.bodyTorso,
     headAnchor: body.headAnchor,
-    neckMesh: body.neckMesh,
-    neckBaseJoint: body.neckBaseJoint,
     apparelGroups: kit.groups,
     jerseyTorsoPivot: kit.jerseyTorsoPivot,
     jerseyShell: kit.jerseyShell,
     jerseyCollar: kit.jerseyCollar,
+    bibShortsShell: kit.bibShortsShell,
     shortsPelvisPivot: kit.shortsPelvisPivot,
-    spineRigs: [body.spineRig, kit.jerseySpineRig, kit.shortsSpineRig],
+    spineRigs: [body.spineRig, kit.jerseySpineRig, kit.bibShortsRig],
+    upperBodyRigs: [body.spineRig, kit.jerseySpineRig],
+    humanoidRig: body.spineRig,
+    bibShortsRig: kit.bibShortsRig,
     headGearAnchor: kit.headGearAnchor,
     armJoints,
     legJoints,

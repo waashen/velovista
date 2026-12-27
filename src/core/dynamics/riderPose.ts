@@ -180,18 +180,19 @@ function ribcageDorsalPoint(u: number, phiRad: number, side: -1 | 1, outOffset: 
   if (u < 0.28) {
     const t = u / 0.28;
     halfX = 0.115 + 0.023 * (0.5 + 0.5 * Math.cos(t * Math.PI));
-  } else if (u < 0.8) {
-    const t = (u - 0.28) / 0.52;
-    halfX = 0.115 + Math.sin(Math.min(1, t) * Math.PI * 0.5) * 0.021;
+  } else if (u < 0.82) {
+    const t = (u - 0.28) / 0.54;
+    halfX = 0.115 + Math.sin(Math.min(1, t) * Math.PI * 0.5) * 0.029;
   } else {
-    const t = (u - 0.8) / 0.2;
-    halfX = 0.136 - t * t * 0.078;
+    const t = Math.min(1, (u - 0.82) / 0.16);
+    const s = t * t * (3 - 2 * t);
+    halfX = 0.144 - s * 0.072;
   }
 
   const baseDepth =
     u < 0.78
       ? 0.088 + Math.sin(Math.min(1, u / 0.78) * Math.PI * 0.78) * 0.032
-      : 0.106 - ((u - 0.78) / 0.22) * 0.056;
+      : 0.106 - ((u - 0.78) / 0.22) * 0.034;
   const dorsalR = baseDepth * 0.96 + outOffset;
   const xR = halfX + outOffset;
   const cosT = side * Math.sin(phiRad);
@@ -435,8 +436,8 @@ export function solveRiderPose(
   const thoracicDorsalDir = rotateThoracicVec(E_DORS);
   const thoracicSuperiorDir = rotateThoracicVec(E_SUP);
 
-  const neckLengthM = 0.088;
-  const neckBaseLocal = vec3(0, 0.2656, 0.4462); // spineRest(0.94) + 0.026*E_DORS + 0.008*E_SUP
+  const neckLengthM = 0.068;
+  const neckBaseLocal = vec3(0, 0.2593, 0.4455); // spineRest(0.94) + 0.020*E_DORS + 0.006*E_SUP
   const neckBasePos = transformThoracicPoint(neckBaseLocal);
 
   const headTuckBlend = Math.max(
@@ -486,7 +487,7 @@ export function solveRiderPose(
   const headRotZ = lerp(-leanRad * 0.62 + rideTorsoRoll * 0.15, 0, ob);
   const headGearWorldRot = vec3(headRotX, headRotY, headRotZ);
 
-  const skullOff = rotateEulerXYZ(vec3(0, 0.05, 0.018), headRotX, headRotY, headRotZ);
+  const skullOff = rotateEulerXYZ(vec3(0, 0.044, 0.012), headRotX, headRotY, headRotZ);
   const headGearWorldPos = vec3(
     neckTopPos.x + skullOff.x,
     neckTopPos.y + skullOff.y,
@@ -676,8 +677,9 @@ export function solveRiderPose(
     );
 
     const pullPhase = Math.max(0, pullSign);
-    const upperMorph =
-      (0.18 + 0.25 * effort + standFactor * (0.35 + 0.55 * pullPhase)) * (1 - ob) + 0.18 * ob;
+    const upperMorph = clamp01(
+      (0.18 + 0.25 * effort + standFactor * (0.35 + 0.55 * pullPhase)) * (1 - ob) + 0.18 * ob,
+    );
 
     return {
       side: s,
