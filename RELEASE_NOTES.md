@@ -4,6 +4,33 @@ Live App (GitHub Pages): https://waashen.github.io/velovista/
 
 ---
 
+## v1.2.0 — 2026-12-27
+
+### Highlights
+This release ships a default sculpted **MVDP-inspired 3D Pro Cyclist `.glb` avatar** (`49` bones, `99,808` tris) with **live 8-zone apparel recoloring**, a full **`.glb` / Mixamo / Rigify avatar retargeting pipeline**, official **Colnago Y1Rs Size M** geometry, a rebuilt **pro biomechanics & anatomy engine** with 7 real-world pro posture datasets, core domain/BLE/unit-system hardening, and Garage/shortcut UX polish.
+
+### Default Pro 3D Cyclist Avatar & Custom `.GLB` Retargeting
+- Ships `public/models/velovista-pro-cyclist.glb` (authored in `assets/blender/velovista-pro-cyclist.blend`) as the default startup rider avatar; renamed the procedural fallback cyclist to **Nutcracker**.
+- Sculpted athletic likeness featuring `1024×1024` PBR facial albedo/normal/roughness skin textures, facial and neck musculature relief, a flush 360° tilted aero crew neckline with 7 mm piping, 3-part trapezius + infraspinatus scapular musculature, unified watertight 5-finger sculpted hands, stronger Classics gluteus maximus, semi-rimless **Oakley Sutro Lite Prizm** sunglasses, and a compact **Shiny White ABUS GameChanger 2.0 MIPS** helmet.
+- Added the **21-bone + 30-finger `.glb` retargeting driver** (`humanoidBoneDriver.ts`, `glbCharacterLoader.ts`, `glbRigLoader.ts`) supporting Mixamo, Rigify (`DEF-*`), and ReadyPlayerMe avatars with posture-aware hand/bar grip wrapping (tops, hoods, drops) and zero-twist clavicle/arm swing (`swingBoneFromParentCarried()`).
+- Added **live 8-zone `.glb` Apparel Recoloring** (`classifyGlbApparelMaterial()` + `createGlbApparelController()`) and the new **Alpecin Classics Kit** so Garage Apparel kits recolor jersey, bibs, shoes, helmet, gloves, socks, and eyewear live on `.glb` avatars while preserving skin, face, and hardware PBR materials.
+
+### Colnago Y1Rs Size M & Garage UX
+- Updated **Colnago Y1Rs** frame geometry (`colnagoY1rsFrame.ts`) to official Size M specifications (`Stack 540 mm / Reach 386 mm / HTA 73.0° / STA 74.0° / BB drop 72 mm / WB 978 mm`) with a seat-tube-parallel DEFY seatpost and `CC.Y1` cockpit.
+- Reorganized the Garage modal (`860 px` width) with a dedicated **Avatar** tab, compact scrollable item listboxes keeping the live 3D preview always visible, and updated 8-zone `.glb` Apparel guidance.
+
+### Pro Biomechanics, Anatomy & 7 Pro Cyclist Datasets
+- Unified the procedural cyclist into a 21-bone `SkinnedMesh` and 5-bone bib shorts, with anatomical cervical/thoracic/lumbar spine, clavicle/scapula shoulder complex, and hip/pelvis bone geometry.
+- Tuned the natural convex cycling C-curve lower-back arch (`cruise`, `climb-stand`, `sprint`, `tuck`, `offbike`), photo-calibrated head/neck mentocervical pitch, and relaxed/depressed shoulders in out-of-the-saddle **Stand** posture.
+- Added individual posture calibration datasets for 7 world-class pro cyclists (`src/data/proCyclists/`).
+
+### Core Stability, Metric/Imperial Units & Shortcuts
+- Hardened core domain logic, Web Bluetooth FTMS & `localStorage` recovery, physics simulation, and full metric/imperial unit switching (`4663f6d`).
+- Removed the `[R]` Route Map shortcut and ignored `Cmd`/`Ctrl`/`Alt`-modified keystrokes in `useCockpitShortcuts.ts` so browser hard refresh (`Cmd+Shift+R` / `Ctrl+Shift+R`) is never intercepted.
+- Expanded automated Vitest coverage from 40 tests (5 suites) to **98 passing tests across 11 suites**.
+
+---
+
 ## v1.1.0 — 2026-12-26
 
 ### Highlights
