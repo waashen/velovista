@@ -1,19 +1,70 @@
 import * as THREE from 'three';
 import { disposeObject3D } from '../core/disposeObject3D';
 import { createHoloReplayMaterial } from '../shaders/holoReplayMaterial';
-import type { CyclistRig3D } from './types';
+import { createCyclistRig3D } from './createCyclistRig3D';
+import { loadGlbCharacter } from './glbCharacterLoader';
+import type { CreateCyclistRigOptions, CyclistRig3D } from './types';
+
+export type LoadCustomGlbOptions = Omit<CreateCyclistRigOptions, 'role'>;
 
 /**
- * Dynamically imports GLTFLoader (code-split from the main bundle) and loads
- * a user-provided .GLB / .GLTF model normalized to 1.48m height standing on y = 0.
+ * Loads a user-provided `.glb` / `.gltf` asset:
+ * - If it contains a rideable humanoid skeleton (`velovista`, `mixamo`, `blender`,
+ *   or generic humanoid), attaches it to a live `createCyclistRig3D` bike so the
+ *   custom character rides with full `riderPose.ts` biomechanics across all 6 postures.
+ * - Otherwise (e.g., a static combined bike+rider `.glb`), gracefully falls back
+ *   to a normalized whole-scene `AnimationMixer` rig.
  */
 export async function loadCustomGlbRig(
   url: string,
   role: 'player' | 'ghost' = 'player',
+  options: LoadCustomGlbOptions = {},
 ): Promise<CyclistRig3D> {
+  const loaded = await loadGlbCharacter(url, {
+    role,
+    thighLengthM: options.style?.thighLengthM,
+    shinLengthM: options.style?.shinLengthM,
+    autoScale: true,
+  });
+
+  if (loaded.report.isRideableHumanoid) {
+    const rig = createCyclistRig3D({ role, ...options });
+    rig.setGlbCharacter?.(loaded, true);
+    return rig;
+  }
+
+  // Fallback for static or non-humanoid combined .glb assets
+  const fallbackReport = loaded.report;
+  loaded.dispose();
+
   const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
   const loader = new GLTFLoader();
-  const gltf = await loader.loadAsync(url);
+  let dracoLoader: { dispose(): void } | null = null;
+  if (typeof window !== 'undefined') {
+    const [{ DRACOLoader }, { MeshoptDecoder }] = await Promise.all([
+      import('three/examples/jsm/loaders/DRACOLoader.js'),
+      import('three/examples/jsm/libs/meshopt_decoder.module.js'),
+    ]);
+    const dl = new DRACOLoader();
+    dl.setDecoderPath('./draco/');
+    loader.setDRACOLoader(dl);
+    loader.setMeshoptDecoder(MeshoptDecoder);
+    dracoLoader = dl;
+  }
+  let gltf;
+  try {
+    gltf = await loader.loadAsync(url);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (/Unexpected token\s*['"]?</i.test(msg)) {
+      throw new Error(
+        'This file appears to be an HTML web page rather than a binary .glb file. On GitHub, open the file and click "Download raw file".',
+      );
+    }
+    throw err;
+  } finally {
+    dracoLoader?.dispose();
+  }
 
   const root = new THREE.Group();
   const model = gltf.scene;
@@ -59,6 +110,7 @@ export async function loadCustomGlbRig(
   return {
     root,
     headAnchor,
+    getGlbReport: () => fallbackReport,
     update(dt, state) {
       if (mixer) {
         mixer.timeScale = state.cadenceRpm > 5 ? Math.max(0.25, state.cadenceRpm / 85) : 0;

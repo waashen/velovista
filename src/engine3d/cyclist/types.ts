@@ -7,6 +7,8 @@ import type {
   WheelsetCatalogItem,
 } from '../../types/ride';
 import type { RiderPose } from '../../core/dynamics/riderPose';
+import type { LoadedGlbCharacter } from './glbCharacterLoader';
+import type { GlbMappingReport } from './humanoidBoneDriver';
 
 export type RiderPosturePreset = 'auto' | 'cruise' | 'climb' | 'climb-stand' | 'sprint' | 'tuck' | 'offbike';
 
@@ -41,6 +43,13 @@ export interface CyclistRig3D {
   apparel?: CyclistApparelGroups;
   update(dt: number, state: CyclistRigUpdateState): void;
   getLastPose?: () => RiderPose | null;
+  setGlbCharacter?: (
+    character: LoadedGlbCharacter | null,
+    hideProceduralApparel?: boolean,
+    disposePrevious?: boolean,
+  ) => void;
+  getGlbReport?: () => GlbMappingReport | null;
+  exportCharacterGlb?: (includeApparel?: boolean) => Promise<ArrayBuffer>;
   dispose(): void;
 }
 

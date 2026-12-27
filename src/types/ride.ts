@@ -16,7 +16,7 @@ export type RiderStyleId =
   | 'agile-puncheur'
   | 'gc-allrounder';
 
-export type HandGripTarget = 'hoods' | 'aero-hoods' | 'drops';
+export type HandGripTarget = 'tops' | 'hoods' | 'aero-hoods' | 'drops';
 
 export interface RiderProPhoto {
   name: string;
@@ -63,6 +63,7 @@ export interface RiderStyleProfile {
   headTuckOffsetZ: number;
   elbowPoleY: number;
   elbowFlareX: number;
+  climbGrip?: HandGripTarget;
   cruiseGrip: HandGripTarget;
   sprintGrip: HandGripTarget;
   tuckGrip: HandGripTarget;

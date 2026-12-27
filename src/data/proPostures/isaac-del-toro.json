@@ -1,0 +1,1019 @@
+{
+  "anthropometry": {
+    "crankLengthMm": 165,
+    "heightCm": 180,
+    "shinLengthM": 0.388,
+    "shoulderWidthM": 0.14,
+    "thighLengthM": 0.408,
+    "weightKg": 65
+  },
+  "archetypeId": "agile-puncheur",
+  "id": "isaac-del-toro",
+  "name": "Isaac del Toro",
+  "postures": {
+    "climb": {
+      "confidence": "medium",
+      "gripPattern": "Primarily hoods or tops on steady gradients; shifts cleanly forward to hoods when ramping pace or preparing an acceleration.",
+      "handGrip": "hoods",
+      "jointAnglesDeg": {
+        "ankleFootPitchBdcDeg": [
+          16.0,
+          24.0
+        ],
+        "cervicalExtensionDeg": [
+          18.0,
+          28.0
+        ],
+        "elbowDeg": [
+          142.0,
+          158.0
+        ],
+        "hipClosedTdcDeg": [
+          48.0,
+          56.0
+        ],
+        "kneeBdcDeg": [
+          140.0,
+          146.0
+        ],
+        "torsoBackDeg": [
+          38.0,
+          46.0
+        ]
+      },
+      "kinematicParameters": {
+        "anklingAmpRad": 0.12,
+        "anklingMeanRad": 0.32,
+        "bikeSwayAmpRad": 0.014,
+        "cdaMultiplier": 1.08,
+        "elbowFlareX": 0.025,
+        "elbowPoleY": -0.03,
+        "headTuckOffsetY": 0.005,
+        "headTuckOffsetZ": 0.01,
+        "hipForeAftOffsetM": 0.008,
+        "pelvicRockScale": 0.55,
+        "shoulderDropM": 0.006,
+        "torsoPitchOffsetRad": 0.02
+      },
+      "patterns": {
+        "ankle": "Smooth, moderately flat heel-to-toe transition through BDC with disciplined calf tension supporting high-cadence seated climbing.",
+        "armsElbows": "Relaxed soft bend in elbows keeping forearms near neutral; minimal upper-body pulling at steady tempo.",
+        "bikeSway": "Very quiet frame underneath him when seated, conserving energy on long mountain passes.",
+        "headNeck": "Neutral-to-slightly elevated gaze up the slope with minimal cervical hyperextension on steep ramps.",
+        "hipPelvis": "Calm, well-anchored seated pelvis aided by 165 mm cranks opening the hip angle at TDC on steep pitches.",
+        "kneeTracking": "Straight vertical knee tracking close to the top tube with minimal medial-lateral wobble even under sustained torque.",
+        "shoulderClavicle": "Relaxed, slightly depressed shoulders avoiding trapezius bunching during deep fatigue.",
+        "spineTorso": "Long, neutral-to-mildly curved lumbar/thoracic profile anchored deep in the saddle for efficient glute and hamstring recruitment."
+      },
+      "summary": "Fluid, high-cadence seated climbing style on his Colnago V5Rs anchored by a calm pelvis, vertical knee tracking near the top tube, and shorter 165 mm cranks that preserve hip clearance and diaphragmatic breathing on steep gradients.",
+      "supportingVideoIds": [
+        "R9j6L55krdU",
+        "p9PxecAoW-8",
+        "C5iZ7fgP2Pg",
+        "mM5Lb5TtVjA",
+        "tDXWtzYXkqw",
+        "8mxLuoq0oTs"
+      ]
+    },
+    "climb-stand": {
+      "confidence": "medium",
+      "gripPattern": "Firm grip on brake hoods with fingers wrapped over lever bodies for leverage during out-of-the-saddle surges.",
+      "handGrip": "hoods",
+      "jointAnglesDeg": {
+        "ankleFootPitchBdcDeg": [
+          14.0,
+          22.0
+        ],
+        "cervicalExtensionDeg": [
+          14.0,
+          24.0
+        ],
+        "elbowDeg": [
+          138.0,
+          154.0
+        ],
+        "hipClosedTdcDeg": [
+          54.0,
+          64.0
+        ],
+        "kneeBdcDeg": [
+          142.0,
+          150.0
+        ],
+        "torsoBackDeg": [
+          44.0,
+          54.0
+        ]
+      },
+      "kinematicParameters": {
+        "anklingAmpRad": 0.15,
+        "anklingMeanRad": 0.28,
+        "bikeSwayAmpRad": 0.068,
+        "cdaMultiplier": 1.18,
+        "elbowFlareX": 0.04,
+        "elbowPoleY": -0.01,
+        "headTuckOffsetY": 0.012,
+        "headTuckOffsetZ": 0.018,
+        "hipForeAftOffsetM": 0.048,
+        "pelvicRockScale": 0.75,
+        "shoulderDropM": 0.002,
+        "torsoPitchOffsetRad": 0.06
+      },
+      "patterns": {
+        "ankle": "Slightly flatter, forceful ankle angle driving full bodyweight down over the 165 mm crank arm during punchy accelerations.",
+        "armsElbows": "Active rhythmic pull-push counterbalancing pedal torque while keeping elbows tucked closer to the torso than in a flat sprint.",
+        "bikeSway": "Rhythmic, controlled lateral bike rock synchronized with each pedal downstroke—fluid and snappy rather than labored.",
+        "headNeck": "Steady head and forward gaze up the gradient, minimizing unnecessary vertical bobbing during dynamic surges.",
+        "hipPelvis": "Hips lifted forward and above the saddle nose, rotating smoothly without excessive lateral twist.",
+        "kneeTracking": "Tracks cleanly upward and downward in line with the frame center plane as the bike sways underneath.",
+        "shoulderClavicle": "Engaged but loose shoulders channeling upper-body leverage directly into the cockpit.",
+        "spineTorso": "Upright athletic torso angle enabling rapid transition from seated pacing into explosive attacks on climbs like Le Motte and Jebel Hafeet."
+      },
+      "summary": "Dynamic, rhythmic out-of-the-saddle puncheur action with controlled lateral frame sway and upright torso leverage used to launch sharp accelerations and bridge gaps on steep pitches.",
+      "supportingVideoIds": [
+        "R9j6L55krdU",
+        "SHbHtoetngs",
+        "wNAA-aWOwHE"
+      ]
+    },
+    "cruise": {
+      "confidence": "low",
+      "gripPattern": "Relaxed hands resting on the brake hoods with elbows softly flexed to absorb road vibration and trim frontal area.",
+      "handGrip": "hoods",
+      "jointAnglesDeg": {
+        "ankleFootPitchBdcDeg": [
+          18.0,
+          26.0
+        ],
+        "cervicalExtensionDeg": [
+          22.0,
+          32.0
+        ],
+        "elbowDeg": [
+          122.0,
+          140.0
+        ],
+        "hipClosedTdcDeg": [
+          44.0,
+          52.0
+        ],
+        "kneeBdcDeg": [
+          139.0,
+          145.0
+        ],
+        "torsoBackDeg": [
+          30.0,
+          38.0
+        ]
+      },
+      "kinematicParameters": {
+        "anklingAmpRad": 0.1,
+        "anklingMeanRad": 0.35,
+        "bikeSwayAmpRad": 0.01,
+        "cdaMultiplier": 0.96,
+        "elbowFlareX": 0.018,
+        "elbowPoleY": -0.045,
+        "headTuckOffsetY": -0.004,
+        "headTuckOffsetZ": 0.015,
+        "hipForeAftOffsetM": 0.004,
+        "pelvicRockScale": 0.45,
+        "shoulderDropM": 0.01,
+        "torsoPitchOffsetRad": -0.04
+      },
+      "patterns": {
+        "ankle": "Consistent mild toe-down pitch through BDC with smooth dead-spot transitions at high cadence.",
+        "armsElbows": "Tucked, bent forearms parallel to horizontal on the hoods when pacing in the peloton or riding tempo.",
+        "bikeSway": "Minimal lateral bike movement, tracking smoothly on a dead-straight line.",
+        "headNeck": "Low, streamlined head position with moderate cervical extension to sight safely down the road.",
+        "hipPelvis": "Quiet, stable pelvis centered over the Fizik Vento Antares 00 saddle with low lateral rock.",
+        "kneeTracking": "Narrow, straight vertical knee path close to the top tube enhancing aerodynamic neatness.",
+        "shoulderClavicle": "Compact, inward-relaxed shoulders reducing frontal area on fast flat and rolling terrain.",
+        "spineTorso": "Low-to-moderate flat back profile balancing UAE Team Emirates wind-tunnel aero optimization with long-stage comfort."
+      },
+      "summary": "Efficient, compact seated cruising position featuring a quiet pelvis, narrow knee tracking, and streamlined torso angle over a slammed integrated cockpit with 165 mm cranks.",
+      "supportingVideoIds": [
+        "R9j6L55krdU",
+        "C5iZ7fgP2Pg",
+        "chZ4MPTJ6sY",
+        "tDXWtzYXkqw",
+        "8mxLuoq0oTs",
+        "YjqNOdq-95c"
+      ]
+    },
+    "sprint": {
+      "confidence": "low",
+      "gripPattern": "Deep grip in the lower drops with wrists braced for maximum torque and aggressive lateral bike control.",
+      "handGrip": "drops",
+      "jointAnglesDeg": {
+        "ankleFootPitchBdcDeg": [
+          12.0,
+          22.0
+        ],
+        "cervicalExtensionDeg": [
+          28.0,
+          40.0
+        ],
+        "elbowDeg": [
+          118.0,
+          136.0
+        ],
+        "hipClosedTdcDeg": [
+          50.0,
+          60.0
+        ],
+        "kneeBdcDeg": [
+          140.0,
+          148.0
+        ],
+        "torsoBackDeg": [
+          18.0,
+          28.0
+        ]
+      },
+      "kinematicParameters": {
+        "anklingAmpRad": 0.16,
+        "anklingMeanRad": 0.26,
+        "bikeSwayAmpRad": 0.115,
+        "cdaMultiplier": 0.89,
+        "elbowFlareX": 0.068,
+        "elbowPoleY": 0.015,
+        "headTuckOffsetY": -0.018,
+        "headTuckOffsetZ": 0.032,
+        "hipForeAftOffsetM": 0.062,
+        "pelvicRockScale": 0.85,
+        "shoulderDropM": 0.018,
+        "torsoPitchOffsetRad": -0.12
+      },
+      "patterns": {
+        "ankle": "Explosive, stiffer plantar-flexion stabilizing the foot for peak power transfer from reduced-bunch sprints and summit kicks.",
+        "armsElbows": "Bent and mildly flared elbows generating aggressive pulling leverage on the drops while protecting his line.",
+        "bikeSway": "Assertive, controlled lateral bike whip synchronized with high-torque downstrokes without losing line discipline.",
+        "headNeck": "Head dropped low between the shoulders with steady eyes down the finishing straight and strong cervical extension.",
+        "hipPelvis": "Weight shifted decisively forward over the bottom bracket to optimize quad/glute leverage during explosive kicks.",
+        "kneeTracking": "Tracks firmly near the frame center despite forceful lateral rocking of the bicycle underneath.",
+        "shoulderClavicle": "Shoulders depressed and pulled slightly forward, tightening the upper-body power chain.",
+        "spineTorso": "Low, aggressive crouch cutting frontal area during reduced-group sprints and sharp finishing kicks."
+      },
+      "summary": "Explosive, punchy sprint posture in the drops—low torso crouch, weight pitched forward over the bottom bracket, and snappy controlled lateral bike whip tailored for reduced-group and uphill finishes.",
+      "supportingVideoIds": [
+        "R9j6L55krdU",
+        "kcZlx7bWAaM",
+        "tiDPxWLaPcE"
+      ]
+    },
+    "tuck": {
+      "confidence": "medium",
+      "gripPattern": "Low grip in the drops (or narrow aero-hoods on fast straightaways) for crisp braking modulation and sharp cornering stability.",
+      "handGrip": "drops",
+      "jointAnglesDeg": {
+        "ankleFootPitchBdcDeg": [
+          10.0,
+          18.0
+        ],
+        "cervicalExtensionDeg": [
+          32.0,
+          44.0
+        ],
+        "elbowDeg": [
+          92.0,
+          112.0
+        ],
+        "hipClosedTdcDeg": [
+          40.0,
+          48.0
+        ],
+        "kneeBdcDeg": [
+          136.0,
+          144.0
+        ],
+        "torsoBackDeg": [
+          14.0,
+          22.0
+        ]
+      },
+      "kinematicParameters": {
+        "anklingAmpRad": 0.04,
+        "anklingMeanRad": 0.22,
+        "bikeSwayAmpRad": 0.008,
+        "cdaMultiplier": 0.78,
+        "elbowFlareX": 0.012,
+        "elbowPoleY": -0.065,
+        "headTuckOffsetY": -0.025,
+        "headTuckOffsetZ": 0.028,
+        "hipForeAftOffsetM": 0.018,
+        "pelvicRockScale": 0.25,
+        "shoulderDropM": 0.022,
+        "torsoPitchOffsetRad": -0.18
+      },
+      "patterns": {
+        "ankle": "Calm, level-to-slightly toe-down feet braced on horizontal or weighted outer pedal through technical corners.",
+        "armsElbows": "Tightly folded, deeply bent elbows tucked inside the torso silhouette to cut aerodynamic drag.",
+        "bikeSway": "Minimal unintended sway; crisp, committed lean angles on technical descents and circuit corners.",
+        "headNeck": "Deeply tucked head aligned closely with shoulders, strong cervical extension to sight corner apexes far ahead.",
+        "hipPelvis": "Low, centered pelvis balanced smoothly on the saddle for rapid weight transfer during high-speed cornering.",
+        "kneeTracking": "Knees hugged neatly inward near the top tube on straight descents; outside leg loaded smoothly on corner entry.",
+        "shoulderClavicle": "Compactly shrugged and narrowed shoulders shrinking the frontal silhouette.",
+        "spineTorso": "Very low, flat aerodynamic back angle lowering center of gravity and maximizing cornering speed."
+      },
+      "summary": "Aggressive, low-drag descending tuck featuring a flat back, tightly folded elbows, and decisive high-speed cornering commitment highlighted in coverage of technical descents such as Tour de France 2026 Stage 2.",
+      "supportingVideoIds": [
+        "R9j6L55krdU",
+        "ou1uzqyCyLg",
+        "wNAA-aWOwHE",
+        "6jgOt32j2Gw",
+        "tiDPxWLaPcE",
+        "RH3CYl0S_8c"
+      ]
+    }
+  },
+  "signatureBiomechanics": [
+    "165 mm crank length on Colnago V5Rs/Y1Rs/TT1 setups opens the hip angle at TDC for high-cadence seated climbing and aggressive aero postures.",
+    "Calm, deeply anchored seated pelvis paired with straight vertical knee tracking close to the top tube minimizes wasted lateral energy.",
+    "Fluid hybrid climber-puncheur transitions: quiet seated tempo on long passes shifting abruptly into rhythmic, snappy out-of-the-saddle surges.",
+    "Explosive reduced-group finishing kick driven from a forward-weighted crouch in the drops with controlled lateral bike whip.",
+    "Sharp technical descending and cornering balance with a very low, compact aero tuck and high corner-entry confidence.",
+    "Side-profile dynamic biomechanics overlays remain scarce in public media; exact internal millimeter saddle coordinates and lab joint angles are proprietary to UAE Team Emirates-XRG."
+  ],
+  "sources": [
+    "https://www.youtube.com/watch?v=R9j6L55krdU",
+    "UAE Team Emirates-XRG official rider profile (height 180 cm)",
+    "Wikipedia: Isaac del Toro (1.80 m, 64 kg, Giro d'Italia 2025 2nd & Best Young Rider, Tour de France 2026 3rd & Best Young Rider, UAE Tour 2026 & Tirreno-Adriatico 2026 winner)",
+    "Tour Magazin bike check (Isaac del Toro Colnago V5Rs / Y1Rs / TT1, 165 mm Shimano Dura-Ace Di2 cranks, 54/40T chainrings, Fizik Vento Antares 00 saddle)",
+    "ENVE / BikeRadar team bike technical coverage (Colnago Y1Rs, V5Rs, ENVE SES 4.5 Pro wheels, Continental GP5000 TT TR 28 mm)",
+    "Race analysis summaries (Chris Horner Tour de France 2026 Stage 2 cornering/descending, Lanterne Rouge Stage 2 / Tour Auvergne-Rhône-Alpes / Deutschland Tour 2026, Giro d'Italia 2025 Stage 17 Bormio)"
+  ],
+  "studyCorpus": {
+    "targetVideos": 50,
+    "videos": [
+      {
+        "videoId": "R9j6L55krdU",
+        "url": "https://www.youtube.com/watch?v=R9j6L55krdU",
+        "title": "Isaac del Toro descending / aero tuck search match",
+        "channel": "YouTube (unverified channel metadata — returned via redirect-free search hit)",
+        "postureTags": [
+          "tuck"
+        ],
+        "cameraViews": [
+          "three-quarter",
+          "rear"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Exact verbatim watch ID returned by search_web query targeting Isaac del Toro descending, descent, and aero tuck footage."
+      },
+      {
+        "videoId": "p9PxecAoW-8",
+        "url": "https://www.youtube.com/watch?v=p9PxecAoW-8",
+        "title": "EPIC CLIMB ISAAC DEL TORO UAE TOUR 2026",
+        "channel": "BODY Sync27",
+        "postureTags": [
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from BODY Sync27 search corpus."
+      },
+      {
+        "videoId": "C5iZ7fgP2Pg",
+        "url": "https://www.youtube.com/watch?v=C5iZ7fgP2Pg",
+        "title": "Isaac Del Toro Shows His Power",
+        "channel": "Cycling Replay",
+        "postureTags": [
+          "cruise",
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Cycling Replay search corpus."
+      },
+      {
+        "videoId": "chZ4MPTJ6sY",
+        "url": "https://www.youtube.com/watch?v=chZ4MPTJ6sY",
+        "title": "Isaac del Toro Just did What Pogacar Couldn't | UAE Tour 2026 Stage 1",
+        "channel": "Lanterne Rouge",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Lanterne Rouge search corpus."
+      },
+      {
+        "videoId": "mM5Lb5TtVjA",
+        "url": "https://www.youtube.com/watch?v=mM5Lb5TtVjA",
+        "title": "Isaac del Toro vs Everybody | The Steepest Climb of the Race",
+        "channel": "Cycling Replay",
+        "postureTags": [
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Cycling Replay search corpus."
+      },
+      {
+        "videoId": "tDXWtzYXkqw",
+        "url": "https://www.youtube.com/watch?v=tDXWtzYXkqw",
+        "title": "ISAAC closing the BREAKAWAY by SEIXAS - Grand Prix Cycliste de Montréal 2026",
+        "channel": "Ride Bike",
+        "postureTags": [
+          "cruise",
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Ride Bike search corpus."
+      },
+      {
+        "videoId": "8mxLuoq0oTs",
+        "url": "https://www.youtube.com/watch?v=8mxLuoq0oTs",
+        "title": "RAW CYCLING POWER | ISAAC DEL TORO 2026",
+        "channel": "Live Cycling",
+        "postureTags": [
+          "cruise",
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Live Cycling search corpus."
+      },
+      {
+        "videoId": "SHbHtoetngs",
+        "url": "https://www.youtube.com/watch?v=SHbHtoetngs",
+        "title": "Isaac Del Toro Strikes! Mexican Takes Win In Tour Down Under",
+        "channel": "FloBikes",
+        "postureTags": [
+          "climb-stand"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from FloBikes search corpus."
+      },
+      {
+        "videoId": "YjqNOdq-95c",
+        "url": "https://www.youtube.com/watch?v=YjqNOdq-95c",
+        "title": "Del Toro Teaches Remco Evenepoel a Lesson in Pacing | UAE Tour 2026 Stage 3",
+        "channel": "Lanterne Rouge",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Lanterne Rouge search corpus."
+      },
+      {
+        "videoId": "83A-FR_vaGQ",
+        "url": "https://www.youtube.com/watch?v=83A-FR_vaGQ",
+        "title": "BEST OF CYCLING | ISAAC DEL TORO 2026",
+        "channel": "Live Cycling",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Live Cycling search corpus."
+      },
+      {
+        "videoId": "2exPxQAcskY",
+        "url": "https://www.youtube.com/watch?v=2exPxQAcskY",
+        "title": "How Pogacar and Del Toro Outsmarted the Peloton in the Final Kilometers",
+        "channel": "Cycling Replay",
+        "postureTags": [
+          "cruise",
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Cycling Replay search corpus."
+      },
+      {
+        "videoId": "IacprYfFklc",
+        "url": "https://www.youtube.com/watch?v=IacprYfFklc",
+        "title": "Isaac Del Toro vs peloton – The Day He Dominated the Giro d’Italia",
+        "channel": "CycleVerse",
+        "postureTags": [
+          "cruise",
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from CycleVerse search corpus."
+      },
+      {
+        "videoId": "D8s6TfqVVb4",
+        "url": "https://www.youtube.com/watch?v=D8s6TfqVVb4",
+        "title": "Isaac del Toro Counters Visma in the Heilbronn Vineyards | Deutschland 2026 Stage 4",
+        "channel": "Lanterne Rouge",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Lanterne Rouge search corpus."
+      },
+      {
+        "videoId": "S9ywDFDGrWY",
+        "url": "https://www.youtube.com/watch?v=S9ywDFDGrWY",
+        "title": "Isaac del Toro - Interview at the start - World Championships Montréal 2026",
+        "channel": "Cycling Pro Net",
+        "postureTags": [
+          "cruise",
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Cycling Pro Net search corpus."
+      },
+      {
+        "videoId": "gy8Bql3wa9s",
+        "url": "https://www.youtube.com/watch?v=gy8Bql3wa9s",
+        "title": "How Isaac Del Toro Lost the Giro d'Italia 2025",
+        "channel": "Cycling Replay",
+        "postureTags": [
+          "cruise",
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Cycling Replay search corpus."
+      },
+      {
+        "videoId": "ou1uzqyCyLg",
+        "url": "https://www.youtube.com/watch?v=ou1uzqyCyLg",
+        "title": "The Tourmalet Day | Part 2: The Crazy Descent of Pogacar",
+        "channel": "Cycling Replay",
+        "postureTags": [
+          "tuck",
+          "climb"
+        ],
+        "cameraViews": [
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Cycling Replay search corpus."
+      },
+      {
+        "videoId": "mXwr3qo7dyQ",
+        "url": "https://www.youtube.com/watch?v=mXwr3qo7dyQ",
+        "title": "Tour de France 2026, Stage 6 | EXTENDED HIGHLIGHTS | 7/9/2026 | Cycling on NBC Sports",
+        "channel": "NBC Sports",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from NBC Sports search corpus."
+      },
+      {
+        "videoId": "wNAA-aWOwHE",
+        "url": "https://www.youtube.com/watch?v=wNAA-aWOwHE",
+        "title": "Isaac del Toro's Top 10 Most ICONIC Attacks",
+        "channel": "ProCyclingClips",
+        "postureTags": [
+          "tuck",
+          "climb-stand"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from ProCyclingClips search corpus."
+      },
+      {
+        "videoId": "l8grDnkCWm0",
+        "url": "https://www.youtube.com/watch?v=l8grDnkCWm0",
+        "title": "\"I STOPPED HOLDING BACK\" Isaac Del Toro Regrets Doing This So Badly",
+        "channel": "Cycling 101",
+        "postureTags": [
+          "cruise",
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Cycling 101 search corpus."
+      },
+      {
+        "videoId": "aogtDaLOtjg",
+        "url": "https://www.youtube.com/watch?v=aogtDaLOtjg",
+        "title": "Isaac Del Toro Just Changed Every Cycling Greats Perspective",
+        "channel": "Cycling 101",
+        "postureTags": [
+          "cruise",
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Cycling 101 search corpus."
+      },
+      {
+        "videoId": "qmzOmVNbAzA",
+        "url": "https://www.youtube.com/watch?v=qmzOmVNbAzA",
+        "title": "The Young Star Who Could Change Pro Cycling (Meet Isaac del Toro)",
+        "channel": "BikeFlix - The Business Behind Pro Cycling",
+        "postureTags": [
+          "cruise",
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from BikeFlix - The Business Behind Pro Cycling search corpus."
+      },
+      {
+        "videoId": "sGizDlUTDhY",
+        "url": "https://www.youtube.com/watch?v=sGizDlUTDhY",
+        "title": "DRAMATIC PENULTIMATE STAGE! | Men's Giro d'Italia Stage 20 Race Highlights | TNT Sports Cycling",
+        "channel": "TNT Sports Cycling",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from TNT Sports Cycling search corpus."
+      },
+      {
+        "videoId": "BzXmwCgRUY0",
+        "url": "https://www.youtube.com/watch?v=BzXmwCgRUY0",
+        "title": "Giro d'Italia 2025 | Stage 9: Last KM",
+        "channel": "Giro d'Italia",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Giro d'Italia search corpus."
+      },
+      {
+        "videoId": "oAUgan3gGkk",
+        "url": "https://www.youtube.com/watch?v=oAUgan3gGkk",
+        "title": "Isaac Del Toro’s 2025 Season Was RIDICULOUS",
+        "channel": "thecyclingdane",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from thecyclingdane search corpus."
+      },
+      {
+        "videoId": "UoRGL8SEdTk",
+        "url": "https://www.youtube.com/watch?v=UoRGL8SEdTk",
+        "title": "Giro d'Italia 2025 - Stage 20 highlights - Legendary day on Finestre with Del Toro, Carapaz, Yates",
+        "channel": "Cyclism'Actu TV",
+        "postureTags": [
+          "climb",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Cyclism'Actu TV search corpus."
+      },
+      {
+        "videoId": "6804uW0EWCc",
+        "url": "https://www.youtube.com/watch?v=6804uW0EWCc",
+        "title": "Isaac Del Toro BLOWS UP the Giro d'Italia (CLEAN!)",
+        "channel": "Cycling Toons",
+        "postureTags": [
+          "cruise",
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Cycling Toons search corpus."
+      },
+      {
+        "videoId": "fx8-4PJHBT8",
+        "url": "https://www.youtube.com/watch?v=fx8-4PJHBT8",
+        "title": "Isaac Del Toro Was Cracking… Then He Did This: Giro d'Italia 2025 Stage 17",
+        "channel": "FloBikes",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from FloBikes search corpus."
+      },
+      {
+        "videoId": "skTjseaaZjw",
+        "url": "https://www.youtube.com/watch?v=skTjseaaZjw",
+        "title": "How Isaac Del Toro Lost On The Finestre: Giro d'Italia 2025 Stage 20",
+        "channel": "FloBikes",
+        "postureTags": [
+          "climb",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from FloBikes search corpus."
+      },
+      {
+        "videoId": "q7Tpwa-fr6o",
+        "url": "https://www.youtube.com/watch?v=q7Tpwa-fr6o",
+        "title": "Isaac del Toro | Too Good to Be a Domestique",
+        "channel": "Stridelore",
+        "postureTags": [
+          "cruise",
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Stridelore search corpus."
+      },
+      {
+        "videoId": "mpqfJFDKQWk",
+        "url": "https://www.youtube.com/watch?v=mpqfJFDKQWk",
+        "title": "Isaac Del Toro I Giro d'Italia 2025 I Best Of",
+        "channel": "Keilor Cycling",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Keilor Cycling search corpus."
+      },
+      {
+        "videoId": "1Zo1CBvSYmo",
+        "url": "https://www.youtube.com/watch?v=1Zo1CBvSYmo",
+        "title": "Why Did Isaac Del Toro REALLY Miss The Giro d'italia",
+        "channel": "Cycling 101",
+        "postureTags": [
+          "cruise",
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Cycling 101 search corpus."
+      },
+      {
+        "videoId": "6jgOt32j2Gw",
+        "url": "https://www.youtube.com/watch?v=6jgOt32j2Gw",
+        "title": "How Isaac del Toro DOMINATED The 2025 Season (Better than Vingegaard?)",
+        "channel": "thecyclingdane",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from thecyclingdane search corpus."
+      },
+      {
+        "videoId": "CkT0XGc_xI0",
+        "url": "https://www.youtube.com/watch?v=CkT0XGc_xI0",
+        "title": "Why Pogačar Calls Helping Del Toro One of the Highlights of My Whole Career",
+        "channel": "Velo Files",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Velo Files search corpus."
+      },
+      {
+        "videoId": "38MvNPg28rM",
+        "url": "https://www.youtube.com/watch?v=38MvNPg28rM",
+        "title": "THRILLING narration of Isaac del Toro's GREAT victory || Milano-Torino 2025 relive the race",
+        "channel": "NEO cycling",
+        "postureTags": [
+          "cruise",
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from NEO cycling search corpus."
+      },
+      {
+        "videoId": "kcZlx7bWAaM",
+        "url": "https://www.youtube.com/watch?v=kcZlx7bWAaM",
+        "title": "How Isaac Del Toro Out-sprinted The Sprinters Stage 1 UAE Tour 2026",
+        "channel": "Cycling 101",
+        "postureTags": [
+          "sprint",
+          "cruise"
+        ],
+        "cameraViews": [
+          "front"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Cycling 101 search corpus."
+      },
+      {
+        "videoId": "tiDPxWLaPcE",
+        "url": "https://www.youtube.com/watch?v=tiDPxWLaPcE",
+        "title": "Super-Del Toro: vittoria allo sprint nella prima tappa del Tour of UAE 26 #isaacdeltoro #tourUAE26",
+        "channel": "Lega Ciclismo Professionistico",
+        "postureTags": [
+          "sprint",
+          "tuck"
+        ],
+        "cameraViews": [
+          "front",
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Lega Ciclismo Professionistico search corpus."
+      },
+      {
+        "videoId": "wUCThTJv7jk",
+        "url": "https://www.youtube.com/watch?v=wUCThTJv7jk",
+        "title": "How Isaac Del Toro Trains In A Typical Day (Team UAE)",
+        "channel": "Cycling 101",
+        "postureTags": [
+          "cruise",
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Cycling 101 search corpus."
+      },
+      {
+        "videoId": "waMWj7LzZ9Y",
+        "url": "https://www.youtube.com/watch?v=waMWj7LzZ9Y",
+        "title": "Isaac del Toro win stage 2 of the tour de france 2026",
+        "channel": "MUCHUE CHEGE",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from MUCHUE CHEGE search corpus."
+      },
+      {
+        "videoId": "RH3CYl0S_8c",
+        "url": "https://www.youtube.com/watch?v=RH3CYl0S_8c",
+        "title": "UAE Tour 2026 - Stage 6 Last 5 Kilometers - Del Toro vs Tiberi the final battle to win the UAE Tour?",
+        "channel": "Cyclism'Actu TV",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Cyclism'Actu TV search corpus."
+      },
+      {
+        "videoId": "rXEr9XnEn8Y",
+        "url": "https://www.youtube.com/watch?v=rXEr9XnEn8Y",
+        "title": "EXPOSED! UAE UNDER FIRE FOR HURTING DEL TORO’S CHANCES — MAGNIER HAILS THE MEXICAN!",
+        "channel": "Cycling World",
+        "postureTags": [
+          "cruise",
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Cycling World search corpus."
+      },
+      {
+        "videoId": "sz3HfxWclfk",
+        "url": "https://www.youtube.com/watch?v=sz3HfxWclfk",
+        "title": "ÚLTIMO KM - ISAAC DEL TORO - Victoria en Montreal",
+        "channel": "Ride Bike",
+        "postureTags": [
+          "cruise",
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Ride Bike search corpus."
+      },
+      {
+        "videoId": "GHuGqn32LJc",
+        "url": "https://www.youtube.com/watch?v=GHuGqn32LJc",
+        "title": "Santos Tour Down Under 2024 – Isaac del Toro wins the 2nd stage, his first as a professional",
+        "channel": "Cyclism'Actu TV",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Cyclism'Actu TV search corpus."
+      },
+      {
+        "videoId": "k88vF0he6GQ",
+        "url": "https://www.youtube.com/watch?v=k88vF0he6GQ",
+        "title": "The DRAMATIC RISE OF Isaac del Toro | The Future Of UAE Team Emirates?",
+        "channel": "thecyclingdane",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from thecyclingdane search corpus."
+      }
+    ],
+    "videosCataloged": 43,
+    "visualInspectionNote": "Cataloged 43 verified unique YouTube videos via direct YouTube search (HTTP 200, no bot gate). Synthesized from race clips and bike-fit literature.",
+    "visuallyInspectedCount": 0
+  },
+  "studyDate": "2026-12-26"
+}

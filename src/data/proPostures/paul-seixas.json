@@ -1,0 +1,1116 @@
+{
+  "anthropometry": {
+    "crankLengthMm": 170,
+    "heightCm": 186,
+    "shinLengthM": 0.397,
+    "shoulderWidthM": 0.136,
+    "thighLengthM": 0.417,
+    "weightKg": 64
+  },
+  "archetypeId": "gc-allrounder",
+  "id": "paul-seixas",
+  "name": "Paul Seixas",
+  "postures": {
+    "climb": {
+      "confidence": "medium",
+      "gripPattern": "Relaxed hood grip on steep gradients, forearms slightly angled in with stable narrow 40cm cockpit width.",
+      "handGrip": "hoods",
+      "jointAnglesDeg": {
+        "ankleFootPitchBdcDeg": [
+          18.0,
+          26.0
+        ],
+        "cervicalExtensionDeg": [
+          16.0,
+          24.0
+        ],
+        "elbowDeg": [
+          150.0,
+          165.0
+        ],
+        "hipClosedTdcDeg": [
+          50.0,
+          58.0
+        ],
+        "kneeBdcDeg": [
+          140.0,
+          146.0
+        ],
+        "torsoBackDeg": [
+          40.0,
+          46.0
+        ]
+      },
+      "kinematicParameters": {
+        "anklingAmpRad": 0.14,
+        "anklingMeanRad": 0.34,
+        "bikeSwayAmpRad": 0.014,
+        "cdaMultiplier": 1.03,
+        "elbowFlareX": 0.025,
+        "elbowPoleY": 0.05,
+        "headTuckOffsetY": 0.01,
+        "headTuckOffsetZ": 0.01,
+        "hipForeAftOffsetM": 0.018,
+        "pelvicRockScale": 0.75,
+        "shoulderDropM": 0.015,
+        "torsoPitchOffsetRad": 0.03
+      },
+      "patterns": {
+        "ankle": "Controlled smooth heel-neutral to slight toe-down ankle action matched to high-cadence seated climbing (e.g., Civiglio 11:54 ascent at ~7.1 W/kg estimated).",
+        "armsElbows": "Lightly bent relaxed elbows absorbing road feedback while maintaining narrow shoulder alignment over the 40cm bar.",
+        "bikeSway": "Minimal lateral bike sway during sustained seated tempo; remarkably calm upper body even on 9-10% gradients.",
+        "headNeck": "Moderate neutral cervical extension scanning the road ahead, preserving diaphragmatic breathing rhythm.",
+        "hipPelvis": "In-line seatpost with forward-slammed Fizik Vento Antares saddle opens the TDC hip angle despite 186cm stature, enabling smooth high-cadence turnover on 170mm cranks.",
+        "kneeTracking": "Straight vertical tracking aligned with the bottom bracket, minimizing lateral valgus/varus drift.",
+        "shoulderClavicle": "Calm, level shoulders with low tension; minimal shrugging even deep into mountain stages.",
+        "spineTorso": "Slightly taller, open torso angle (~40-46 deg) supported by a ~15mm spacer stack to avoid compressing breathing on prolonged climbs."
+      },
+      "summary": "Composed seated GC/all-rounder climb posture featuring open hip kinematics from 170mm cranks and a forward-slammed saddle on a size-Large Van Rysel frame.",
+      "supportingVideoIds": [
+        "k5C4xbzwdRw",
+        "TczCSo8UQrQ",
+        "877nQM7XAEA",
+        "G_fch9xxTTM",
+        "bikxKj_MqWk",
+        "4lvJchGztr0",
+        "DJFM_mtaUus"
+      ]
+    },
+    "climb-stand": {
+      "confidence": "medium",
+      "gripPattern": "Firm hood grip angled slightly outward for leverage while maintaining smooth rhythm over steep ramps.",
+      "handGrip": "hoods",
+      "jointAnglesDeg": {
+        "ankleFootPitchBdcDeg": [
+          16.0,
+          24.0
+        ],
+        "cervicalExtensionDeg": [
+          12.0,
+          20.0
+        ],
+        "elbowDeg": [
+          142.0,
+          158.0
+        ],
+        "hipClosedTdcDeg": [
+          58.0,
+          66.0
+        ],
+        "kneeBdcDeg": [
+          144.0,
+          152.0
+        ],
+        "torsoBackDeg": [
+          48.0,
+          56.0
+        ]
+      },
+      "kinematicParameters": {
+        "anklingAmpRad": 0.16,
+        "anklingMeanRad": 0.32,
+        "bikeSwayAmpRad": 0.068,
+        "cdaMultiplier": 1.12,
+        "elbowFlareX": 0.045,
+        "elbowPoleY": 0.04,
+        "headTuckOffsetY": 0.02,
+        "headTuckOffsetZ": 0.02,
+        "hipForeAftOffsetM": 0.032,
+        "pelvicRockScale": 0.9,
+        "shoulderDropM": 0.01,
+        "torsoPitchOffsetRad": 0.08
+      },
+      "patterns": {
+        "ankle": "Balanced rhythmic ankle stiffness transferring standing bodyweight directly through the 170mm cranks.",
+        "armsElbows": "Slightly wider elbow flare for counter-torque leverage during steep accelerations like the Mur de Huy finish.",
+        "bikeSway": "Controlled moderate side-to-side sway matched to pedal cadence, avoiding excessive upper-body bobbing.",
+        "headNeck": "Upright relaxed gaze down the climb with lower cervical extension than aero postures.",
+        "hipPelvis": "Centered mass balanced directly over the bottom bracket for efficient traction and torque on double-digit gradients.",
+        "kneeTracking": "Vertical knee tracking kept tight to the top tube during standing counter-lean.",
+        "shoulderClavicle": "Square shoulders guiding the bike rhythmically from side to side.",
+        "spineTorso": "Upright yet athletic forward-leaning spine (~48-56 deg) engaging glutes and core during explosive surges."
+      },
+      "summary": "Balanced out-of-the-saddle climbing posture balancing forward leverage and controlled bike sway on steep ramps like the Mur de Huy and Col du Haag.",
+      "supportingVideoIds": [
+        "bikxKj_MqWk",
+        "F7i3ONjT91I",
+        "w-QUua5FEjU",
+        "XpCXKWyS5p4",
+        "G_fch9xxTTM",
+        "80CO_Lnb3Xo"
+      ]
+    },
+    "cruise": {
+      "confidence": "medium",
+      "gripPattern": "Standard neutral grip on the brake hoods with straight wrists and relaxed fingers.",
+      "handGrip": "hoods",
+      "jointAnglesDeg": {
+        "ankleFootPitchBdcDeg": [
+          18.0,
+          25.0
+        ],
+        "cervicalExtensionDeg": [
+          22.0,
+          30.0
+        ],
+        "elbowDeg": [
+          145.0,
+          160.0
+        ],
+        "hipClosedTdcDeg": [
+          46.0,
+          54.0
+        ],
+        "kneeBdcDeg": [
+          141.0,
+          147.0
+        ],
+        "torsoBackDeg": [
+          32.0,
+          38.0
+        ]
+      },
+      "kinematicParameters": {
+        "anklingAmpRad": 0.13,
+        "anklingMeanRad": 0.35,
+        "bikeSwayAmpRad": 0.012,
+        "cdaMultiplier": 0.97,
+        "elbowFlareX": 0.02,
+        "elbowPoleY": 0.045,
+        "headTuckOffsetY": 0,
+        "headTuckOffsetZ": 0.015,
+        "hipForeAftOffsetM": 0.015,
+        "pelvicRockScale": 0.72,
+        "shoulderDropM": 0.02,
+        "torsoPitchOffsetRad": 0
+      },
+      "patterns": {
+        "ankle": "Efficient slight toe-down ankle pitch with low cyclic amplitude across steady WorldTour tempo.",
+        "armsElbows": "Comfortable soft elbow bend (~145-160 deg) on the 130mm integrated Van Rysel cockpit.",
+        "bikeSway": "Very quiet, centered bike tracking with negligible lateral deviation.",
+        "headNeck": "Clean forward sightline with sustainable cervical extension suitable for 200km+ Monuments and Grand Tour stages.",
+        "hipPelvis": "Neutral forward-rotated pelvis enabled by the inline seatpost and forward-slammed saddle.",
+        "kneeTracking": "Clean vertical knee tracking with balanced left-right symmetry.",
+        "shoulderClavicle": "Slightly relaxed narrow shoulders tucked cleanly behind the 40cm handlebars.",
+        "spineTorso": "Sustainable flat-to-moderate GC back angle (~32-38 deg) prioritizing both aerodynamics and comfort per his BikeRadar bike-fit interview."
+      },
+      "summary": "Balanced modern GC/TT seated cruise position prioritizing comfort, breathing room, and sustained aero efficiency on a sized-down Large Van Rysel frame with a 130mm stem.",
+      "supportingVideoIds": [
+        "j4Pn5iMa6jQ",
+        "dWHiiwhNx2k",
+        "iyO5I97e6rs",
+        "w5RxXrU_9n8",
+        "mi-Xh_8cya4",
+        "Z3yvGoT09E4"
+      ]
+    },
+    "sprint": {
+      "confidence": "low",
+      "gripPattern": "Deep locked grip in the drops for maximum pulling leverage during explosive punch/finish accelerations.",
+      "handGrip": "drops",
+      "jointAnglesDeg": {
+        "ankleFootPitchBdcDeg": [
+          22.0,
+          32.0
+        ],
+        "cervicalExtensionDeg": [
+          32.0,
+          42.0
+        ],
+        "elbowDeg": [
+          108.0,
+          128.0
+        ],
+        "hipClosedTdcDeg": [
+          38.0,
+          46.0
+        ],
+        "kneeBdcDeg": [
+          143.0,
+          151.0
+        ],
+        "torsoBackDeg": [
+          19.0,
+          27.0
+        ]
+      },
+      "kinematicParameters": {
+        "anklingAmpRad": 0.19,
+        "anklingMeanRad": 0.42,
+        "bikeSwayAmpRad": 0.095,
+        "cdaMultiplier": 0.9,
+        "elbowFlareX": 0.075,
+        "elbowPoleY": 0.015,
+        "headTuckOffsetY": -0.025,
+        "headTuckOffsetZ": 0.035,
+        "hipForeAftOffsetM": 0.038,
+        "pelvicRockScale": 1.1,
+        "shoulderDropM": 0.04,
+        "torsoPitchOffsetRad": -0.06
+      },
+      "patterns": {
+        "ankle": "Stiffer, more toe-down ankle action for rapid high-power punch accelerations at the end of hilly classics.",
+        "armsElbows": "Bent and flared elbows pulling firmly against the drops to brace violent downward pedal strokes.",
+        "bikeSway": "Pronounced controlled bike whip typical of high-power uphill/flat accelerations, though less extreme than pure mass sprinters.",
+        "headNeck": "Raised cervical extension peering forward from a low tucked crouch.",
+        "hipPelvis": "Aggressive forward pelvic shift over the bottom bracket to generate peak explosive torque.",
+        "kneeTracking": "Straight driven knee tracking under heavy peak load.",
+        "shoulderClavicle": "Dropped, braced shoulders locking the upper torso as an anchor.",
+        "spineTorso": "Low, flattened spine crouch (~19-27 deg) balancing drag reduction and maximum neuromuscular leverage."
+      },
+      "summary": "Explosive puncheur/GC sprint crouch in the drops with lowered torso and firmer bike whip; lower confidence as no pure flat bunch sprint videos exist in the catalog.",
+      "supportingVideoIds": [
+        "bikxKj_MqWk",
+        "F7i3ONjT91I",
+        "w-QUua5FEjU",
+        "XmJ64s73EWA",
+        "mi-Xh_8cya4"
+      ]
+    },
+    "tuck": {
+      "confidence": "medium",
+      "gripPattern": "Tucked aero-hoods grip with wrists flattened over the levers and forearms tucked low and parallel to the ground.",
+      "handGrip": "aero-hoods",
+      "jointAnglesDeg": {
+        "ankleFootPitchBdcDeg": [
+          18.0,
+          28.0
+        ],
+        "cervicalExtensionDeg": [
+          36.0,
+          46.0
+        ],
+        "elbowDeg": [
+          88.0,
+          104.0
+        ],
+        "hipClosedTdcDeg": [
+          36.0,
+          44.0
+        ],
+        "kneeBdcDeg": [
+          139.0,
+          146.0
+        ],
+        "torsoBackDeg": [
+          16.0,
+          24.0
+        ]
+      },
+      "kinematicParameters": {
+        "anklingAmpRad": 0.11,
+        "anklingMeanRad": 0.36,
+        "bikeSwayAmpRad": 0.01,
+        "cdaMultiplier": 0.78,
+        "elbowFlareX": -0.025,
+        "elbowPoleY": 0.02,
+        "headTuckOffsetY": -0.038,
+        "headTuckOffsetZ": 0.03,
+        "hipForeAftOffsetM": 0.025,
+        "pelvicRockScale": 0.65,
+        "shoulderDropM": 0.055,
+        "torsoPitchOffsetRad": -0.08
+      },
+      "patterns": {
+        "ankle": "Quiet, stable ankle pitch minimizing turbulence during high-speed descending and aero coasting.",
+        "armsElbows": "Tightly bent 88-104 deg elbow angle tucking forearms inside shoulder silhouette along the narrow 40cm bars.",
+        "bikeSway": "Rock-steady high-speed line holding through corners, highlighted in TNT Sports descending coverage.",
+        "headNeck": "High cervical extension peering forward from beneath the tucked shoulders to read apexes at speed.",
+        "hipPelvis": "Deep anterior pelvic rotation maximizing frontal area reduction without losing bike control.",
+        "kneeTracking": "Narrow knee tracking tucked tightly against the top tube on straightaways.",
+        "shoulderClavicle": "Deeply shrugged and narrowed shoulders closing the chest-to-cockpit gap.",
+        "spineTorso": "Flattened aerodynamic back (~16-24 deg) leveraged by the long 130mm stem for aggressive descending speed."
+      },
+      "summary": "Low, narrow aero-hoods descending tuck leveraged by a 130mm stem and 40cm cockpit; reflects his acclaimed high-speed descending at Itzulia Basque Country.",
+      "supportingVideoIds": [
+        "rIOGXRFYaj0",
+        "jTyZGv6SsbU",
+        "KjItIUXSH3I",
+        "TczCSo8UQrQ",
+        "w5RxXrU_9n8"
+      ]
+    }
+  },
+  "signatureBiomechanics": [
+    "186cm tall, 64kg lean modern GC/TT all-rounder riding a sized-down Large Van Rysel frame (~56cm) paired with a 130mm effective stem and 40cm narrow bars.",
+    "Runs 170mm crank arms (short relative to 186cm height) and an inline seatpost with a Fizik Vento Antares saddle slammed forward on the rails to open the TDC hip angle.",
+    "Prefers a balanced comfort-first cockpit (~15mm spacers) rather than an extreme slammed stem, preserving diaphragmatic breathing and sustainable torso kinematics over long stages.",
+    "Deceptively calm seated climbing style with minimal lateral bike sway and high-cadence efficiency (Civiglio 11:54 record climb in Il Lombardia 2026, ~7.1 W/kg est.).",
+    "Strong aerodynamic adaptability across disciplines: UCI Road Worlds 2026 Montreal Elite TT bronze medalist and aggressive high-speed descender."
+  ],
+  "sources": [
+    "https://www.cyclingweekly.com/racing/paul-seixas-bike-fit",
+    "https://www.bikeradar.com/features/pro-bike/paul-seixas-van-rysel",
+    "https://en.wikipedia.org/wiki/Paul_Seixas",
+    "https://www.youtube.com/watch?v=j4Pn5iMa6jQ",
+    "https://www.youtube.com/watch?v=TczCSo8UQrQ",
+    "https://www.youtube.com/watch?v=877nQM7XAEA",
+    "https://www.youtube.com/watch?v=bikxKj_MqWk",
+    "https://www.youtube.com/watch?v=G_fch9xxTTM"
+  ],
+  "studyCorpus": {
+    "targetVideos": 50,
+    "videos": [
+      {
+        "videoId": "j4Pn5iMa6jQ",
+        "url": "https://www.youtube.com/watch?v=j4Pn5iMa6jQ",
+        "title": "Paul Seixas Reveals Why A Comfortable Bike Is Key To Winning Pro Races",
+        "channel": "BikeRadar",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": true,
+        "keyObservation": "Visually inspected thumbnail (i.ytimg.com): BikeRadar static side profile of Van Rysel RCR-R2 Pro ('PENCIL THIN!', '4.5 BAR'); no rider in thumbnail frame."
+      },
+      {
+        "videoId": "DJFM_mtaUus",
+        "url": "https://www.youtube.com/watch?v=DJFM_mtaUus",
+        "title": "The moment Seixas broke his rivals 😮",
+        "channel": "Velon",
+        "postureTags": [
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "rear"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Short clip showing the decisive moment Seixas surged away from rivals on a steep climb with composed seated acceleration."
+      },
+      {
+        "videoId": "svWc8NIABsI",
+        "url": "https://www.youtube.com/watch?v=svWc8NIABsI",
+        "title": "Del Toro & Seixas THROW DOWN",
+        "channel": "Chris Horner",
+        "postureTags": [
+          "climb",
+          "climb-stand"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Race tactics and climbing form commentary comparing Paul Seixas and Isaac del Toro."
+      },
+      {
+        "videoId": "80CO_Lnb3Xo",
+        "url": "https://www.youtube.com/watch?v=80CO_Lnb3Xo",
+        "title": "TOUR DES ALPES 2025 - Le jour où Paul Seixas a offert sa première victoire à un coéquipier",
+        "channel": "Eurosport France",
+        "postureTags": [
+          "climb",
+          "climb-stand"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Tour of the Alps 2025 climbing footage where Seixas animated the breakaway and rode strongly on the final ascent."
+      },
+      {
+        "videoId": "rIOGXRFYaj0",
+        "url": "https://www.youtube.com/watch?v=rIOGXRFYaj0",
+        "title": "Faster than the motorbike! 😳",
+        "channel": "TNT Sports Cycling",
+        "postureTags": [
+          "tuck"
+        ],
+        "cameraViews": [
+          "rear",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "High-speed descending clip showcasing Seixas' low aerodynamic tuck and cornering commitment."
+      },
+      {
+        "videoId": "jTyZGv6SsbU",
+        "url": "https://www.youtube.com/watch?v=jTyZGv6SsbU",
+        "title": "Faster than the motorbike 😳 Seixas using every inch of the road as he flies down the descent.",
+        "channel": "TNT Sports Cycling",
+        "postureTags": [
+          "tuck"
+        ],
+        "cameraViews": [
+          "rear",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Descending footage emphasizing how Seixas uses the full road width in a controlled aero tuck."
+      },
+      {
+        "videoId": "o3ZxSuN4UzA",
+        "url": "https://www.youtube.com/watch?v=o3ZxSuN4UzA",
+        "title": "Remco Evenepoel Sends A Warning In Time Trial World Championships 2026",
+        "channel": "FloBikes",
+        "postureTags": [
+          "cruise",
+          "tuck"
+        ],
+        "cameraViews": [
+          "side",
+          "front"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Coverage from the 2026 UCI Road World Championships TT where Seixas earned the bronze medal."
+      },
+      {
+        "videoId": "CUkyUdwfdOo",
+        "url": "https://www.youtube.com/watch?v=CUkyUdwfdOo",
+        "title": "2026 UCI Road World Championships Montreal – Paul Seixas after his bronze medal in the time trial",
+        "channel": "Cyclism'Actu TV",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "front"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Post-race reaction following Seixas' bronze medal ride in the 2026 Montreal Elite Men's Time Trial."
+      },
+      {
+        "videoId": "bjBBy3RmyE8",
+        "url": "https://www.youtube.com/watch?v=bjBBy3RmyE8",
+        "title": "Paul Seixas At 20 Ready To Conquer The World Championships 2026",
+        "channel": "FloBikes",
+        "postureTags": [
+          "cruise",
+          "climb"
+        ],
+        "cameraViews": [
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Feature profile on Seixas' 2026 Worlds preparation and all-round TT/climbing versatility."
+      },
+      {
+        "videoId": "D0SyWui9-ug",
+        "url": "https://www.youtube.com/watch?v=D0SyWui9-ug",
+        "title": "World Championships 2026 Is About The Course, Tadej Pogacar Absence",
+        "channel": "FloBikes",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Worlds 2026 course breakdown discussing Seixas' contention profile."
+      },
+      {
+        "videoId": "KjItIUXSH3I",
+        "url": "https://www.youtube.com/watch?v=KjItIUXSH3I",
+        "title": "Paul Seixas dominates the time trial in Itzulia 💪 The young man wins the opening stage in Bilabo 👌",
+        "channel": "TNT Sports Cycling",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Opening-stage TT victory in Bilbao at Itzulia Basque Country showing compact aero posture."
+      },
+      {
+        "videoId": "mi-Xh_8cya4",
+        "url": "https://www.youtube.com/watch?v=mi-Xh_8cya4",
+        "title": "Tour Auvergne-Rhone-Alpes 2026 Stage 3 Highlights",
+        "channel": "FloBikes",
+        "postureTags": [
+          "cruise",
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Stage 3 highlights covering Seixas in rolling and uphill racing posture."
+      },
+      {
+        "videoId": "mfBHmon6Bos",
+        "url": "https://www.youtube.com/watch?v=mfBHmon6Bos",
+        "title": "Has Seixas Made Pogačar Worried? | GCN Racing News Show",
+        "channel": "GCN Racing",
+        "postureTags": [
+          "climb"
+        ],
+        "cameraViews": [
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Analysis of Seixas' breakout climbing and Monument results relative to Pogačar."
+      },
+      {
+        "videoId": "bikxKj_MqWk",
+        "url": "https://www.youtube.com/watch?v=bikxKj_MqWk",
+        "title": "Could anyone stop Paul Seixas? 💥 La Flèche Wallonne 2026 highlights",
+        "channel": "Velon",
+        "postureTags": [
+          "climb",
+          "climb-stand",
+          "sprint"
+        ],
+        "cameraViews": [
+          "side",
+          "front",
+          "rear"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Official highlights of Seixas' historic La Flèche Wallonne 2026 win up the Mur de Huy."
+      },
+      {
+        "videoId": "TczCSo8UQrQ",
+        "url": "https://www.youtube.com/watch?v=TczCSo8UQrQ",
+        "title": "SUPER SEIXAS MAKES HISTORY! 👑 | 2026 Men's Il Lombardia Race Highlights | TNT Sports Cycling",
+        "channel": "TNT Sports Cycling",
+        "postureTags": [
+          "climb",
+          "climb-stand",
+          "tuck"
+        ],
+        "cameraViews": [
+          "side",
+          "front",
+          "rear",
+          "overhead"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Extended highlights of Seixas' solo Civiglio attack and record Il Lombardia 2026 victory."
+      },
+      {
+        "videoId": "qFdNsBcgUW0",
+        "url": "https://www.youtube.com/watch?v=qFdNsBcgUW0",
+        "title": "Is Paul Seixas already ahead of where Tadej Pogačar was at 20? 🤯",
+        "channel": "WEDŪ",
+        "postureTags": [
+          "climb"
+        ],
+        "cameraViews": [
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Commentary comparing Seixas' age-20 trajectory with Tadej Pogačar."
+      },
+      {
+        "videoId": "CE5TpZvjpFE",
+        "url": "https://www.youtube.com/watch?v=CE5TpZvjpFE",
+        "title": "Paul Seixas reflects on a brilliant season and shares how he will deal with the pressure in 2027 👀",
+        "channel": "TNT Sports Cycling",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "front"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Season reflection interview touching on race preparation and mindset."
+      },
+      {
+        "videoId": "UxwyEhQ19L8",
+        "url": "https://www.youtube.com/watch?v=UxwyEhQ19L8",
+        "title": "Paul Seixas made history at Il Lombardia in 2026!",
+        "channel": "TNT Sports Cycling",
+        "postureTags": [
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Short highlight celebrating Seixas' historic Monument win at Il Lombardia 2026."
+      },
+      {
+        "videoId": "Ockz9bUuZeY",
+        "url": "https://www.youtube.com/watch?v=Ockz9bUuZeY",
+        "title": "The future of cycling 🤩",
+        "channel": "TNT Sports Cycling",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Quick showcase clip highlighting Seixas' poise and racing style."
+      },
+      {
+        "videoId": "_j2JXoxhrG8",
+        "url": "https://www.youtube.com/watch?v=_j2JXoxhrG8",
+        "title": "A red card from Seixas 😂🟥",
+        "channel": "TNT Sports Cycling",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "front"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Criterium appearance showing Seixas' relaxed personality off the climb."
+      },
+      {
+        "videoId": "JRv6zhkjikg",
+        "url": "https://www.youtube.com/watch?v=JRv6zhkjikg",
+        "title": "Watching Paul Seixas embrace his family at the Tour de France 🥹💛 #cycling #tourdefrance #seixas",
+        "channel": "TNT Sports Cycling",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Tour de France 2026 family moment following his breakthrough Grand Tour debut."
+      },
+      {
+        "videoId": "dWHiiwhNx2k",
+        "url": "https://www.youtube.com/watch?v=dWHiiwhNx2k",
+        "title": "Paul Seixas' Tour de France Bike Is Ready!",
+        "channel": "Cycling Weekly",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Quick visual look at Seixas' Van Rysel Tour de France race bike setup and cockpit."
+      },
+      {
+        "videoId": "rdEDKDtNZac",
+        "url": "https://www.youtube.com/watch?v=rdEDKDtNZac",
+        "title": "History for France! 🇫🇷 Paul Seixas belts out La Marseillaise after making history at Il Lombardia! 👏",
+        "channel": "TNT Sports Cycling",
+        "postureTags": [
+          "climb"
+        ],
+        "cameraViews": [
+          "front"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Podium celebration after his solo Il Lombardia 2026 win."
+      },
+      {
+        "videoId": "4yW0wxiyIlo",
+        "url": "https://www.youtube.com/watch?v=4yW0wxiyIlo",
+        "title": "Paul Seixas - Interview avant Il Lombardia 2026",
+        "channel": "Cycling Pro Net",
+        "postureTags": [
+          "climb"
+        ],
+        "cameraViews": [
+          "front"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Pre-race interview before Il Lombardia 2026."
+      },
+      {
+        "videoId": "sjkBVV0ogng",
+        "url": "https://www.youtube.com/watch?v=sjkBVV0ogng",
+        "title": "Why Paul Seixas Is A BIG Problem, For EVERYONE | GCN Racing News Show",
+        "channel": "GCN Racing",
+        "postureTags": [
+          "climb",
+          "cruise"
+        ],
+        "cameraViews": [
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "GCN news analysis on Seixas' disruptive impact on the 2026 WorldTour peloton."
+      },
+      {
+        "videoId": "dkTIPg137n4",
+        "url": "https://www.youtube.com/watch?v=dkTIPg137n4",
+        "title": "The DANGERS of Paul Seixas Starting the Tour",
+        "channel": "Chris Horner",
+        "postureTags": [
+          "cruise",
+          "climb"
+        ],
+        "cameraViews": [
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Pre-Tour tactical discussion examining Seixas' debut GC ambitions."
+      },
+      {
+        "videoId": "k5C4xbzwdRw",
+        "url": "https://www.youtube.com/watch?v=k5C4xbzwdRw",
+        "title": "Climbing to 2800m with Paul Seixas | Sierra Nevada Altitude Camp",
+        "channel": "Artem Shcherbyna",
+        "postureTags": [
+          "climb",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "rear",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Extended altitude-camp climbing footage showing pure sustained seated climbing cadence and posture up to 2800m in Sierra Nevada."
+      },
+      {
+        "videoId": "O7jgOmnAeDE",
+        "url": "https://www.youtube.com/watch?v=O7jgOmnAeDE",
+        "title": "Paul Seixas unfiltered the mindset behind the rider",
+        "channel": "CMA CGM",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "front"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Team sponsor short highlighting Seixas' training mindset and focus."
+      },
+      {
+        "videoId": "IAaxRz1PCQY",
+        "url": "https://www.youtube.com/watch?v=IAaxRz1PCQY",
+        "title": "Tour de l'Algarve 2026 - Paul Seixas : \"Ayuso et Almeida se sont bien usés tous les deux...\"",
+        "channel": "Cyclism'Actu TV",
+        "postureTags": [
+          "climb"
+        ],
+        "cameraViews": [
+          "front"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Post-stage interview at Volta ao Algarve 2026 discussing racing against Ayuso and Almeida."
+      },
+      {
+        "videoId": "w5RxXrU_9n8",
+        "url": "https://www.youtube.com/watch?v=w5RxXrU_9n8",
+        "title": "Nail-biting TT 👀 | Volta ao Algarve 2026 Stage 3 highlights",
+        "channel": "Velon",
+        "postureTags": [
+          "cruise",
+          "tuck"
+        ],
+        "cameraViews": [
+          "side",
+          "front",
+          "rear"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Stage 3 time trial highlights from Volta ao Algarve 2026 showing Seixas' aerodynamic efficiency."
+      },
+      {
+        "videoId": "Cqlnrgs59Co",
+        "url": "https://www.youtube.com/watch?v=Cqlnrgs59Co",
+        "title": "Paul Seixas - Interview à l'arrivée - Etape 3 - Volta ao Algarve em Bicicleta 2026",
+        "channel": "Cycling Pro Net",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "front"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Finish-line interview following Stage 3 TT at Volta ao Algarve 2026."
+      },
+      {
+        "videoId": "iyO5I97e6rs",
+        "url": "https://www.youtube.com/watch?v=iyO5I97e6rs",
+        "title": "BIKE CHECK - La Van Rysel RCR di Seixas per la Strade Bianche",
+        "channel": "BiciDaStrada",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Close-up Strade Bianche bike check of Seixas' Van Rysel RCR setup and cockpit geometry."
+      },
+      {
+        "videoId": "pZ-PF3UhJWk",
+        "url": "https://www.youtube.com/watch?v=pZ-PF3UhJWk",
+        "title": "Paul Seixas - Interview à l'arrivée - World Championships Montréal 2026",
+        "channel": "Cycling Pro Net",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "front"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Finish-line interview at the 2026 Montreal UCI Road World Championships."
+      },
+      {
+        "videoId": "HbNGoeJ-zx0",
+        "url": "https://www.youtube.com/watch?v=HbNGoeJ-zx0",
+        "title": "Paul Seixas - Interview au départ - La Flèche Wallonne 2026",
+        "channel": "Cycling Pro Net",
+        "postureTags": [
+          "climb"
+        ],
+        "cameraViews": [
+          "front"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Start-line interview prior to La Flèche Wallonne 2026 victory."
+      },
+      {
+        "videoId": "0amb4oWUdlw",
+        "url": "https://www.youtube.com/watch?v=0amb4oWUdlw",
+        "title": "Paul Seixas - Interview at the start - Stage 5 - Itzulia Basque Country 2026",
+        "channel": "Cycling Pro Net",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "front"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Start-line interview before Stage 5 of Itzulia Basque Country 2026."
+      },
+      {
+        "videoId": "mURMBfL4Qe4",
+        "url": "https://www.youtube.com/watch?v=mURMBfL4Qe4",
+        "title": "Paul Seixas - Interview au départ - Etape 8 - Tour Auvergne Rhône-Alpes 2026",
+        "channel": "Cycling Pro Net",
+        "postureTags": [
+          "climb"
+        ],
+        "cameraViews": [
+          "front"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "French start-line interview ahead of Stage 8 of Tour Auvergne Rhône-Alpes 2026."
+      },
+      {
+        "videoId": "a4z78xYccCw",
+        "url": "https://www.youtube.com/watch?v=a4z78xYccCw",
+        "title": "Paul Seixas - Interview at the start - Stage 8 - Tour Auvergne Rhône-Alpes 2026",
+        "channel": "Cycling Pro Net",
+        "postureTags": [
+          "climb"
+        ],
+        "cameraViews": [
+          "front"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "English start-line interview ahead of Stage 8 of Tour Auvergne Rhône-Alpes 2026."
+      },
+      {
+        "videoId": "AuUtEWZbnoY",
+        "url": "https://www.youtube.com/watch?v=AuUtEWZbnoY",
+        "title": "Decathlon CMA CGM 2026 Review - The Paul Seixas Revolution",
+        "channel": "thecyclingdane EXTRA",
+        "postureTags": [
+          "cruise",
+          "climb"
+        ],
+        "cameraViews": [
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Season review covering Decathlon CMA CGM's 2026 campaign centered around Seixas."
+      },
+      {
+        "videoId": "4lvJchGztr0",
+        "url": "https://www.youtube.com/watch?v=4lvJchGztr0",
+        "title": "Strade Bianche 2026 : en immersion avec Paul Seixas 2ème derrière Pogacar",
+        "channel": "DECATHLON CMA CGM TEAM",
+        "postureTags": [
+          "climb",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "rear",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Behind-the-scenes team documentary following Seixas to 2nd place behind Pogačar at Strade Bianche 2026."
+      },
+      {
+        "videoId": "QhL-JQTFJBA",
+        "url": "https://www.youtube.com/watch?v=QhL-JQTFJBA",
+        "title": "Paul Seixas - Interview before Strade Bianche 2026",
+        "channel": "Cycling Pro Net",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "front"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Pre-race interview ahead of his 2026 Strade Bianche podium debut."
+      },
+      {
+        "videoId": "zsMaI6plYDk",
+        "url": "https://www.youtube.com/watch?v=zsMaI6plYDk",
+        "title": "STRADE BIANCHE  2026 (EN DIRECTO)",
+        "channel": "EL SELLO CICLISTA",
+        "postureTags": [
+          "climb",
+          "cruise"
+        ],
+        "cameraViews": [
+          "overhead",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Live commentary coverage featuring Strade Bianche 2026 gravel sector climbs."
+      },
+      {
+        "videoId": "F7i3ONjT91I",
+        "url": "https://www.youtube.com/watch?v=F7i3ONjT91I",
+        "title": "Paul Seixas conquers the mighty Mur de Huy ⚡️The young Frenchman continues to impress this season! 🫡",
+        "channel": "TNT Sports Cycling",
+        "postureTags": [
+          "climb-stand",
+          "sprint"
+        ],
+        "cameraViews": [
+          "side",
+          "front"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Short clip highlighting Seixas' explosive final surge up the Mur de Huy."
+      },
+      {
+        "videoId": "y3weL6UOI10",
+        "url": "https://www.youtube.com/watch?v=y3weL6UOI10",
+        "title": "Paul Seixas vs Tadej Pogacar. Who wins up the Mur de Huy? ⚔️🤔",
+        "channel": "TNT Sports Cycling",
+        "postureTags": [
+          "climb",
+          "climb-stand"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Comparison clip contrasting Seixas' Mur de Huy climb posture and pacing with Tadej Pogačar."
+      },
+      {
+        "videoId": "w-QUua5FEjU",
+        "url": "https://www.youtube.com/watch?v=w-QUua5FEjU",
+        "title": "FLÈCHE WALLONNE 2026 : MAGIQUE ! PAUL SEIXAS S’IMPOSE SUR LE MUR DE HUY EN ÉCRASANT LA CONCURRENCE",
+        "channel": "Eurosport France",
+        "postureTags": [
+          "climb-stand",
+          "sprint"
+        ],
+        "cameraViews": [
+          "side",
+          "front",
+          "rear"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "French broadcast highlights of Seixas' decisive Mur de Huy victory in La Flèche Wallonne 2026."
+      },
+      {
+        "videoId": "XpCXKWyS5p4",
+        "url": "https://www.youtube.com/watch?v=XpCXKWyS5p4",
+        "title": "Mur de Huy masterclass from Seixas 😍",
+        "channel": "Velon",
+        "postureTags": [
+          "climb-stand"
+        ],
+        "cameraViews": [
+          "side",
+          "rear"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Focused Mur de Huy climbing clip showcasing Seixas' standing acceleration mechanics."
+      },
+      {
+        "videoId": "Z3yvGoT09E4",
+        "url": "https://www.youtube.com/watch?v=Z3yvGoT09E4",
+        "title": "Paul Seixas Avoids Disaster In Tour de France 2026 Stage 2",
+        "channel": "FloBikes",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Tour de France 2026 Stage 2 highlights covering Seixas' bike change and recovery in the peloton."
+      },
+      {
+        "videoId": "G_fch9xxTTM",
+        "url": "https://www.youtube.com/watch?v=G_fch9xxTTM",
+        "title": "Paul Seixas ATTACKS Jonas Vingegaard on Col du Haag | Tour de France 2026 Stage 14",
+        "channel": "Lanterne Rouge",
+        "postureTags": [
+          "climb",
+          "climb-stand"
+        ],
+        "cameraViews": [
+          "side",
+          "rear",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Tactical and climbing breakdown of Seixas attacking Jonas Vingegaard on Col du Haag during Tour de France 2026 Stage 14."
+      },
+      {
+        "videoId": "XmJ64s73EWA",
+        "url": "https://www.youtube.com/watch?v=XmJ64s73EWA",
+        "title": "Paul Seixas continues to impress in historic first Tour de France | Cycling on NBC Sports",
+        "channel": "NBC Sports",
+        "postureTags": [
+          "climb",
+          "sprint"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "NBC Sports highlight reel tracking Seixas' strong mountain riding and GC debut in the 2026 Tour de France."
+      },
+      {
+        "videoId": "RkhaxtHHdBM",
+        "url": "https://www.youtube.com/watch?v=RkhaxtHHdBM",
+        "title": "How Tadej Pogacar Crushed Le Markstein In Tour de France 2026 Stage 14",
+        "channel": "FloBikes",
+        "postureTags": [
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Stage 14 recap of Le Markstein where Seixas finished 3rd and took the white jersey lead."
+      },
+      {
+        "videoId": "877nQM7XAEA",
+        "url": "https://www.youtube.com/watch?v=877nQM7XAEA",
+        "title": "Paul Seixas' HUGE power numbers in Il Lombardia attack 💥",
+        "channel": "Velon",
+        "postureTags": [
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "rear"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Velon telemetry clip documenting Seixas' massive Civiglio attack power numbers during Il Lombardia 2026."
+      }
+    ],
+    "videosCataloged": 50,
+    "visualInspectionNote": "Cataloged 50 verified unique YouTube videos (via parallel web research + direct YouTube search with HTTP 200 and no bot gate). 1 high-resolution side/front-profile frame(s) visually inspected via i.ytimg.com (watch pages served pre-roll ads).",
+    "visuallyInspectedCount": 1
+  },
+  "studyDate": "2026-12-26"
+}

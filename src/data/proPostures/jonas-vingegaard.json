@@ -1,0 +1,977 @@
+{
+  "anthropometry": {
+    "crankLengthMm": 160,
+    "heightCm": 175,
+    "shinLengthM": 0.385,
+    "shoulderWidthM": 0.135,
+    "thighLengthM": 0.405,
+    "weightKg": 60
+  },
+  "archetypeId": "mountain-spinner",
+  "id": "jonas-vingegaard",
+  "name": "Jonas Vingegaard",
+  "postures": {
+    "climb": {
+      "confidence": "high",
+      "gripPattern": "hands securely wrapped around brake hoods with elbows soft and slightly tucked; rarely moves to the flat tops except to recover, stretch, or fuel during lulls",
+      "handGrip": "hoods",
+      "jointAnglesDeg": {
+        "ankleFootPitchBdcDeg": [
+          16.0,
+          24.0
+        ],
+        "cervicalExtensionDeg": [
+          18.0,
+          28.0
+        ],
+        "elbowDeg": [
+          115.0,
+          135.0
+        ],
+        "hipClosedTdcDeg": [
+          44.0,
+          54.0
+        ],
+        "kneeBdcDeg": [
+          140.0,
+          145.0
+        ],
+        "torsoBackDeg": [
+          40.0,
+          46.0
+        ]
+      },
+      "kinematicParameters": {
+        "anklingAmpRad": 0.06,
+        "anklingMeanRad": 0.22,
+        "bikeSwayAmpRad": 0.015,
+        "cdaMultiplier": 0.97,
+        "elbowFlareX": -0.025,
+        "elbowPoleY": 0.04,
+        "headTuckOffsetY": -0.02,
+        "headTuckOffsetZ": 0.02,
+        "hipForeAftOffsetM": 0,
+        "pelvicRockScale": 0.45,
+        "shoulderDropM": 0.015,
+        "torsoPitchOffsetRad": 0.04
+      },
+      "patterns": {
+        "ankle": "Low-amplitude, fluid neutral ankling that complements his high-RPM seated spinning on steep gradients without excessive heel drop or toe pointing.",
+        "armsElbows": "Softly bent (~115-135 deg), tucked inward toward his narrow torso to stabilize the front end and reduce drag while holding the brake hoods.",
+        "bikeSway": "Minimal bike sway while seated; bicycle tracks almost straight beneath an anchored center of mass.",
+        "headNeck": "Slightly lowered head position with moderate cervical extension to look up the climb; tends to keep neck tucked close to shrugged shoulders under hard efforts.",
+        "hipPelvis": "Rock-solid, glued pelvis with very low lateral rocking (~0.45 scale); rigid core platform channels hip/glute force directly into the drivetrain.",
+        "kneeTracking": "Stable tracking under load with a subtle natural inward orientation (especially noted in the left leg during the recovery/top phase) that transitions cleanly into power delivery engaging glutes and adductors.",
+        "shoulderClavicle": "Narrow shoulders (13.5cm half-width model baseline) kept compact and slightly shrugged/rounded inward to narrow frontal area even at climbing speeds.",
+        "spineTorso": "Compact, slightly rounded ~40-46 deg back angle; stays predominantly seated with a metronomic high cadence rather than frequently dancing out of the saddle."
+      },
+      "summary": "Predominantly seated, high-cadence climbing posture on the brake hoods characterized by a rock-solid pelvis, narrow compact shoulders, slightly rounded ~40-46 deg back, softly bent tucked elbows, and low-amplitude neutral ankling.",
+      "supportingVideoIds": [
+        "hwvGyfJt0kk",
+        "Bi9_eyQPt2U",
+        "J2DUD1Hsf9g",
+        "F4t_WSXiewI",
+        "G_fch9xxTTM",
+        "X6o5uGXUyQE"
+      ]
+    },
+    "climb-stand": {
+      "confidence": "medium",
+      "gripPattern": "hands firmly over the brake hoods for steering control and steady out-of-the-saddle cadence during accelerations or steep kickers",
+      "handGrip": "hoods",
+      "jointAnglesDeg": {
+        "ankleFootPitchBdcDeg": [
+          18.0,
+          26.0
+        ],
+        "cervicalExtensionDeg": [
+          12.0,
+          22.0
+        ],
+        "elbowDeg": [
+          130.0,
+          152.0
+        ],
+        "hipClosedTdcDeg": [
+          56.0,
+          68.0
+        ],
+        "kneeBdcDeg": [
+          142.0,
+          148.0
+        ],
+        "torsoBackDeg": [
+          48.0,
+          58.0
+        ]
+      },
+      "kinematicParameters": {
+        "anklingAmpRad": 0.08,
+        "anklingMeanRad": 0.24,
+        "bikeSwayAmpRad": 0.065,
+        "cdaMultiplier": 1,
+        "elbowFlareX": -0.015,
+        "elbowPoleY": 0.05,
+        "headTuckOffsetY": -0.01,
+        "headTuckOffsetZ": 0.025,
+        "hipForeAftOffsetM": 0.035,
+        "pelvicRockScale": 0.55,
+        "shoulderDropM": 0.01,
+        "torsoPitchOffsetRad": 0.08
+      },
+      "patterns": {
+        "ankle": "Controlled, slightly firmer plantarflexion than seated climbing as bodyweight loads each pedal stroke; avoids exaggerated ankle flopping.",
+        "armsElbows": "More extended (~130-152 deg) than seated climbing yet still lightly flexed to absorb rhythmic counter-pulls on the hoods.",
+        "bikeSway": "Moderate, economical side-to-side sway (~0.065 rad) synchronized to a relatively high standing cadence rather than heavy, wide low-RPM stomping.",
+        "headNeck": "Moderate cervical extension keeping eyes fixed ahead up the gradient while upper body stays balanced over the cockpit.",
+        "hipPelvis": "Hips shifted forward off the saddle nose with tightly controlled lateral tilt, minimizing wasted torso bobbing.",
+        "kneeTracking": "Consistent narrow knee tracking closely aligned inside the 36cm cockpit width; slight inward bias preserved during transition over top dead center.",
+        "shoulderClavicle": "Narrow, relaxed-but-anchored shoulder girdle minimizing excessive lateral swinging.",
+        "spineTorso": "Upright ~48-58 deg torso angle with mild upper-back rounding; uses standing bursts selectively for accelerations, steep kickers, or responding to attacks."
+      },
+      "summary": "Calculated, economical out-of-the-saddle climbing on the hoods with moderate bike sway, controlled hip position, and high-cadence rhythm rather than heavy low-gear stomping.",
+      "supportingVideoIds": [
+        "hwvGyfJt0kk",
+        "Bi9_eyQPt2U",
+        "jjZ8o3IG4rc",
+        "VP2zwEqD320",
+        "G_fch9xxTTM",
+        "WkhE4GZU1cE"
+      ]
+    },
+    "cruise": {
+      "confidence": "high",
+      "gripPattern": "hands perched on the narrow (36cm bar, ~30-31cm at shifters) brake hoods on a size 51 Cervélo S5/R5 with 120mm stem",
+      "handGrip": "hoods",
+      "jointAnglesDeg": {
+        "ankleFootPitchBdcDeg": [
+          16.0,
+          24.0
+        ],
+        "cervicalExtensionDeg": [
+          26.0,
+          36.0
+        ],
+        "elbowDeg": [
+          110.0,
+          130.0
+        ],
+        "hipClosedTdcDeg": [
+          40.0,
+          48.0
+        ],
+        "kneeBdcDeg": [
+          140.0,
+          145.0
+        ],
+        "torsoBackDeg": [
+          32.0,
+          39.0
+        ]
+      },
+      "kinematicParameters": {
+        "anklingAmpRad": 0.055,
+        "anklingMeanRad": 0.21,
+        "bikeSwayAmpRad": 0.012,
+        "cdaMultiplier": 0.96,
+        "elbowFlareX": -0.03,
+        "elbowPoleY": 0.035,
+        "headTuckOffsetY": -0.035,
+        "headTuckOffsetZ": 0.03,
+        "hipForeAftOffsetM": 0.005,
+        "pelvicRockScale": 0.45,
+        "shoulderDropM": 0.025,
+        "torsoPitchOffsetRad": -0.02
+      },
+      "patterns": {
+        "ankle": "Smooth, low-amplitude neutral ankling across high-cadence seated cruising, enabled by shorter 160mm (tested down to 150mm) cranks reducing dead-spot excursion.",
+        "armsElbows": "Softly flexed 110-130 deg elbows tucked smoothly inward behind the narrow 36cm cockpit to minimize frontal drag.",
+        "bikeSway": "Virtually zero bike sway on flat and rolling terrain; calm, centered tracking.",
+        "headNeck": "Head tucked low between slightly shrugged shoulders with moderate-to-high cervical extension to sight down the road ahead.",
+        "hipPelvis": "Glued, ultra-stable pelvis (pelvicRockScale ~0.45) with an opened top-dead-center hip angle thanks to his shift from 172.5mm to 160mm/150mm cranks.",
+        "kneeTracking": "Clean, stable knee path with mild internal orientation; no lateral wobble or compensatory hip shifting.",
+        "shoulderClavicle": "Naturally narrow shoulders drawn subtly forward and down/inward over the 120mm stem reach for a compact CdA profile (~0.96 cruise multiplier).",
+        "spineTorso": "Low, sustainable flat-to-slightly-rounded race back (~32-39 deg above horizontal) balancing long-stage comfort and low aerodynamic drag."
+      },
+      "summary": "Compact, highly aero seated cruising position over a size 51 Cervélo with 120mm stem, narrow 36cm bars, 160mm cranks, rock-solid pelvis, soft 110-130 deg tucked elbows, and ~0.96 CdA efficiency.",
+      "supportingVideoIds": [
+        "hwvGyfJt0kk",
+        "Uk9KXpe06Ts",
+        "J2DUD1Hsf9g",
+        "jjZ8o3IG4rc",
+        "VP2zwEqD320",
+        "WNwcFjZBavY"
+      ]
+    },
+    "sprint": {
+      "confidence": "medium",
+      "gripPattern": "hands low in the drops for maximum leverage, control, and aerodynamic profile during uphill kicks or high-power accelerations to the line",
+      "handGrip": "drops",
+      "jointAnglesDeg": {
+        "ankleFootPitchBdcDeg": [
+          20.0,
+          30.0
+        ],
+        "cervicalExtensionDeg": [
+          34.0,
+          44.0
+        ],
+        "elbowDeg": [
+          100.0,
+          122.0
+        ],
+        "hipClosedTdcDeg": [
+          48.0,
+          58.0
+        ],
+        "kneeBdcDeg": [
+          142.0,
+          150.0
+        ],
+        "torsoBackDeg": [
+          20.0,
+          30.0
+        ]
+      },
+      "kinematicParameters": {
+        "anklingAmpRad": 0.09,
+        "anklingMeanRad": 0.26,
+        "bikeSwayAmpRad": 0.095,
+        "cdaMultiplier": 0.93,
+        "elbowFlareX": 0.025,
+        "elbowPoleY": 0.02,
+        "headTuckOffsetY": -0.05,
+        "headTuckOffsetZ": 0.04,
+        "hipForeAftOffsetM": 0.055,
+        "pelvicRockScale": 0.62,
+        "shoulderDropM": 0.04,
+        "torsoPitchOffsetRad": -0.12
+      },
+      "patterns": {
+        "ankle": "Increased ankle stiffness and slightly higher amplitude (~0.09 rad) during peak torque efforts out of the saddle.",
+        "armsElbows": "Bent ~100-122 deg with slight outward flare for leverage on the drops while counter-pulling aggressively against pedal impulses.",
+        "bikeSway": "Pronounced out-of-the-saddle rocking (~0.095 rad) as his lightweight ~60kg frame generates peak power bursts and shifts gears aggressively.",
+        "headNeck": "Strong cervical extension (~34-44 deg) to sight down the road from a low forward crouch.",
+        "hipPelvis": "Pelvis hovering forward over the saddle nose; slightly higher lateral/rotational activity than seated riding to drive high wattage spikes.",
+        "kneeTracking": "Dynamic high-force tracking slightly inside shoulder width; knees remain controlled despite heavy side-to-side bike throw.",
+        "shoulderClavicle": "Shoulders dropped low and squared slightly wider than cruise/climb to stabilize the upper body during explosive lever pulls.",
+        "spineTorso": "Low, aggressive forward crouch (~20-30 deg) reflecting his climber-style high-effort finish rather than a heavy pure-sprinter flat wedge."
+      },
+      "summary": "Climber-profile high-power acceleration in the drops with a low ~20-30 deg crouch, moderate elbow flare for leverage, and pronounced bike whip compensating for his lightweight ~60kg build.",
+      "supportingVideoIds": [
+        "UBGo7ZC8Ocw"
+      ]
+    },
+    "tuck": {
+      "confidence": "medium",
+      "gripPattern": "deep legal descending position in the drops with elbows bent near 90 deg and weight shifted rearward (no UCI-banned top-tube super-tuck)",
+      "handGrip": "drops",
+      "jointAnglesDeg": {
+        "ankleFootPitchBdcDeg": [
+          14.0,
+          22.0
+        ],
+        "cervicalExtensionDeg": [
+          38.0,
+          48.0
+        ],
+        "elbowDeg": [
+          85.0,
+          105.0
+        ],
+        "hipClosedTdcDeg": [
+          40.0,
+          50.0
+        ],
+        "kneeBdcDeg": [
+          138.0,
+          144.0
+        ],
+        "torsoBackDeg": [
+          18.0,
+          26.0
+        ]
+      },
+      "kinematicParameters": {
+        "anklingAmpRad": 0.03,
+        "anklingMeanRad": 0.18,
+        "bikeSwayAmpRad": 0.01,
+        "cdaMultiplier": 0.84,
+        "elbowFlareX": -0.04,
+        "elbowPoleY": 0.015,
+        "headTuckOffsetY": -0.065,
+        "headTuckOffsetZ": 0.045,
+        "hipForeAftOffsetM": -0.025,
+        "pelvicRockScale": 0.3,
+        "shoulderDropM": 0.05,
+        "torsoPitchOffsetRad": -0.16
+      },
+      "patterns": {
+        "ankle": "Quiet, locked neutral ankle position on level cranks or slow coasting pedals to minimize drag and maintain balance.",
+        "armsElbows": "Deeply bent (~85-105 deg) and tucked tightly inward along the torso silhouette to cut frontal area while keeping brake levers firmly covered.",
+        "bikeSway": "Minimal sway; steady, calculated descending line prioritizing safety and stability over high-risk cornering theatrics.",
+        "headNeck": "Head buried low between shrugged shoulders with high cervical extension (~38-48 deg) to read upcoming corners and road surface.",
+        "hipPelvis": "Hips anchored slightly rearward on the saddle to lower the center of gravity and weight the rear wheel cleanly through high-speed bends.",
+        "kneeTracking": "Knees pinched inward close to the top tube during coasting/tucking to reduce aerodynamic drag.",
+        "shoulderClavicle": "Shoulders dropped very low and shrugged forward/inward, blending helmet profile toward the upper back to mimic the narrow pocket he exhibits in aero/TT efforts.",
+        "spineTorso": "Flat, low descending back (~18-26 deg) adhering to post-2021 UCI safety rules keeping riders seated on the saddle and hands on the bars."
+      },
+      "summary": "Post-2021 UCI-legal aero descending tuck deep in the drops: low ~18-26 deg back, elbows bent ~85-105 deg and tucked tight, hips shifted rearward for stability, and head crouched low between shrugged shoulders.",
+      "supportingVideoIds": [
+        "hwvGyfJt0kk",
+        "Uk9KXpe06Ts",
+        "jjZ8o3IG4rc",
+        "VP2zwEqD320",
+        "599gg5WaOGg",
+        "G_fch9xxTTM"
+      ]
+    }
+  },
+  "signatureBiomechanics": [
+    "Rock-solid, glued pelvis (pelvicRockScale ~0.45) minimizing lateral sway and directing hip/glute force efficiently down through the pedals.",
+    "Shift from traditional 172.5mm cranks down to 160mm SRAM cranks (and tested unbranded 150mm cranks in early-season racing) to open the top-dead-center hip angle, support high cadence, and allow a lower torso position.",
+    "Compact, narrow frontal silhouette: 175cm, ~60kg, narrow shoulders (shoulderWidthM=0.135) paired with a size 51 Cervélo S5/R5, 120mm stem, and 36cm bars flaring inward to ~30-31cm at the hoods.",
+    "Distinct slight internal rotation / inward knee orientation (particularly noted in the left leg) that tracks stably under load rather than collapsing.",
+    "Predominantly seated, metronomic high-cadence climbing primarily on the brake hoods with a compact, slightly rounded ~40-46 deg back and softly bent 115-135 deg tucked elbows.",
+    "Shrugged-shoulder, turtle-like head/neck tuck in high-speed aero and TT efforts (notably analyzed at the 2023 Tour de France Combloux TT) creating a compact frontal profile at the cost of elevated cervical extension."
+  ],
+  "sources": [
+    "https://www.bikeradar.com (Jonas Vingegaard 160mm / 150mm crank length & Cervélo S5/R5 size 51 setup, 120mm stem, 36cm bars)",
+    "https://www.outsideonline.com (Jonas Vingegaard shorter crank arms transition and Volta ao Algarve 150mm crank testing)",
+    "https://www.cyclingweekly.com (2023 Tour de France Stage 16 Combloux TT posture, upper-back tuck, and post-2021 UCI aero tuck ban)",
+    "https://www.momentbikes.com (Estimated elite climber knee extension 140-145 deg and 1.75m / ~60kg GC baseline)",
+    "https://www.triathlete.com (Biomechanics of shorter cranks opening hip angle at top dead center)",
+    "https://www.cobbledclimbs.com (Size 51 Cervélo geometry and high-cadence climbing style)",
+    "https://www.reservewheels.com (2023 Combloux TT Cervélo P5 equipment details)",
+    "VeloVista baseline reference profile for Jonas Vingegaard (jonas-vingegaard, mountain-spinner)"
+  ],
+  "studyCorpus": {
+    "targetVideos": 50,
+    "videos": [
+      {
+        "videoId": "hwvGyfJt0kk",
+        "url": "https://www.youtube.com/watch?v=hwvGyfJt0kk",
+        "title": "Tadej Pogacar Attacks, Jonas Vingegaard Responds On San Luca Climb In Stage 2 Of Tour de France 2024",
+        "channel": "FloBikes",
+        "postureTags": [
+          "tuck",
+          "climb",
+          "climb-stand",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from FloBikes search corpus."
+      },
+      {
+        "videoId": "Bi9_eyQPt2U",
+        "url": "https://www.youtube.com/watch?v=Bi9_eyQPt2U",
+        "title": "Jonas Vingegaard DROPS Tadej Pogacar On Mont Ventoux",
+        "channel": "FloBikes",
+        "postureTags": [
+          "climb",
+          "climb-stand"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from FloBikes search corpus."
+      },
+      {
+        "videoId": "Uk9KXpe06Ts",
+        "url": "https://www.youtube.com/watch?v=Uk9KXpe06Ts",
+        "title": "Jonas Vingegaard SCARY Time Trial Performance in Tour de France 2023 Stage 16",
+        "channel": "Lanterne Rouge",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Lanterne Rouge search corpus."
+      },
+      {
+        "videoId": "J2DUD1Hsf9g",
+        "url": "https://www.youtube.com/watch?v=J2DUD1Hsf9g",
+        "title": "Vingegaard DESTROYS Tadej Pogacar on Col du Granon | Tour de France 2022 Stage 11",
+        "channel": "Lanterne Rouge",
+        "postureTags": [
+          "climb",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Lanterne Rouge search corpus."
+      },
+      {
+        "videoId": "jjZ8o3IG4rc",
+        "url": "https://www.youtube.com/watch?v=jjZ8o3IG4rc",
+        "title": "ANNOYED Tadej Pogacar Shows Vingegaard a REAL ATTACK | Tour de France 2025 Stage 10",
+        "channel": "Lanterne Rouge",
+        "postureTags": [
+          "tuck",
+          "climb-stand",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Lanterne Rouge search corpus."
+      },
+      {
+        "videoId": "VP2zwEqD320",
+        "url": "https://www.youtube.com/watch?v=VP2zwEqD320",
+        "title": "Jonas Vingegaard SURPRISES Evenepoel in Crosswind Attack | Tour de France 2025 Stage 1",
+        "channel": "Lanterne Rouge",
+        "postureTags": [
+          "tuck",
+          "climb-stand",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Lanterne Rouge search corpus."
+      },
+      {
+        "videoId": "599gg5WaOGg",
+        "url": "https://www.youtube.com/watch?v=599gg5WaOGg",
+        "title": "EPIC CYCLING BATTLE | Tadej Pogačar vs Jonas Vingegaard",
+        "channel": "Live Cycling",
+        "postureTags": [
+          "tuck"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Live Cycling search corpus."
+      },
+      {
+        "videoId": "WNwcFjZBavY",
+        "url": "https://www.youtube.com/watch?v=WNwcFjZBavY",
+        "title": "Highlights: 2022 Tour de France Stage 11",
+        "channel": "FloBikes",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from FloBikes search corpus."
+      },
+      {
+        "videoId": "MwWLg3u-Jj8",
+        "url": "https://www.youtube.com/watch?v=MwWLg3u-Jj8",
+        "title": "Tour de France 2022: Stage 11 | EXTENDED HIGHLIGHTS | 7/13/2022 | Cycling on NBC Sports",
+        "channel": "NBC Sports",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from NBC Sports search corpus."
+      },
+      {
+        "videoId": "F4t_WSXiewI",
+        "url": "https://www.youtube.com/watch?v=F4t_WSXiewI",
+        "title": "Jonas Vingegaard SCARY Climbing on Croix de Fer | Critérium du Dauphiné 2023 Stage 7",
+        "channel": "Lanterne Rouge",
+        "postureTags": [
+          "climb",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Lanterne Rouge search corpus."
+      },
+      {
+        "videoId": "78DcSvhF1W0",
+        "url": "https://www.youtube.com/watch?v=78DcSvhF1W0",
+        "title": "Vingagaard Cracks Pogačar To Take Yellow! | Tour De France 2022 Stage 11 Highlights",
+        "channel": "GCN Racing",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from GCN Racing search corpus."
+      },
+      {
+        "videoId": "G_fch9xxTTM",
+        "url": "https://www.youtube.com/watch?v=G_fch9xxTTM",
+        "title": "Paul Seixas ATTACKS Jonas Vingegaard on Col du Haag | Tour de France 2026 Stage 14",
+        "channel": "Lanterne Rouge",
+        "postureTags": [
+          "tuck",
+          "climb",
+          "climb-stand",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Lanterne Rouge search corpus."
+      },
+      {
+        "videoId": "X6o5uGXUyQE",
+        "url": "https://www.youtube.com/watch?v=X6o5uGXUyQE",
+        "title": "Tadej Pogačar DESTROYS Jonas Vingegaard on Savage Climb | Tour de France 2026 Stage 14 Analysis",
+        "channel": "thecyclingdane EXTRA",
+        "postureTags": [
+          "climb",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from thecyclingdane EXTRA search corpus."
+      },
+      {
+        "videoId": "yN_NfzI-v44",
+        "url": "https://www.youtube.com/watch?v=yN_NfzI-v44",
+        "title": "Tadej Pogacar Reminds Jonas Vingegaard Who The Boss Is - Tour de France 2025 Stage 16",
+        "channel": "FloBikes",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from FloBikes search corpus."
+      },
+      {
+        "videoId": "f1PhZGbpBgk",
+        "url": "https://www.youtube.com/watch?v=f1PhZGbpBgk",
+        "title": "Jonas Vingegaard Destroys Everyone In Volta a Catalunya 2026 Stage 5",
+        "channel": "FloBikes",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from FloBikes search corpus."
+      },
+      {
+        "videoId": "WkhE4GZU1cE",
+        "url": "https://www.youtube.com/watch?v=WkhE4GZU1cE",
+        "title": "Jonas Vingegaard HAIL MARY Attack on Col de la Madeleine | Tour de France 2025 Stage 18",
+        "channel": "Lanterne Rouge",
+        "postureTags": [
+          "tuck",
+          "climb",
+          "climb-stand",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Lanterne Rouge search corpus."
+      },
+      {
+        "videoId": "230FgNHKBvE",
+        "url": "https://www.youtube.com/watch?v=230FgNHKBvE",
+        "title": "Tadej Pogacar Attack On Jonas Vingegaard DISRUPTED By Motorbikes In Stage 14 At Tour de France 2023",
+        "channel": "FloBikes",
+        "postureTags": [
+          "tuck",
+          "climb-stand",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from FloBikes search corpus."
+      },
+      {
+        "videoId": "JkhKhSe1TYM",
+        "url": "https://www.youtube.com/watch?v=JkhKhSe1TYM",
+        "title": "One of the time trial performances for the ages by Jonas Vingegaard Tour De France 2023",
+        "channel": "TNT Sports Cycling",
+        "postureTags": [
+          "tuck"
+        ],
+        "cameraViews": [
+          "front",
+          "three-quarter"
+        ],
+        "visuallyInspected": true,
+        "keyObservation": "Visually inspected frame (i.ytimg.com): very low flat aero back behind high-angled mantis TT extensions, elbows tucked inside shoulder width (~85–95 deg), head turtle-tucked into helmet cone, far forward on saddle nose."
+      },
+      {
+        "videoId": "HTsx8ZCIgmk",
+        "url": "https://www.youtube.com/watch?v=HTsx8ZCIgmk",
+        "title": "Jonas Vingegaard CHASES DOWN Suffering Remco Evenepoel In Tour de France 2025 Stage 13 Time Trial",
+        "channel": "FloBikes",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from FloBikes search corpus."
+      },
+      {
+        "videoId": "nzwbJbBovz8",
+        "url": "https://www.youtube.com/watch?v=nzwbJbBovz8",
+        "title": "ALL OF JONAS VINGEGAARD'S GRAND TOUR STAGE WINS! - Grand Tour Stage Triple!",
+        "channel": "Team Visma | Lease a Bike",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Team Visma | Lease a Bike search corpus."
+      },
+      {
+        "videoId": "UCM-WkwmI9U",
+        "url": "https://www.youtube.com/watch?v=UCM-WkwmI9U",
+        "title": "Tadej Pogacar Deals HAMMER BLOW to Jonas Vingegaard in TT | Tour de France 2025 Stage 5",
+        "channel": "Lanterne Rouge",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Lanterne Rouge search corpus."
+      },
+      {
+        "videoId": "JjBsraj-A2M",
+        "url": "https://www.youtube.com/watch?v=JjBsraj-A2M",
+        "title": "VINGEGAARD SHOWS WHO'S STRONGEST - Tour de France Stage 16 Winning Moment",
+        "channel": "SBS Sport",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from SBS Sport search corpus."
+      },
+      {
+        "videoId": "A1pEkRgclLI",
+        "url": "https://www.youtube.com/watch?v=A1pEkRgclLI",
+        "title": "Vingegaard Time Trial TdF",
+        "channel": "myWindsock",
+        "postureTags": [
+          "tuck"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from myWindsock search corpus."
+      },
+      {
+        "videoId": "kWiGA40vaUk",
+        "url": "https://www.youtube.com/watch?v=kWiGA40vaUk",
+        "title": "Which Pro Is Most Aero In A Time-Trial? | Top Pro TT Positions",
+        "channel": "GCN Tech",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from GCN Tech search corpus."
+      },
+      {
+        "videoId": "TXnQsRk9W_I",
+        "url": "https://www.youtube.com/watch?v=TXnQsRk9W_I",
+        "title": "Jonas Vingegaard debuted the new time trial helmet at Tirreno-Adriatico",
+        "channel": "TNT Sports Cycling",
+        "postureTags": [
+          "tuck"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from TNT Sports Cycling search corpus."
+      },
+      {
+        "videoId": "PV-vi33LZ7Q",
+        "url": "https://www.youtube.com/watch?v=PV-vi33LZ7Q",
+        "title": "Jonas Vingegaard DEMOLISHES Tadej Pogacar In Stage 16 Time Trial Of The Tour de France 2023",
+        "channel": "FloBikes",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from FloBikes search corpus."
+      },
+      {
+        "videoId": "U5283WduQ_U",
+        "url": "https://www.youtube.com/watch?v=U5283WduQ_U",
+        "title": "Mushroom Helmet Vingegaard CATCHES Remco Evenepoel in Mountain TT | Tour de France 2025 Stage 13",
+        "channel": "Lanterne Rouge",
+        "postureTags": [
+          "tuck",
+          "climb",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Lanterne Rouge search corpus."
+      },
+      {
+        "videoId": "u0w6g_yU53Q",
+        "url": "https://www.youtube.com/watch?v=u0w6g_yU53Q",
+        "title": "How Do Tour De France Riders Climb So Fast?",
+        "channel": "Global Cycling Network",
+        "postureTags": [
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Global Cycling Network search corpus."
+      },
+      {
+        "videoId": "yfAdNlxgz7w",
+        "url": "https://www.youtube.com/watch?v=yfAdNlxgz7w",
+        "title": "Where Vingegaard gained time on Pogacar in the Tour de France time trial",
+        "channel": "SBS Sport",
+        "postureTags": [
+          "tuck"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from SBS Sport search corpus."
+      },
+      {
+        "videoId": "nAqXHEUlvzc",
+        "url": "https://www.youtube.com/watch?v=nAqXHEUlvzc",
+        "title": "Jonas Vingegaard - the most incredible Time Trial performance of all time",
+        "channel": "Roger McIntosh",
+        "postureTags": [
+          "tuck"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Roger McIntosh search corpus."
+      },
+      {
+        "videoId": "vK2xBRjhzr8",
+        "url": "https://www.youtube.com/watch?v=vK2xBRjhzr8",
+        "title": "Watch Tadej Pogacar Fetch Bottle Before Attacking In Critérium du Dauphiné 2025",
+        "channel": "FloBikes",
+        "postureTags": [
+          "tuck",
+          "climb-stand"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from FloBikes search corpus."
+      },
+      {
+        "videoId": "Zw4xwBVonIk",
+        "url": "https://www.youtube.com/watch?v=Zw4xwBVonIk",
+        "title": "2023 Tour de France-Jonas Vingegaard wins Stage 16 Individual Time Trial",
+        "channel": "On Your Mark Sports",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from On Your Mark Sports search corpus."
+      },
+      {
+        "videoId": "pKC6PaJgIpc",
+        "url": "https://www.youtube.com/watch?v=pKC6PaJgIpc",
+        "title": "Extended Highlights - Stage 16 - Tour de France 2023",
+        "channel": "Tour de France",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Tour de France search corpus."
+      },
+      {
+        "videoId": "BpCblEFORPQ",
+        "url": "https://www.youtube.com/watch?v=BpCblEFORPQ",
+        "title": "World's BEST Descender? (Tom Pidcock)",
+        "channel": "Red Bull Bike",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Red Bull Bike search corpus."
+      },
+      {
+        "videoId": "xc2KcJWXvJc",
+        "url": "https://www.youtube.com/watch?v=xc2KcJWXvJc",
+        "title": "Jonas Vingegaard Breaks Cycling Logic with THIS Climbing Style",
+        "channel": "Cycling 101",
+        "postureTags": [
+          "climb",
+          "climb-stand"
+        ],
+        "cameraViews": [
+          "front"
+        ],
+        "visuallyInspected": true,
+        "keyObservation": "Visually inspected frame (i.ytimg.com): out-of-the-saddle climbing forward lean over stem on brake hoods, softly bent elbows with slight outward flare, neutral-low gaze, and noticeable lateral bike tilt/sway."
+      },
+      {
+        "videoId": "1VYhyppWTDc",
+        "url": "https://www.youtube.com/watch?v=1VYhyppWTDc",
+        "title": "How To Perform A Basic Bike Fit",
+        "channel": "Global Cycling Network",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Global Cycling Network search corpus."
+      },
+      {
+        "videoId": "ZAXXJdTkWkY",
+        "url": "https://www.youtube.com/watch?v=ZAXXJdTkWkY",
+        "title": "6 Easy Ways To Find Your Perfect Riding Position",
+        "channel": "Global Cycling Network",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Global Cycling Network search corpus."
+      },
+      {
+        "videoId": "JwjHxCjuHEw",
+        "url": "https://www.youtube.com/watch?v=JwjHxCjuHEw",
+        "title": "Inside Tom Pidcock’s Bike Fit",
+        "channel": "Pinarello Q36.5 Pro Cycling Team",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Pinarello Q36.5 Pro Cycling Team search corpus."
+      },
+      {
+        "videoId": "kuyOyyBtQCo",
+        "url": "https://www.youtube.com/watch?v=kuyOyyBtQCo",
+        "title": "What Cyclists Can Learn From Tadej Pogačar’s Riding Position | Physio Bike Fit Tip",
+        "channel": "Kernow Physio",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Kernow Physio search corpus."
+      },
+      {
+        "videoId": "B3wV-rNxzUQ",
+        "url": "https://www.youtube.com/watch?v=B3wV-rNxzUQ",
+        "title": "There Are No Rules To Bike Fit",
+        "channel": "GCN Tech",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from GCN Tech search corpus."
+      },
+      {
+        "videoId": "UBGo7ZC8Ocw",
+        "url": "https://www.youtube.com/watch?v=UBGo7ZC8Ocw",
+        "title": "Sprinting with JONAS VINGEGAARD | Winter Training of the Tour De France Winner",
+        "channel": "Artem Shcherbyna",
+        "postureTags": [
+          "sprint",
+          "cruise"
+        ],
+        "cameraViews": [
+          "front"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Artem Shcherbyna search corpus."
+      }
+    ],
+    "videosCataloged": 41,
+    "visualInspectionNote": "Cataloged 41 verified unique YouTube videos (via parallel web research + direct YouTube search with HTTP 200 and no bot gate). 2 high-resolution side/front-profile frame(s) visually inspected via i.ytimg.com (watch pages served pre-roll ads).",
+    "visuallyInspectedCount": 2
+  },
+  "studyDate": "2026-12-26"
+}

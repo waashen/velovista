@@ -21,7 +21,25 @@ export { WHEEL_OUTER_RADIUS_M, getWheelTireTexture } from './textures/tireTextur
 export { getLensEnvMap } from './textures/lensEnvTexture';
 
 export { createCyclistRig3D } from './cyclist/createCyclistRig3D';
-export { loadCustomGlbRig } from './cyclist/glbRigLoader';
+export { loadCustomGlbRig, type LoadCustomGlbOptions } from './cyclist/glbRigLoader';
+export {
+  loadGlbCharacter,
+  exportCyclistRigToGlb,
+  type LoadedGlbCharacter,
+  type LoadGlbCharacterOptions,
+  type ExportCyclistGlbOptions,
+} from './cyclist/glbCharacterLoader';
+export {
+  mapHumanoidBones,
+  createGlbHumanoidDriver,
+  ALL_HUMANOID_SLOTS,
+  type HumanoidBoneSlot,
+  type GlbRigConvention,
+  type GlbMappingReport,
+  type BoneMapResult,
+  type GlbHumanoidDriver,
+  type GlbHumanoidDriverOptions,
+} from './cyclist/humanoidBoneDriver';
 export {
   alignSegmentBetween,
   alignLimbBetween,

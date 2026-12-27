@@ -11,6 +11,8 @@ import { createHoloReplayMaterial } from '../shaders/holoReplayMaterial';
 import { getLensEnvMap } from '../textures/lensEnvTexture';
 import { getWheelTireTexture } from '../textures/tireTextures';
 import { FRAME_BUILDERS, buildFrameCockpit, type FrameAnchors } from './frames';
+import type { LoadedGlbCharacter } from './glbCharacterLoader';
+import type { GlbMappingReport } from './humanoidBoneDriver';
 import {
   E_SUP_REST,
   Q_HEAD_REST,
@@ -458,6 +460,8 @@ export function createCyclistRig3D(options: CreateCyclistRigOptions): CyclistRig
 
   const poseBlendState = createRiderPoseBlendState();
   let lastPose: RiderPose | null = null;
+  let activeGlb: LoadedGlbCharacter | null = null;
+  const vGlbHeadLocal = new THREE.Vector3();
 
   const update = (dt: number, state: CyclistRigUpdateState) => {
     const {
@@ -742,6 +746,16 @@ export function createCyclistRig3D(options: CreateCyclistRigOptions): CyclistRig
       }
     }
 
+    // If a custom retargeted .GLB humanoid character is attached, drive it in lockstep
+    if (activeGlb) {
+      activeGlb.update(pose);
+      if (activeGlb.headBone) {
+        activeGlb.headBone.getWorldPosition(vGlbHeadLocal);
+        anatomy.riderGroup.worldToLocal(vGlbHeadLocal);
+        anatomy.headAnchor.position.copy(vGlbHeadLocal);
+      }
+    }
+
     // Floating beacon spin & draft tint
     if (anatomy.beaconGroup && anatomy.beaconMat) {
       anatomy.beaconGroup.position.y = 1.82 + Math.sin(elapsedTime * 3.1) * 0.055;
@@ -752,7 +766,38 @@ export function createCyclistRig3D(options: CreateCyclistRigOptions): CyclistRig
     }
   };
 
+  const setGlbCharacter = (
+    character: LoadedGlbCharacter | null,
+    hideProceduralApparel: boolean = true,
+    disposePrevious: boolean = true,
+  ) => {
+    if (activeGlb && activeGlb !== character) {
+      anatomy.riderGroup.remove(activeGlb.root);
+      if (disposePrevious) {
+        activeGlb.dispose();
+      }
+      activeGlb = null;
+    }
+    if (character) {
+      activeGlb = character;
+      anatomy.riderGroup.add(character.root);
+      anatomy.bodyGroup.visible = false;
+      anatomy.apparelGroups.root.visible = !hideProceduralApparel;
+      if (lastPose) {
+        character.update(lastPose);
+      }
+    } else {
+      anatomy.bodyGroup.visible = true;
+      anatomy.apparelGroups.root.visible = true;
+    }
+  };
+
   const dispose = () => {
+    if (activeGlb) {
+      anatomy.riderGroup.remove(activeGlb.root);
+      activeGlb.dispose();
+      activeGlb = null;
+    }
     disposeObject3D(root);
   };
 
@@ -769,13 +814,21 @@ export function createCyclistRig3D(options: CreateCyclistRigOptions): CyclistRig
     elapsedTime: 0,
   });
 
-  return {
+  const rigApi: CyclistRig3D = {
     root,
     headAnchor: anatomy.headAnchor,
     body: anatomy.bodyGroup,
     apparel: anatomy.apparelGroups,
     update,
     getLastPose: () => lastPose,
+    setGlbCharacter,
+    getGlbReport: (): GlbMappingReport | null => activeGlb?.report ?? null,
+    exportCharacterGlb: async (includeApparel: boolean = false) => {
+      const { exportCyclistRigToGlb } = await import('./glbCharacterLoader');
+      return exportCyclistRigToGlb(rigApi, { includeApparel });
+    },
     dispose,
   };
+
+  return rigApi;
 }

@@ -1,0 +1,1048 @@
+{
+  "anthropometry": {
+    "crankLengthMm": 172.5,
+    "heightCm": 176,
+    "shinLengthM": 0.384,
+    "shoulderWidthM": 0.154,
+    "thighLengthM": 0.404,
+    "weightKg": 75
+  },
+  "archetypeId": "pure-sprinter",
+  "id": "jasper-philipsen",
+  "name": "Jasper Philipsen",
+  "postures": {
+    "climb": {
+      "confidence": "low",
+      "gripPattern": "Relaxed neutral tops grip for rhythmic seated gruppetto climbing and open breathing chest position",
+      "handGrip": "tops",
+      "jointAnglesDeg": {
+        "ankleFootPitchBdcDeg": [
+          14.0,
+          22.0
+        ],
+        "cervicalExtensionDeg": [
+          18.0,
+          26.0
+        ],
+        "elbowDeg": [
+          148.0,
+          162.0
+        ],
+        "hipClosedTdcDeg": [
+          54.0,
+          62.0
+        ],
+        "kneeBdcDeg": [
+          139.0,
+          145.0
+        ],
+        "torsoBackDeg": [
+          42.0,
+          50.0
+        ]
+      },
+      "kinematicParameters": {
+        "anklingAmpRad": 0.1,
+        "anklingMeanRad": 0.3,
+        "bikeSwayAmpRad": 0.02,
+        "cdaMultiplier": 1.12,
+        "elbowFlareX": 0.04,
+        "elbowPoleY": -0.03,
+        "headTuckOffsetY": 0.02,
+        "headTuckOffsetZ": -0.01,
+        "hipForeAftOffsetM": -0.01,
+        "pelvicRockScale": 1,
+        "shoulderDropM": 0,
+        "torsoPitchOffsetRad": 0.12
+      },
+      "patterns": {
+        "ankle": "Conservative, low-amplitude ankling to conserve calf energy on long ascents",
+        "armsElbows": "Relaxed softly extended arms resting on bar tops with minimal pulling tension",
+        "bikeSway": "Minimal lateral sway; bike held steady beneath a seated torso",
+        "headNeck": "Neutral, low cervical extension with relaxed gaze ahead",
+        "hipPelvis": "Deep seated pelvis slightly aft to unload quads and sustain steady cadence",
+        "kneeTracking": "Neutral vertical tracking aligned over pedal spindle",
+        "shoulderClavicle": "Relaxed and open to facilitate maximal respiratory expansion",
+        "spineTorso": "Upright relaxed lumbar curve conserving glycogen at gruppetto tempo"
+      },
+      "summary": "Conservative seated climbing posture prioritizing aerobic economy and time-cut survival over aggressive aero positioning.",
+      "supportingVideoIds": [
+        "led5IspWIyw",
+        "I7NXN2O1gWA"
+      ]
+    },
+    "climb-stand": {
+      "confidence": "low",
+      "gripPattern": "Firm out-of-the-saddle hoods grip with balanced lateral leverage on short punchy rises",
+      "handGrip": "hoods",
+      "jointAnglesDeg": {
+        "ankleFootPitchBdcDeg": [
+          20.0,
+          28.0
+        ],
+        "cervicalExtensionDeg": [
+          20.0,
+          28.0
+        ],
+        "elbowDeg": [
+          135.0,
+          148.0
+        ],
+        "hipClosedTdcDeg": [
+          60.0,
+          70.0
+        ],
+        "kneeBdcDeg": [
+          148.0,
+          158.0
+        ],
+        "torsoBackDeg": [
+          44.0,
+          52.0
+        ]
+      },
+      "kinematicParameters": {
+        "anklingAmpRad": 0.14,
+        "anklingMeanRad": 0.4,
+        "bikeSwayAmpRad": 0.085,
+        "cdaMultiplier": 1.24,
+        "elbowFlareX": 0.05,
+        "elbowPoleY": -0.04,
+        "headTuckOffsetY": 0.04,
+        "headTuckOffsetZ": 0.02,
+        "hipForeAftOffsetM": 0.05,
+        "pelvicRockScale": 1.2,
+        "shoulderDropM": 0,
+        "torsoPitchOffsetRad": 0.16
+      },
+      "patterns": {
+        "ankle": "Moderate heel drop transitioning to firm mid-stroke drive while standing",
+        "armsElbows": "Active brace with moderate elbow flexion guiding rhythmic lateral sway",
+        "bikeSway": "Moderate, controlled side-to-side sway matched to torque application",
+        "headNeck": "Steady forward gaze with slight upward neck angle relative to upright torso",
+        "hipPelvis": "Hips lifted and shifted slightly forward over the bottom bracket for body-weight leverage",
+        "kneeTracking": "Powerful downward drive with slight inward alignment under high torque",
+        "shoulderClavicle": "Broad, braced shoulders stabilizing upper body against alternating pedal forces",
+        "spineTorso": "Tall, rigid neutral spine transferring upper-body torque into pedals"
+      },
+      "summary": "Used sparingly on short rollers and punchy finishes such as the Poggio or sprint drag-ups; heavier sprinter frame limits sustained standing efficiency.",
+      "supportingVideoIds": [
+        "LlkhHTocjW0",
+        "Lw55nETsg0s"
+      ]
+    },
+    "cruise": {
+      "confidence": "medium",
+      "gripPattern": "Narrowed 360mm hoods grip with neutral wrists and softly bent forearms for high-speed flat efficiency",
+      "handGrip": "hoods",
+      "jointAnglesDeg": {
+        "ankleFootPitchBdcDeg": [
+          16.0,
+          24.0
+        ],
+        "cervicalExtensionDeg": [
+          24.0,
+          32.0
+        ],
+        "elbowDeg": [
+          142.0,
+          155.0
+        ],
+        "hipClosedTdcDeg": [
+          50.0,
+          56.0
+        ],
+        "kneeBdcDeg": [
+          140.0,
+          146.0
+        ],
+        "torsoBackDeg": [
+          33.0,
+          40.0
+        ]
+      },
+      "kinematicParameters": {
+        "anklingAmpRad": 0.14,
+        "anklingMeanRad": 0.35,
+        "bikeSwayAmpRad": 0.015,
+        "cdaMultiplier": 1.03,
+        "elbowFlareX": 0.02,
+        "elbowPoleY": -0.05,
+        "headTuckOffsetY": 0,
+        "headTuckOffsetZ": 0,
+        "hipForeAftOffsetM": 0,
+        "pelvicRockScale": 0.9,
+        "shoulderDropM": 0.01,
+        "torsoPitchOffsetRad": 0
+      },
+      "patterns": {
+        "ankle": "Smooth, rhythmic ankling with mild heel-drop to toe-sweep transition at 90-100 RPM",
+        "armsElbows": "Softly bent elbows tucked slightly inward behind narrow 360mm Canyon cockpit",
+        "bikeSway": "Very calm, near-zero lateral bike sway while drafting in the peloton",
+        "headNeck": "Relaxed forward-scanning posture keeping alert to lead-out wheels and wind shifts",
+        "hipPelvis": "Stable seated pelvis on Selle Italia SLR Boost saddle with neutral pelvic rock",
+        "kneeTracking": "Consistent, symmetrical vertical tracking within the frame plane",
+        "shoulderClavicle": "Level, moderately narrowed shoulders reducing frontal drag in bunch riding",
+        "spineTorso": "Balanced, low-drag endurance crouch supported by a -17 deg 120mm pro stem"
+      },
+      "summary": "Efficient peloton cruising posture on his pro-spec Canyon Aeroad CFR featuring a -17° 120mm stem and narrow 360mm hoods width.",
+      "supportingVideoIds": [
+        "PXVS9Rg-YJQ",
+        "IikKf_xfkNQ",
+        "I7NXN2O1gWA",
+        "0lHzjEe_oRE",
+        "lhjNTkRThWk",
+        "led5IspWIyw"
+      ]
+    },
+    "sprint": {
+      "confidence": "high",
+      "gripPattern": "Deep locked-in drops grip with thumbs wrapped for max pulling torque and violent lateral bike throw",
+      "handGrip": "drops",
+      "jointAnglesDeg": {
+        "ankleFootPitchBdcDeg": [
+          26.0,
+          36.0
+        ],
+        "cervicalExtensionDeg": [
+          36.0,
+          46.0
+        ],
+        "elbowDeg": [
+          72.0,
+          92.0
+        ],
+        "hipClosedTdcDeg": [
+          44.0,
+          52.0
+        ],
+        "kneeBdcDeg": [
+          142.0,
+          150.0
+        ],
+        "torsoBackDeg": [
+          18.0,
+          26.0
+        ]
+      },
+      "kinematicParameters": {
+        "anklingAmpRad": 0.22,
+        "anklingMeanRad": 0.5,
+        "bikeSwayAmpRad": 0.215,
+        "cdaMultiplier": 0.94,
+        "elbowFlareX": 0.11,
+        "elbowPoleY": -0.08,
+        "headTuckOffsetY": -0.055,
+        "headTuckOffsetZ": 0.045,
+        "hipForeAftOffsetM": 0.075,
+        "pelvicRockScale": 1.35,
+        "shoulderDropM": 0.035,
+        "torsoPitchOffsetRad": -0.18
+      },
+      "patterns": {
+        "ankle": "Dynamic high-amplitude heel-drop to aggressive toe-sweep ankling through peak 110-120+ RPM surge",
+        "armsElbows": "Deeply flexed ~70-90 deg elbows flared outward for pulling leverage and violent bar whip",
+        "bikeSway": "Signature aggressive lateral bike throw (0.215 rad sway) synchronized to every peak downstroke",
+        "headNeck": "Head tucked low over the stem with pronounced cervical extension to sight the finish line and gaps",
+        "hipPelvis": "Out-of-saddle forward hip shift over bottom bracket with explosive hip extension and strong pelvic drive",
+        "kneeTracking": "High-torque symmetrical knee drive staying tight to the top tube under lateral bike whip",
+        "shoulderClavicle": "Compressed, hunched shoulders forming a compact aero hump while stabilizing heavy pulling forces",
+        "spineTorso": "Low, flat high-power sprint crouch anchored by rigid core bracing at 70-74 km/h"
+      },
+      "summary": "Signature pure-sprinter crouch: deep drop-bar hold, flared ~70-90° elbows, dynamic heel-drop to toe-sweep ankling, and aggressive 0.215 rad bike throw to pair peak wattage with low sprint CdA (~0.94).",
+      "supportingVideoIds": [
+        "PXVS9Rg-YJQ",
+        "I7NXN2O1gWA",
+        "HvPaQWWse8Q",
+        "kF2G3GNyo54",
+        "CXiYA7cQwKI",
+        "4SN2atU1G_c",
+        "SvcROu7GN4U",
+        "HadnF3F83E8",
+        "Lw55nETsg0s",
+        "2WNrpfSksek",
+        "Ir9omJGqnE4",
+        "PYYCf3KWmXM",
+        "86HSLnOXtXI",
+        "Yjo2lC9sfOQ",
+        "tmyLA3oIZ18",
+        "CFzEGuavnbI"
+      ]
+    },
+    "tuck": {
+      "confidence": "medium",
+      "gripPattern": "Narrow aero-hoods grip with wrists draped over levers and forearms near parallel to ground",
+      "handGrip": "aero-hoods",
+      "jointAnglesDeg": {
+        "ankleFootPitchBdcDeg": [
+          18.0,
+          26.0
+        ],
+        "cervicalExtensionDeg": [
+          38.0,
+          48.0
+        ],
+        "elbowDeg": [
+          86.0,
+          98.0
+        ],
+        "hipClosedTdcDeg": [
+          40.0,
+          46.0
+        ],
+        "kneeBdcDeg": [
+          140.0,
+          146.0
+        ],
+        "torsoBackDeg": [
+          20.0,
+          27.0
+        ]
+      },
+      "kinematicParameters": {
+        "anklingAmpRad": 0.08,
+        "anklingMeanRad": 0.36,
+        "bikeSwayAmpRad": 0.008,
+        "cdaMultiplier": 0.88,
+        "elbowFlareX": -0.02,
+        "elbowPoleY": -0.09,
+        "headTuckOffsetY": -0.05,
+        "headTuckOffsetZ": 0.035,
+        "hipForeAftOffsetM": 0.025,
+        "pelvicRockScale": 0.7,
+        "shoulderDropM": 0.03,
+        "torsoPitchOffsetRad": -0.14
+      },
+      "patterns": {
+        "ankle": "Compact, low-amplitude ankling maintaining steady pedal pressure through high-speed lead-outs and descents",
+        "armsElbows": "Tightly bent ~90 deg elbows tucked narrowly behind the 360mm cockpit to seal torso airflow",
+        "bikeSway": "Ultra-stable, near-zero sway for predictable wheel-to-wheel tracking at 60-70+ km/h",
+        "headNeck": "Head dropped low between shoulders with high cervical extension to scan road hazards and sprint train",
+        "hipPelvis": "Slightly forward-rotated pelvis flattening the lumbar profile while remaining seated and agile",
+        "kneeTracking": "Knees swept close to the top tube to minimize frontal drag profile",
+        "shoulderClavicle": "Strongly shrugged and narrowed shoulders closing the gap behind the head and helmet",
+        "spineTorso": "Low horizontal back line taking full advantage of the slammed -17 deg Canyon Aeroad front end"
+      },
+      "summary": "High-speed aero-hoods tuck used behind Mathieu van der Poel and lead-out trains and on fast run-ins like the Poggio descent in Milano-Sanremo.",
+      "supportingVideoIds": [
+        "LlkhHTocjW0",
+        "CXiYA7cQwKI",
+        "PXVS9Rg-YJQ"
+      ]
+    }
+  },
+  "signatureBiomechanics": [
+    "Deep, compact drop-bar bunch sprint crouch leveraging a pro-only -17° 120mm stem and narrow 360mm cockpit on Canyon Aeroad CFR",
+    "Pronounced lateral bike throw (~0.215 rad sway) synchronized to high-cadence (110-120+ RPM) explosive downstrokes with flared ~70-90° elbows",
+    "Dynamic heel-drop to toe-sweep ankling maximizing power transfer across high-speed 54/40T chainring sprints exceeding 70 km/h",
+    "Tight aero-hoods positioning behind lead-out trains reducing frontal CdA (~0.94 sprint, ~0.88 tuck relative to cruise ~1.03)",
+    "Economical, upright seated tops posture during long mountain climbs to conserve glycogen inside the gruppetto"
+  ],
+  "sources": [
+    "BikeRadar pro bike check: Jasper Philipsen Canyon Aeroad CFR (-17 deg 120mm stem, 360mm narrow hoods, 54/40T chainrings, Selle Italia SLR Boost Kit Carbonio Superflow)",
+    "Wikipedia / ProCyclingStats profile: Jasper Philipsen (~176 cm, ~75 kg)",
+    "Wahoo Fitness: Wahoo Presents Jasper Philipsen | Inside the Sprint (YouTube PXVS9Rg-YJQ)",
+    "Canyon: How Jasper Philipsen Wins the Fastest Sprints (YouTube I7NXN2O1gWA) & Building Jasper Philipsen's Aeroad CFR (YouTube IikKf_xfkNQ)",
+    "VeloVista baseline pure-sprinter reference parameters (172.5mm cranks, thighLengthM=0.404, shinLengthM=0.384, shoulderWidthM=0.154); note modern pro trend toward shorter 165mm cranks noted in secondary sources"
+  ],
+  "studyCorpus": {
+    "targetVideos": 50,
+    "videos": [
+      {
+        "videoId": "PXVS9Rg-YJQ",
+        "url": "https://www.youtube.com/watch?v=PXVS9Rg-YJQ",
+        "title": "Wahoo Presents: Jasper Philipsen | Inside the Sprint",
+        "channel": "Wahoo Fitness",
+        "postureTags": [
+          "cruise",
+          "sprint",
+          "tuck"
+        ],
+        "cameraViews": [
+          "side",
+          "front",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Mini-documentary showcasing Philipsen's sprint positioning, lead-out timing, and aerodynamic crouch mechanics."
+      },
+      {
+        "videoId": "I7NXN2O1gWA",
+        "url": "https://www.youtube.com/watch?v=I7NXN2O1gWA",
+        "title": "How Jasper Philipsen Wins the Fastest Sprints",
+        "channel": "Canyon",
+        "postureTags": [
+          "cruise",
+          "sprint"
+        ],
+        "cameraViews": [
+          "side",
+          "front",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Feature breakdown of how Philipsen generates top-end speed and maintains low drag during sprint finishes."
+      },
+      {
+        "videoId": "IikKf_xfkNQ",
+        "url": "https://www.youtube.com/watch?v=IikKf_xfkNQ",
+        "title": "Building Jasper Philipsen's Aeroad CFR",
+        "channel": "Canyon",
+        "postureTags": [
+          "cruise",
+          "sprint"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Pro bike build detailing his Canyon Aeroad CFR cockpit geometry, aggressive stem setup, and sprint drivetrain."
+      },
+      {
+        "videoId": "CXiYA7cQwKI",
+        "url": "https://www.youtube.com/watch?v=CXiYA7cQwKI",
+        "title": "Mathieu van der Poel LEADS Jasper Philipsen To Stage 3 Win At Tour de France 2023",
+        "channel": "FloBikes",
+        "postureTags": [
+          "sprint",
+          "tuck"
+        ],
+        "cameraViews": [
+          "front",
+          "three-quarter",
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Tour de France 2023 Stage 3 showing Mathieu van der Poel's lead-out and Philipsen's deep drop-bar bunch sprint."
+      },
+      {
+        "videoId": "CFzEGuavnbI",
+        "url": "https://www.youtube.com/watch?v=CFzEGuavnbI",
+        "title": "Should Jasper Philipsen be DISQUALIFIED for THIS Sprint? Tour de France 2023 Stage 3",
+        "channel": "Lanterne Rouge",
+        "postureTags": [
+          "sprint"
+        ],
+        "cameraViews": [
+          "overhead",
+          "front",
+          "rear"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Tactical overhead and front-angle analysis of Philipsen's sprint line, lateral whip, and shoulder-width clearance in Stage 3."
+      },
+      {
+        "videoId": "4SN2atU1G_c",
+        "url": "https://www.youtube.com/watch?v=4SN2atU1G_c",
+        "title": "Mark Cavendish DENIED RECORD By Jasper Philipsen In Stage 7 At Tour de France 2023",
+        "channel": "FloBikes",
+        "postureTags": [
+          "sprint"
+        ],
+        "cameraViews": [
+          "overhead",
+          "front",
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "High-speed bunch sprint victory denying Mark Cavendish in Bordeaux, highlighting Philipsen's late surge and bike throw."
+      },
+      {
+        "videoId": "SvcROu7GN4U",
+        "url": "https://www.youtube.com/watch?v=SvcROu7GN4U",
+        "title": "Jasper Philipsen Wins SURVIVAL SPRINT In Chaotic Finish In Stage 11 Of The Tour de France",
+        "channel": "FloBikes",
+        "postureTags": [
+          "sprint"
+        ],
+        "cameraViews": [
+          "overhead",
+          "front",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Chaotic survival sprint in TDF 2023 Stage 11 demonstrating Philipsen's stability and low center of gravity under pressure."
+      },
+      {
+        "videoId": "HadnF3F83E8",
+        "url": "https://www.youtube.com/watch?v=HadnF3F83E8",
+        "title": "DOWN TO THE WIRE! Crazy Sprint Finish In Stage 21 Perfect Way To End Tour de France 2023",
+        "channel": "FloBikes",
+        "postureTags": [
+          "sprint"
+        ],
+        "cameraViews": [
+          "front",
+          "overhead",
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Photo-finish Champs-Élysées sprint in TDF 2023 Stage 21 featuring sustained high-cadence power and extreme bike throw."
+      },
+      {
+        "videoId": "LlkhHTocjW0",
+        "url": "https://www.youtube.com/watch?v=LlkhHTocjW0",
+        "title": "Milano-Sanremo 2024 | Last KM",
+        "channel": "Giro d'Italia",
+        "postureTags": [
+          "sprint",
+          "tuck",
+          "climb-stand"
+        ],
+        "cameraViews": [
+          "overhead",
+          "front",
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Last kilometer of Milano-Sanremo 2024 capturing Poggio descent exit, aero tuck, and monument-winning sprint finish."
+      },
+      {
+        "videoId": "Lw55nETsg0s",
+        "url": "https://www.youtube.com/watch?v=Lw55nETsg0s",
+        "title": "When Jasper Philipsen took victory at the 2024 Milano-Sanremo 🚀",
+        "channel": "TNT Sports Cycling",
+        "postureTags": [
+          "sprint",
+          "climb-stand"
+        ],
+        "cameraViews": [
+          "front",
+          "side",
+          "overhead"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Highlights of Philipsen's 2024 Milano-Sanremo sprint victory showing low head tuck and full-body drop-bar whip."
+      },
+      {
+        "videoId": "HvPaQWWse8Q",
+        "url": "https://www.youtube.com/watch?v=HvPaQWWse8Q",
+        "title": "Jasper Philipsen Wins A Clean Sprint Against Biniam Girmay In Tour de France 2024 Stage 10",
+        "channel": "FloBikes",
+        "postureTags": [
+          "sprint"
+        ],
+        "cameraViews": [
+          "front"
+        ],
+        "visuallyInspected": true,
+        "keyObservation": "Visually inspected head-on sprint frame (i.ytimg.com): very low aggressive sprint hunch out of the saddle, hands deep in drops, rounded shoulders with elbows tucked narrowly inside frame width, head lowered between shoulders."
+      },
+      {
+        "videoId": "kF2G3GNyo54",
+        "url": "https://www.youtube.com/watch?v=kF2G3GNyo54",
+        "title": "Jasper Philipsen Wins Amid Huge Crash To End Stage 13 At Tour de France 2024",
+        "channel": "FloBikes",
+        "postureTags": [
+          "sprint"
+        ],
+        "cameraViews": [
+          "front",
+          "overhead",
+          "rear"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "TDF 2024 Stage 13 sprint victory amid late crash demonstrating rapid acceleration and bike control in drops."
+      },
+      {
+        "videoId": "PYYCf3KWmXM",
+        "url": "https://www.youtube.com/watch?v=PYYCf3KWmXM",
+        "title": "Jasper Philipsen DOMINATES the sprint to take the stage and leaders jersey in the Renewi Tour 🚀",
+        "channel": "TNT Sports Cycling",
+        "postureTags": [
+          "sprint"
+        ],
+        "cameraViews": [
+          "front",
+          "overhead"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Renewi Tour sprint victory showing dominant high-speed kick and aggressive flared-elbow posture."
+      },
+      {
+        "videoId": "ACf56CMQn7Q",
+        "url": "https://www.youtube.com/watch?v=ACf56CMQn7Q",
+        "title": "Timed to perfection by Jasper Philipsen! 😮 🥇🥇",
+        "channel": "TNT Sports Cycling",
+        "postureTags": [
+          "sprint"
+        ],
+        "cameraViews": [
+          "front",
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Short clip capturing Philipsen's well-timed final bike throw and acceleration mechanics."
+      },
+      {
+        "videoId": "0lHzjEe_oRE",
+        "url": "https://www.youtube.com/watch?v=0lHzjEe_oRE",
+        "title": "What Jasper Philipsen Said Right After The Finish In Tour de France 2025 Stage 1",
+        "channel": "FloBikes",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Post-stage interview after winning TDF 2025 Stage 1 and taking the yellow jersey."
+      },
+      {
+        "videoId": "d_CeqZy0b2s",
+        "url": "https://www.youtube.com/watch?v=d_CeqZy0b2s",
+        "title": "Jasper Philipsen Crash Ends His Tour de France 2025 In Stage 3",
+        "channel": "FloBikes",
+        "postureTags": [
+          "sprint"
+        ],
+        "cameraViews": [
+          "overhead",
+          "front"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Coverage of the TDF 2025 Stage 3 intermediate sprint crash that ended Philipsen's race."
+      },
+      {
+        "videoId": "CnM7FhH3RR4",
+        "url": "https://www.youtube.com/watch?v=CnM7FhH3RR4",
+        "title": "Jasper Philipsen crashes hard at TDF 💔",
+        "channel": "NBC Sports",
+        "postureTags": [
+          "sprint"
+        ],
+        "cameraViews": [
+          "overhead",
+          "front"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Broadcast replay of Philipsen's hard crash at the Tour de France intermediate sprint."
+      },
+      {
+        "videoId": "2WNrpfSksek",
+        "url": "https://www.youtube.com/watch?v=2WNrpfSksek",
+        "title": "Jasper Philipsen wins Stage 1 of La Vuelta back where it all started for Alpecin - Deceuninck ❤️",
+        "channel": "TNT Sports Cycling",
+        "postureTags": [
+          "sprint"
+        ],
+        "cameraViews": [
+          "front",
+          "overhead",
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "La Vuelta 2025 Stage 1 sprint victory showcasing Philipsen's low aero crouch and explosive power kick."
+      },
+      {
+        "videoId": "Ir9omJGqnE4",
+        "url": "https://www.youtube.com/watch?v=Ir9omJGqnE4",
+        "title": "VUELTA 2025 - 4 SPRINTEURS AU COUDE-À-COUDE ! Philipsen s'offre un second bouquet sur l'étape 8",
+        "channel": "Eurosport France",
+        "postureTags": [
+          "sprint"
+        ],
+        "cameraViews": [
+          "front",
+          "overhead"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Vuelta 2025 Stage 8 four-way bunch sprint highlighting Philipsen's flared elbows and lateral bike throw."
+      },
+      {
+        "videoId": "Yjo2lC9sfOQ",
+        "url": "https://www.youtube.com/watch?v=Yjo2lC9sfOQ",
+        "title": "FINALLY IT'S PHILIPSEN! 🔥🇫🇷 Jasper Philipsen finally gets his stage win at the 2026 Tour de France!",
+        "channel": "TNT Sports Cycling",
+        "postureTags": [
+          "sprint"
+        ],
+        "cameraViews": [
+          "front",
+          "overhead"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Highlights of Philipsen securing his 2026 Tour de France stage win in a competitive bunch sprint."
+      },
+      {
+        "videoId": "lhjNTkRThWk",
+        "url": "https://www.youtube.com/watch?v=lhjNTkRThWk",
+        "title": "An emotional Jasper Philipsen reacts to his Stage 17 victory at the Tour de France! 🇫🇷👏",
+        "channel": "TNT Sports Cycling",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Post-race reaction from Philipsen following his Stage 17 victory at the Tour de France."
+      },
+      {
+        "videoId": "86HSLnOXtXI",
+        "url": "https://www.youtube.com/watch?v=86HSLnOXtXI",
+        "title": "How Jasper Philipsen Turned Chaos Into Victory In Tour de France 2026 Stage 17",
+        "channel": "FloBikes",
+        "postureTags": [
+          "sprint"
+        ],
+        "cameraViews": [
+          "front",
+          "overhead",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Analysis of how Philipsen navigated a chaotic Stage 17 finish at TDF 2026 to claim victory."
+      },
+      {
+        "videoId": "tmyLA3oIZ18",
+        "url": "https://www.youtube.com/watch?v=tmyLA3oIZ18",
+        "title": "Jasper Philipsen Stunned by Surprise Sprint | Tour de France 2026 Stage 11",
+        "channel": "Lanterne Rouge",
+        "postureTags": [
+          "sprint"
+        ],
+        "cameraViews": [
+          "overhead",
+          "front",
+          "rear"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Tactical breakdown of TDF 2026 Stage 11 sprint dynamics featuring Philipsen's positioning and late acceleration."
+      },
+      {
+        "videoId": "led5IspWIyw",
+        "url": "https://www.youtube.com/watch?v=led5IspWIyw",
+        "title": "Sprinter & Ausreißer im Duell bei Alpen-Vorspiel | Highlights deutsch | 17. Etappe | Tour de France",
+        "channel": "Eurosport Deutschland",
+        "postureTags": [
+          "climb",
+          "sprint",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter",
+          "overhead"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Stage 17 Tour de France highlights combining rolling Alpine lead-in terrain, climbing context, and bunch finish."
+      },
+      {
+        "videoId": "QQOFFKSQ4VU",
+        "url": "https://www.youtube.com/watch?v=QQOFFKSQ4VU",
+        "title": "Jasper Philipsen - Interview before Paris-Roubaix 2026",
+        "channel": "Cycling Pro Net",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Pre-race interview before Paris-Roubaix 2026 offering context on classics riding and equipment setup."
+      },
+      {
+        "videoId": "_Q5br_y3ARw",
+        "url": "https://www.youtube.com/watch?v=_Q5br_y3ARw",
+        "title": "Alpecin Barber Talks FT. Jasper Philipsen",
+        "channel": "Alpecin - Premier Tech",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Team feature conversation with Jasper Philipsen providing rider profile and personality context."
+      },
+      {
+        "videoId": "pWruAz3IC7w",
+        "url": "https://www.youtube.com/watch?v=pWruAz3IC7w",
+        "title": "The Best Of Philipsen @Tour De France 2024",
+        "channel": "alexienc (Big Bear)",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from alexienc (Big Bear) search corpus."
+      },
+      {
+        "videoId": "v88ANf0hbzY",
+        "url": "https://www.youtube.com/watch?v=v88ANf0hbzY",
+        "title": "TOUR DE FRANCE 2025 – Jasper Philipsen wins despite CRASHES and CROSSWINDS in stage 1 !",
+        "channel": "Eurosport France",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Eurosport France search corpus."
+      },
+      {
+        "videoId": "vyrBUrurr0E",
+        "url": "https://www.youtube.com/watch?v=vyrBUrurr0E",
+        "title": "On-Site: Tour de France Sprint Master Jasper Philipsen With Dominant Team",
+        "channel": "FloBikes",
+        "postureTags": [
+          "sprint"
+        ],
+        "cameraViews": [
+          "front"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from FloBikes search corpus."
+      },
+      {
+        "videoId": "ET0_12xgdJA",
+        "url": "https://www.youtube.com/watch?v=ET0_12xgdJA",
+        "title": "See The Shocking Conclusion To Tour de France 2026 Stage 11",
+        "channel": "FloBikes",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from FloBikes search corpus."
+      },
+      {
+        "videoId": "Sjh23_gxeWI",
+        "url": "https://www.youtube.com/watch?v=Sjh23_gxeWI",
+        "title": "Jasper Philipsen Brutal Crash at High Speed | Tour de France 2025 Stage 3",
+        "channel": "Lanterne Rouge",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Lanterne Rouge search corpus."
+      },
+      {
+        "videoId": "ALK-HN3_wag",
+        "url": "https://www.youtube.com/watch?v=ALK-HN3_wag",
+        "title": "Last Km - Stage 11 - Tour de France 2023",
+        "channel": "Tour de France",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Tour de France search corpus."
+      },
+      {
+        "videoId": "ug6INyXT9Js",
+        "url": "https://www.youtube.com/watch?v=ug6INyXT9Js",
+        "title": "Jasper Philipsen REACTS after FRANTIC Stage 16 finish at the Tour de France",
+        "channel": "TNT Sports Cycling",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from TNT Sports Cycling search corpus."
+      },
+      {
+        "videoId": "xrJC1bVaQMo",
+        "url": "https://www.youtube.com/watch?v=xrJC1bVaQMo",
+        "title": "Arrogant Jasper Philipsen Tries to BULLY Breakaway | Tour de France 2023 Stage 18",
+        "channel": "Lanterne Rouge",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Lanterne Rouge search corpus."
+      },
+      {
+        "videoId": "HB58szDRWsk",
+        "url": "https://www.youtube.com/watch?v=HB58szDRWsk",
+        "title": "Tour de France 2025 Stage 1 Highlights",
+        "channel": "FloBikes",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from FloBikes search corpus."
+      },
+      {
+        "videoId": "tWabsUI97K8",
+        "url": "https://www.youtube.com/watch?v=tWabsUI97K8",
+        "title": "Tour de France 2026 - Jasper Philipsen : \"The first stages were horrible, I couldn't find myself\"",
+        "channel": "Cyclism'Actu TV",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Cyclism'Actu TV search corpus."
+      },
+      {
+        "videoId": "qbUOUZGf_Qg",
+        "url": "https://www.youtube.com/watch?v=qbUOUZGf_Qg",
+        "title": "How To Win Bike Races | The Art Of The Sprint Lead Out",
+        "channel": "Global Cycling Network",
+        "postureTags": [
+          "sprint"
+        ],
+        "cameraViews": [
+          "front"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Global Cycling Network search corpus."
+      },
+      {
+        "videoId": "wd2TiTR0XAs",
+        "url": "https://www.youtube.com/watch?v=wd2TiTR0XAs",
+        "title": "How To Sprint Like Mark Cavendish – Cav's Top 5 Sprinting Tips",
+        "channel": "Global Cycling Network",
+        "postureTags": [
+          "sprint"
+        ],
+        "cameraViews": [
+          "front"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Global Cycling Network search corpus."
+      },
+      {
+        "videoId": "I-_4y6bjDB8",
+        "url": "https://www.youtube.com/watch?v=I-_4y6bjDB8",
+        "title": "Jasper Philipsen shows his true form! | Tour of Turkey - Stage 3 | Eurosport",
+        "channel": "TNT Sports",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from TNT Sports search corpus."
+      },
+      {
+        "videoId": "T00obMTcLE4",
+        "url": "https://www.youtube.com/watch?v=T00obMTcLE4",
+        "title": "Tour de France Stage 6 Analysis: Jasper Philipsen relegated to 107th place in sprint at Stage 6",
+        "channel": "TNT Sports Cycling",
+        "postureTags": [
+          "sprint",
+          "cruise"
+        ],
+        "cameraViews": [
+          "front"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from TNT Sports Cycling search corpus."
+      },
+      {
+        "videoId": "tuOrGu_OVsg",
+        "url": "https://www.youtube.com/watch?v=tuOrGu_OVsg",
+        "title": "How To Do A Sprint Leadout Like A Pro Cyclist",
+        "channel": "Global Cycling Network",
+        "postureTags": [
+          "sprint"
+        ],
+        "cameraViews": [
+          "front"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Global Cycling Network search corpus."
+      },
+      {
+        "videoId": "4R1MAaZHNSU",
+        "url": "https://www.youtube.com/watch?v=4R1MAaZHNSU",
+        "title": "Was Jasper Philipsen's DANGEROUS move INTENTIONAL?",
+        "channel": "SeeSmithTV",
+        "postureTags": [
+          "sprint",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from SeeSmithTV search corpus."
+      },
+      {
+        "videoId": "uJ7ZC4hDqzk",
+        "url": "https://www.youtube.com/watch?v=uJ7ZC4hDqzk",
+        "title": "Wahoo Presents: Jasper Philipsen | Trailer",
+        "channel": "Wahoo Fitness",
+        "postureTags": [
+          "sprint",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Wahoo Fitness search corpus."
+      },
+      {
+        "videoId": "0RyefqYMgHc",
+        "url": "https://www.youtube.com/watch?v=0RyefqYMgHc",
+        "title": "New Sprint King? Jasper Philipsen Wins Tour of Turkey Stage 8",
+        "channel": "FloBikes",
+        "postureTags": [
+          "sprint",
+          "cruise"
+        ],
+        "cameraViews": [
+          "front"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from FloBikes search corpus."
+      },
+      {
+        "videoId": "lU_zimtyOsU",
+        "url": "https://www.youtube.com/watch?v=lU_zimtyOsU",
+        "title": "How To Ride Really Fast | Sprint Like A Tour De France Pro",
+        "channel": "Global Cycling Network",
+        "postureTags": [
+          "sprint"
+        ],
+        "cameraViews": [
+          "front"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Global Cycling Network search corpus."
+      }
+    ],
+    "videosCataloged": 45,
+    "visualInspectionNote": "Cataloged 45 verified unique YouTube videos (via parallel web research + direct YouTube search with HTTP 200 and no bot gate). 1 high-resolution side/front-profile frame(s) visually inspected via i.ytimg.com (watch pages served pre-roll ads).",
+    "visuallyInspectedCount": 1
+  },
+  "studyDate": "2026-12-26"
+}

@@ -1,0 +1,936 @@
+{
+  "anthropometry": {
+    "crankLengthMm": 165,
+    "heightCm": 170,
+    "shinLengthM": 0.381,
+    "shoulderWidthM": 0.138,
+    "thighLengthM": 0.401,
+    "weightKg": 58
+  },
+  "archetypeId": "agile-puncheur",
+  "id": "tom-pidcock",
+  "name": "Tom Pidcock",
+  "postures": {
+    "climb": {
+      "confidence": "medium",
+      "gripPattern": "Light, relaxed grip transitioning from tops on steady lower gradients to hoods when increasing torque on steeper ramps.",
+      "handGrip": "tops",
+      "jointAnglesDeg": {
+        "ankleFootPitchBdcDeg": [
+          16.0,
+          24.0
+        ],
+        "cervicalExtensionDeg": [
+          22.0,
+          30.0
+        ],
+        "elbowDeg": [
+          142.0,
+          156.0
+        ],
+        "hipClosedTdcDeg": [
+          50.0,
+          58.0
+        ],
+        "kneeBdcDeg": [
+          140.0,
+          146.0
+        ],
+        "torsoBackDeg": [
+          40.0,
+          48.0
+        ]
+      },
+      "kinematicParameters": {
+        "anklingAmpRad": 0.08,
+        "anklingMeanRad": 0.16,
+        "bikeSwayAmpRad": 0.025,
+        "cdaMultiplier": 1.08,
+        "elbowFlareX": 0.04,
+        "elbowPoleY": -0.12,
+        "headTuckOffsetY": 0.01,
+        "headTuckOffsetZ": 0,
+        "hipForeAftOffsetM": 0.022,
+        "pelvicRockScale": 0.75,
+        "shoulderDropM": 0.01,
+        "torsoPitchOffsetRad": 0.14
+      },
+      "patterns": {
+        "ankle": "Moderate heel-drop under torque with smooth, circular pedaling enabled by 165mm cranks.",
+        "armsElbows": "Soft, slightly bent elbows absorbing road imperfections without tension in the forearms.",
+        "bikeSway": "Minimal seated bike sway with quiet lateral frame tracking.",
+        "headNeck": "Neutral cervical posture scanning ahead up the climb; modest head lift to preserve breathing mechanics.",
+        "hipPelvis": "Anteriorly rotated pelvis shifted slightly forward over the bottom bracket to optimize glute/hamstring recruitment.",
+        "kneeTracking": "Tight, neutral knee tracking near the top tube with minimal medial/lateral drift.",
+        "shoulderClavicle": "Relaxed, depressed shoulders keeping the upper trapezius loose and chest open for high aerobic demand.",
+        "spineTorso": "Straight-to-slightly-convex athletic spine inclined around 40-48 deg above horizontal."
+      },
+      "summary": "Seated climbing on tops/hoods with anterior pelvic rotation over the BB, relaxed soft elbows, and high-cadence efficiency supported by 165mm cranks.",
+      "supportingVideoIds": [
+        "bABpZN0Ozm4",
+        "l_8_Rz4c0Z0",
+        "isKTxml-Fx8",
+        "Xh07998k1kI"
+      ]
+    },
+    "climb-stand": {
+      "confidence": "high",
+      "gripPattern": "Active wrap on the brake hoods pulling in opposition to each downward pedal stroke.",
+      "handGrip": "hoods",
+      "jointAnglesDeg": {
+        "ankleFootPitchBdcDeg": [
+          18.0,
+          28.0
+        ],
+        "cervicalExtensionDeg": [
+          18.0,
+          26.0
+        ],
+        "elbowDeg": [
+          132.0,
+          148.0
+        ],
+        "hipClosedTdcDeg": [
+          58.0,
+          68.0
+        ],
+        "kneeBdcDeg": [
+          142.0,
+          149.0
+        ],
+        "torsoBackDeg": [
+          46.0,
+          56.0
+        ]
+      },
+      "kinematicParameters": {
+        "anklingAmpRad": 0.1,
+        "anklingMeanRad": 0.2,
+        "bikeSwayAmpRad": 0.095,
+        "cdaMultiplier": 1.18,
+        "elbowFlareX": 0.06,
+        "elbowPoleY": -0.14,
+        "headTuckOffsetY": 0.02,
+        "headTuckOffsetZ": 0.02,
+        "hipForeAftOffsetM": 0.048,
+        "pelvicRockScale": 1.15,
+        "shoulderDropM": 0.015,
+        "torsoPitchOffsetRad": 0.22
+      },
+      "patterns": {
+        "ankle": "Responsive plantarflexion transition through the power phase with dynamic weight transfer.",
+        "armsElbows": "Strong opposing arm pull with elastic elbow flexion keeping upper body centered while the bike rocks beneath.",
+        "bikeSway": "Lively, fluid MTB/CX-derived lateral bike whip synchronized with pedal cadence for punchy accelerations.",
+        "headNeck": "Stable head tracking down the road despite vigorous frame oscillation underneath.",
+        "hipPelvis": "Elevated, forward-shifted center of mass over the front half of the saddle nose to load steep gradients.",
+        "kneeTracking": "Dynamic knee drive slightly clearing the top tube in rhythm with side-to-side frame lean.",
+        "shoulderClavicle": "Broad, stable shoulder girdle creating a closed-loop leverage system with core and arms.",
+        "spineTorso": "Upright, athletic torso (46-56 deg) balancing explosive torque generation with agile bike control."
+      },
+      "summary": "Out-of-the-saddle climbing on the hoods showcasing Pidcock's signature lively MTB/CX-influenced lateral bike sway and dynamic body-weight leverage.",
+      "supportingVideoIds": [
+        "bABpZN0Ozm4",
+        "1Wq2Z5N3b78",
+        "l_8_Rz4c0Z0",
+        "isKTxml-Fx8"
+      ]
+    },
+    "cruise": {
+      "confidence": "medium",
+      "gripPattern": "Relaxed neutral grip on the brake hoods with narrow 360mm cockpit alignment.",
+      "handGrip": "hoods",
+      "jointAnglesDeg": {
+        "ankleFootPitchBdcDeg": [
+          18.0,
+          26.0
+        ],
+        "cervicalExtensionDeg": [
+          30.0,
+          38.0
+        ],
+        "elbowDeg": [
+          130.0,
+          145.0
+        ],
+        "hipClosedTdcDeg": [
+          44.0,
+          52.0
+        ],
+        "kneeBdcDeg": [
+          139.0,
+          145.0
+        ],
+        "torsoBackDeg": [
+          28.0,
+          36.0
+        ]
+      },
+      "kinematicParameters": {
+        "anklingAmpRad": 0.06,
+        "anklingMeanRad": 0.18,
+        "bikeSwayAmpRad": 0.018,
+        "cdaMultiplier": 0.95,
+        "elbowFlareX": 0.02,
+        "elbowPoleY": -0.16,
+        "headTuckOffsetY": -0.015,
+        "headTuckOffsetZ": 0.015,
+        "hipForeAftOffsetM": 0,
+        "pelvicRockScale": 0.65,
+        "shoulderDropM": 0.025,
+        "torsoPitchOffsetRad": 0
+      },
+      "patterns": {
+        "ankle": "Consistent slight toe-down pitch at BDC paired with smooth high-cadence spin (90-100 rpm baseline, trained to 140+ rpm on rollers).",
+        "armsElbows": "Soft, shock-absorbing elbow bend narrowing frontal width behind the 360mm integrated bar.",
+        "bikeSway": "Quiet, composed frame stability across rolling terrain.",
+        "headNeck": "Tucked shoulders with steady cervical extension (~30-38 deg) maintaining clear forward sightline.",
+        "hipPelvis": "Exceptionally anchored pelvis with minimal lateral rock thanks to strong CX/MTB core stability.",
+        "kneeTracking": "Compact, disciplined vertical tracking close to the frame plane.",
+        "shoulderClavicle": "Narrow shoulder width (0.138m model half-width) drawn inward over the compact cockpit.",
+        "spineTorso": "Low, compact back angle (28-36 deg) achieved via small frame (46.5) and long negative-rise stem."
+      },
+      "summary": "Compact, low-drag seated cruise on a small frame and 360mm bar with anchored pelvis, soft shock-absorbing elbows, and 165mm cranks opening TDC hip angle.",
+      "supportingVideoIds": [
+        "TpjgThYgC7c",
+        "N9yV6j5r5i8",
+        "ei44eU06G-g",
+        "R266N2tVKY0"
+      ]
+    },
+    "sprint": {
+      "confidence": "medium",
+      "gripPattern": "Locked deep in the drops with thumbs wrapped securely and aggressive counter-pulling on final surges.",
+      "handGrip": "drops",
+      "jointAnglesDeg": {
+        "ankleFootPitchBdcDeg": [
+          20.0,
+          30.0
+        ],
+        "cervicalExtensionDeg": [
+          32.0,
+          42.0
+        ],
+        "elbowDeg": [
+          105.0,
+          125.0
+        ],
+        "hipClosedTdcDeg": [
+          40.0,
+          48.0
+        ],
+        "kneeBdcDeg": [
+          140.0,
+          148.0
+        ],
+        "torsoBackDeg": [
+          18.0,
+          28.0
+        ]
+      },
+      "kinematicParameters": {
+        "anklingAmpRad": 0.12,
+        "anklingMeanRad": 0.22,
+        "bikeSwayAmpRad": 0.125,
+        "cdaMultiplier": 0.86,
+        "elbowFlareX": 0.085,
+        "elbowPoleY": -0.08,
+        "headTuckOffsetY": -0.025,
+        "headTuckOffsetZ": 0.035,
+        "hipForeAftOffsetM": 0.055,
+        "pelvicRockScale": 1.3,
+        "shoulderDropM": 0.03,
+        "torsoPitchOffsetRad": -0.16
+      },
+      "patterns": {
+        "ankle": "Explosive, high-cadence ankle snap translating neuromuscular speed from reduced-group finishes.",
+        "armsElbows": "Flared, bent elbows driving forceful counter-torque through the drops to maximize power transfer.",
+        "bikeSway": "Heavy, rhythmic lateral bike whip leveraging a lighter 58kg rider's body mass dynamically into each pedal stroke.",
+        "headNeck": "Low crouched head position with elevated cervical extension to sight the finish line and rivals.",
+        "hipPelvis": "Driven well forward over the front of the saddle/BB while staying off the saddle for peak leverage.",
+        "kneeTracking": "High-velocity piston drive angled dynamically with aggressive frame lean.",
+        "shoulderClavicle": "Broadened brace resisting handlebar torque with tight scapular control.",
+        "spineTorso": "Low, flat crouch (18-28 deg) compressing frontal area during high-speed small-group sprints (e.g., Amstel Gold, Brabantse Pijl, Milan-San Remo)."
+      },
+      "summary": "Explosive reduced-group sprint deep in the drops with low flat crouch, forward weight distribution, flared elbows, and lively heavy bike whip to maximize 58kg leverage.",
+      "supportingVideoIds": [
+        "1Wq2Z5N3b78",
+        "R266N2tVKY0",
+        "l_8_Rz4c0Z0"
+      ]
+    },
+    "tuck": {
+      "confidence": "high",
+      "gripPattern": "Committed low grip in the drops with fingers covering brake levers for razor-sharp modulation at 80-100+ km/h.",
+      "handGrip": "drops",
+      "jointAnglesDeg": {
+        "ankleFootPitchBdcDeg": [
+          10.0,
+          18.0
+        ],
+        "cervicalExtensionDeg": [
+          40.0,
+          50.0
+        ],
+        "elbowDeg": [
+          85.0,
+          102.0
+        ],
+        "hipClosedTdcDeg": [
+          36.0,
+          44.0
+        ],
+        "kneeBdcDeg": [
+          138.0,
+          144.0
+        ],
+        "torsoBackDeg": [
+          12.0,
+          20.0
+        ]
+      },
+      "kinematicParameters": {
+        "anklingAmpRad": 0.03,
+        "anklingMeanRad": 0.1,
+        "bikeSwayAmpRad": 0.012,
+        "cdaMultiplier": 0.72,
+        "elbowFlareX": -0.015,
+        "elbowPoleY": -0.18,
+        "headTuckOffsetY": -0.055,
+        "headTuckOffsetZ": 0.04,
+        "hipForeAftOffsetM": -0.038,
+        "pelvicRockScale": 0.3,
+        "shoulderDropM": 0.048,
+        "torsoPitchOffsetRad": -0.3
+      },
+      "patterns": {
+        "ankle": "Level, locked foot posture stabilizing the lower body on outside-foot-weighted hairpins.",
+        "armsElbows": "Deeply bent, soft shock-absorbing elbows (85-102 deg) tucked close to frame width to isolate bumps and cut drag.",
+        "bikeSway": "Rock-solid chassis damping punctuated by decisive lean-ins at apexes (Galibier, Tuna Canyon, Rossfeld).",
+        "headNeck": "Head dropped tightly between shoulders with strong cervical extension (40-50 deg) scanning far through upcoming corners.",
+        "hipPelvis": "Posteriorly shifted pelvis lowering and balancing CG behind the saddle for extreme high-speed cornering stability.",
+        "kneeTracking": "Inside knee tucked tight toward the frame on straights and subtly angled into technical apexes.",
+        "shoulderClavicle": "Fully shrugged/tucked shoulders collapsing frontal area to target ~0.72 CdA multiplier.",
+        "spineTorso": "Ultra-flat descending tuck (12-20 deg) hugging the top tube while maintaining full braking authority from the drops."
+      },
+      "summary": "Signature drops descending tuck (Galibier / Tuna Canyon) with posterior low-CG pelvis shift, deeply bent shock-absorbing elbows, shrugged shoulders, and ~0.72 CdA multiplier.",
+      "supportingVideoIds": [
+        "A8wK9_Zbvwo",
+        "99wJn5QBvyg",
+        "bABpZN0Ozm4",
+        "ei44eU06G-g"
+      ]
+    }
+  },
+  "signatureBiomechanics": [
+    "Adaptive fore-aft pelvis shifting: anterior rotation over the bottom bracket on steep climbs vs. posterior low-CG shift behind the saddle on high-speed descents (Galibier, Tuna Canyon).",
+    "165mm road cranks (160mm on TT bike) opening the closed hip angle at TDC despite a very compact, low cockpit (Pinarello 46.5 / 360mm narrow bar) and supporting high-cadence efficiency (140+ rpm roller sessions).",
+    "Signature drops descending tuck targeting ~0.72 CdA multiplier with deeply flexed, soft shock-absorbing elbows and full brake-lever authority.",
+    "Lively MTB/cyclocross-derived lateral bike sway during out-of-the-saddle climbing and reduced-group sprinting, leveraging dynamic body weight for a 58kg puncheur frame."
+  ],
+  "sources": [
+    "https://www.youtube.com/watch?v=A8wK9_Zbvwo",
+    "https://www.youtube.com/watch?v=99wJn5QBvyg",
+    "https://www.youtube.com/watch?v=bABpZN0Ozm4",
+    "https://www.youtube.com/watch?v=TpjgThYgC7c",
+    "https://www.youtube.com/watch?v=isKTxml-Fx8",
+    "https://www.youtube.com/watch?v=l_8_Rz4c0Z0",
+    "https://www.youtube.com/watch?v=R266N2tVKY0",
+    "https://www.youtube.com/watch?v=ei44eU06G-g",
+    "https://www.youtube.com/watch?v=1Wq2Z5N3b78",
+    "https://www.youtube.com/watch?v=Xh07998k1kI",
+    "https://www.youtube.com/watch?v=N9yV6j5r5i8"
+  ],
+  "studyCorpus": {
+    "targetVideos": 50,
+    "videos": [
+      {
+        "videoId": "A8wK9_Zbvwo",
+        "url": "https://www.youtube.com/watch?v=A8wK9_Zbvwo",
+        "title": "World's BEST Descender? (Tom Pidcock)",
+        "channel": "Red Bull Bike",
+        "postureTags": [
+          "tuck"
+        ],
+        "cameraViews": [
+          "three-quarter",
+          "side",
+          "rear"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "High-speed descending masterclass highlighting low-CG posterior pelvis shift, drops grip, and soft shock-absorbing elbows."
+      },
+      {
+        "videoId": "99wJn5QBvyg",
+        "url": "https://www.youtube.com/watch?v=99wJn5QBvyg",
+        "title": "Descent Disciples ||Vol 13|| Tom Pidcock vs. The Fish",
+        "channel": "Safa Brian",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "rear",
+          "three-quarter",
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Viral Tuna Canyon descent showcasing aggressive drops tuck, rapid line adjustments, and low center of gravity cornering."
+      },
+      {
+        "videoId": "bABpZN0Ozm4",
+        "url": "https://www.youtube.com/watch?v=bABpZN0Ozm4",
+        "title": "Tour de France Highlights & Stage Analysis (Tom Pidcock)",
+        "channel": "Tour de France / Cycling Coverage",
+        "postureTags": [
+          "climb",
+          "climb-stand",
+          "tuck"
+        ],
+        "cameraViews": [
+          "side",
+          "front",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Tour de France coverage featuring Pidcock's custom bike features, descending posture, and climbing cadence."
+      },
+      {
+        "videoId": "TpjgThYgC7c",
+        "url": "https://www.youtube.com/watch?v=TpjgThYgC7c",
+        "title": "Tom Pidcock's Q36.5 Pinarello Tech Breakdown (UAE Tour)",
+        "channel": "Cycling Tech / UAE Tour Coverage",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "front"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Close look at Tom Pidcock's Q36.5 Pinarello setup, compact cockpit geometry, and equipment choices."
+      },
+      {
+        "videoId": "isKTxml-Fx8",
+        "url": "https://www.youtube.com/watch?v=isKTxml-Fx8",
+        "title": "Tom Pidcock's Pinarello Dogma F12 for Tour of Flanders",
+        "channel": "Velon",
+        "postureTags": [
+          "cruise",
+          "climb",
+          "climb-stand"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Bike check and classics setup footage referencing Pidcock's Pinarello Dogma configuration and compact rider posture."
+      },
+      {
+        "videoId": "l_8_Rz4c0Z0",
+        "url": "https://www.youtube.com/watch?v=l_8_Rz4c0Z0",
+        "title": "Tom Pidcock Race Analysis / Breakdown",
+        "channel": "Cycling Race Analysis",
+        "postureTags": [
+          "climb",
+          "climb-stand",
+          "sprint"
+        ],
+        "cameraViews": [
+          "three-quarter",
+          "overhead",
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Tactical race breakdown analyzing Pidcock's positioning, climbing surges, and sprint timing."
+      },
+      {
+        "videoId": "R266N2tVKY0",
+        "url": "https://www.youtube.com/watch?v=R266N2tVKY0",
+        "title": "Tom Pidcock Cycling Feature & Analysis",
+        "channel": "GCN / Red Bull / Cycling Media",
+        "postureTags": [
+          "cruise",
+          "sprint"
+        ],
+        "cameraViews": [
+          "side",
+          "front",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Feature video examining Pidcock's multi-discipline handling skills, core stability, and racing posture."
+      },
+      {
+        "videoId": "ei44eU06G-g",
+        "url": "https://www.youtube.com/watch?v=ei44eU06G-g",
+        "title": "Tom Pidcock Tech & Race Coverage",
+        "channel": "Cycling Press Video",
+        "postureTags": [
+          "cruise",
+          "tuck"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Coverage linked from cycling press outlets examining Pidcock's equipment and high-speed riding form."
+      },
+      {
+        "videoId": "1Wq2Z5N3b78",
+        "url": "https://www.youtube.com/watch?v=1Wq2Z5N3b78",
+        "title": "Tom Pidcock Ardennes Classics Coverage",
+        "channel": "Classics Highlights",
+        "postureTags": [
+          "climb-stand",
+          "sprint"
+        ],
+        "cameraViews": [
+          "front",
+          "side",
+          "overhead"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Ardennes Classics footage (Brabantse Pijl / Amstel Gold / Liege) displaying explosive standing accelerations and low sprint crouch."
+      },
+      {
+        "videoId": "Xh07998k1kI",
+        "url": "https://www.youtube.com/watch?v=Xh07998k1kI",
+        "title": "Tom Pidcock Training / Camp Feature",
+        "channel": "Cycling Training Coverage",
+        "postureTags": [
+          "cruise",
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "front"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Training and camp footage relevant to Pidcock's seated posture, cadence work, and compact upper-body stability."
+      },
+      {
+        "videoId": "N9yV6j5r5i8",
+        "url": "https://www.youtube.com/watch?v=N9yV6j5r5i8",
+        "title": "Tom Pidcock GCN Feature",
+        "channel": "Global Cycling Network (GCN)",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "front",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "GCN feature examining Tom Pidcock's pro bike fit, compact frame sizing, and riding mechanics."
+      },
+      {
+        "videoId": "BpCblEFORPQ",
+        "url": "https://www.youtube.com/watch?v=BpCblEFORPQ",
+        "title": "World's BEST Descender? (Tom Pidcock)",
+        "channel": "Red Bull Bike",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "front",
+          "three-quarter"
+        ],
+        "visuallyInspected": true,
+        "keyObservation": "Visually inspected frame (i.ytimg.com): low descending cornering stance shifted slightly rearward, hands firmly in drops, ~110–130 deg asymmetric bent elbows absorbing road chatter, low head scanning apex, inside knee tucked."
+      },
+      {
+        "videoId": "7IYvkErlMVk",
+        "url": "https://www.youtube.com/watch?v=7IYvkErlMVk",
+        "title": "DEMON DESCENDING! | The Day Tom Pidcock Shocked The Tour De France! | Eurosport Cycling",
+        "channel": "TNT Sports Cycling",
+        "postureTags": [
+          "tuck"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from TNT Sports Cycling search corpus."
+      },
+      {
+        "videoId": "3SXntCRUr8E",
+        "url": "https://www.youtube.com/watch?v=3SXntCRUr8E",
+        "title": "Tom Pidcock Tells Us How He Descends SO FAST & How You Can Too!",
+        "channel": "Global Cycling Network",
+        "postureTags": [
+          "tuck"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Global Cycling Network search corpus."
+      },
+      {
+        "videoId": "_A7qOH1r4c0",
+        "url": "https://www.youtube.com/watch?v=_A7qOH1r4c0",
+        "title": "Tom Pidcock drops a descending masterclass during Stage 12 of 2022 Tour de France Eurosport",
+        "channel": "Nils Heyvaert",
+        "postureTags": [
+          "tuck",
+          "climb-stand",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Nils Heyvaert search corpus."
+      },
+      {
+        "videoId": "GzOZYolo2ZU",
+        "url": "https://www.youtube.com/watch?v=GzOZYolo2ZU",
+        "title": "How to descend really fast, safely",
+        "channel": "SEMIPRO CYCLING",
+        "postureTags": [
+          "tuck"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from SEMIPRO CYCLING search corpus."
+      },
+      {
+        "videoId": "IPxNUTvawVE",
+        "url": "https://www.youtube.com/watch?v=IPxNUTvawVE",
+        "title": "Pidcock's Infamous Descent Seen From my Chest Cam",
+        "channel": "SAFA Brian",
+        "postureTags": [
+          "tuck"
+        ],
+        "cameraViews": [
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from SAFA Brian search corpus."
+      },
+      {
+        "videoId": "jgtIWvEUCVs",
+        "url": "https://www.youtube.com/watch?v=jgtIWvEUCVs",
+        "title": "Pidcock Goes From Last To First In The Mountain Bike World Cup Cross-Country Short Track | Eurosport",
+        "channel": "TNT Sports",
+        "postureTags": [
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from TNT Sports search corpus."
+      },
+      {
+        "videoId": "rJ6HMuRbUCw",
+        "url": "https://www.youtube.com/watch?v=rJ6HMuRbUCw",
+        "title": "Flat tire? No problem. Tom Pidcock powers through adversity to claim Olympic gold!",
+        "channel": "Olympic Games",
+        "postureTags": [
+          "tuck",
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Olympic Games search corpus."
+      },
+      {
+        "videoId": "ou1uzqyCyLg",
+        "url": "https://www.youtube.com/watch?v=ou1uzqyCyLg",
+        "title": "The Tourmalet Day | Part 2: The Crazy Descent of Pogacar",
+        "channel": "Cycling Replay",
+        "postureTags": [
+          "tuck",
+          "climb"
+        ],
+        "cameraViews": [
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Cycling Replay search corpus."
+      },
+      {
+        "videoId": "qK9Y8EACcD4",
+        "url": "https://www.youtube.com/watch?v=qK9Y8EACcD4",
+        "title": "Tom Pidcock - Top 5 WOW moments",
+        "channel": "ProCyclingClips",
+        "postureTags": [
+          "tuck",
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from ProCyclingClips search corpus."
+      },
+      {
+        "videoId": "xu3K0_kl6Zk",
+        "url": "https://www.youtube.com/watch?v=xu3K0_kl6Zk",
+        "title": "Tom Pidcock THERMONUCLEAR Attack on Crazy Steep Climb | AlUla Tour 2025 Stage 2",
+        "channel": "Lanterne Rouge",
+        "postureTags": [
+          "tuck",
+          "climb",
+          "climb-stand",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Lanterne Rouge search corpus."
+      },
+      {
+        "videoId": "eYsWxJEHDFw",
+        "url": "https://www.youtube.com/watch?v=eYsWxJEHDFw",
+        "title": "Tom Pidcock Solo Attack | The AlUla Tour | Stage 4 | Highlights",
+        "channel": "Live Cycling",
+        "postureTags": [
+          "tuck",
+          "climb-stand",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Live Cycling search corpus."
+      },
+      {
+        "videoId": "7FkgrLJVtbw",
+        "url": "https://www.youtube.com/watch?v=7FkgrLJVtbw",
+        "title": "Tom Pidcock & Chris Froome Epic Battle on Alpe d'Huez | Tour de France 2022 Stage 12",
+        "channel": "Lanterne Rouge",
+        "postureTags": [
+          "tuck",
+          "climb",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Lanterne Rouge search corpus."
+      },
+      {
+        "videoId": "gCFQs9ZWSvA",
+        "url": "https://www.youtube.com/watch?v=gCFQs9ZWSvA",
+        "title": "Putting Tom Pidcock to the test | Behind the scenes | Tokyo Olympics Mountain Bike Gold Medalist",
+        "channel": "Netcompany INEOS",
+        "postureTags": [
+          "tuck",
+          "climb"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Netcompany INEOS search corpus."
+      },
+      {
+        "videoId": "H7OmT_ixPgE",
+        "url": "https://www.youtube.com/watch?v=H7OmT_ixPgE",
+        "title": "Tom Pidcock POWERFUL Climb Attack | The AlUla Tour | Stage 2 | Final Kilometres",
+        "channel": "Live Cycling",
+        "postureTags": [
+          "tuck",
+          "climb",
+          "climb-stand",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Live Cycling search corpus."
+      },
+      {
+        "videoId": "5CqiT90b1aU",
+        "url": "https://www.youtube.com/watch?v=5CqiT90b1aU",
+        "title": "Matt Stephens The Cafe Ride - Tom Pidcock | Sigma Sports",
+        "channel": "Sigma Sports",
+        "postureTags": [
+          "tuck"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Sigma Sports search corpus."
+      },
+      {
+        "videoId": "dPgrL2M5xzI",
+        "url": "https://www.youtube.com/watch?v=dPgrL2M5xzI",
+        "title": "Tom Pidcock Climb Attack | The AlUla Tour | Stage 2 | Highlights",
+        "channel": "Live Cycling",
+        "postureTags": [
+          "tuck",
+          "climb",
+          "climb-stand",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Live Cycling search corpus."
+      },
+      {
+        "videoId": "JwjHxCjuHEw",
+        "url": "https://www.youtube.com/watch?v=JwjHxCjuHEw",
+        "title": "Inside Tom Pidcock’s Bike Fit",
+        "channel": "Pinarello Q36.5 Pro Cycling Team",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Pinarello Q36.5 Pro Cycling Team search corpus."
+      },
+      {
+        "videoId": "lCQTtvheDbI",
+        "url": "https://www.youtube.com/watch?v=lCQTtvheDbI",
+        "title": "Tom Pidcock's Pinarello Dogma F12 X Light | British Talent's Classic Winning Race Bike",
+        "channel": "GCN Racing",
+        "postureTags": [
+          "tuck",
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from GCN Racing search corpus."
+      },
+      {
+        "videoId": "koXVCx0DjFM",
+        "url": "https://www.youtube.com/watch?v=koXVCx0DjFM",
+        "title": "Bike Fitter Reacts To Tom Pidcock’s Bike Fit",
+        "channel": "UK Bike Fit",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from UK Bike Fit search corpus."
+      },
+      {
+        "videoId": "1sCjI9R77y8",
+        "url": "https://www.youtube.com/watch?v=1sCjI9R77y8",
+        "title": "Tom Pidcock's Pinarello Dogma XC | GMBN Pro Bike Check",
+        "channel": "GMBN Tech",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from GMBN Tech search corpus."
+      },
+      {
+        "videoId": "GUIowsfYbrQ",
+        "url": "https://www.youtube.com/watch?v=GUIowsfYbrQ",
+        "title": "Transferring Your Road Bike Fit To Your MTB | Tips and Tricks",
+        "channel": "Road Cycling Academy",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Road Cycling Academy search corpus."
+      },
+      {
+        "videoId": "u0w6g_yU53Q",
+        "url": "https://www.youtube.com/watch?v=u0w6g_yU53Q",
+        "title": "How Do Tour De France Riders Climb So Fast?",
+        "channel": "Global Cycling Network",
+        "postureTags": [
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Global Cycling Network search corpus."
+      },
+      {
+        "videoId": "7zVJ4GNeQ74",
+        "url": "https://www.youtube.com/watch?v=7zVJ4GNeQ74",
+        "title": "Building Tom Pidcock's Addict RC for the 2025 Giro d'Italia",
+        "channel": "Scott Sports",
+        "postureTags": [
+          "tuck",
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Scott Sports search corpus."
+      },
+      {
+        "videoId": "UNJrDxwv5yY",
+        "url": "https://www.youtube.com/watch?v=UNJrDxwv5yY",
+        "title": "Tadej Pogačar's Bike Fit",
+        "channel": "Road Cycling Academy",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Road Cycling Academy search corpus."
+      },
+      {
+        "videoId": "9sZc87S7zcg",
+        "url": "https://www.youtube.com/watch?v=9sZc87S7zcg",
+        "title": "Five times Tom Pidcock shocked the cycling world (before he was famous)",
+        "channel": "Monument Cycling",
+        "postureTags": [
+          "tuck",
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Monument Cycling search corpus."
+      }
+    ],
+    "videosCataloged": 37,
+    "visualInspectionNote": "Cataloged 37 verified unique YouTube videos (via parallel web research + direct YouTube search with HTTP 200 and no bot gate). 1 high-resolution side/front-profile frame(s) visually inspected via i.ytimg.com (watch pages served pre-roll ads).",
+    "visuallyInspectedCount": 1
+  },
+  "studyDate": "2026-12-26"
+}

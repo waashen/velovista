@@ -65,7 +65,7 @@
 
 ## 3. Distillation into 6 Selectable VeloVista `RiderStyleProfile` Archetypes
 
-Rather than locking users to one generic posture, VeloVista exposes six selectable archetypes in **Garage → Style** ([riderStyles.ts](file:///Users/chenhuashen/Documents/indoor%20biking/src/data/riderStyles.ts)), each driving live `RiderPose` kinematics, rendered crank length, grip target transitions (`hoods` / `aero-hoods` / `drops`), and real `stepBikePhysics` CdA multipliers:
+Rather than locking users to one generic posture, VeloVista exposes six selectable archetypes in **Garage → Style** ([riderStyles.ts](file:///Users/chenhuashen/Documents/indoor%20biking/src/data/riderStyles.ts)), each driving live `RiderPose` kinematics, rendered crank length, grip target transitions (`tops` / `hoods` / `aero-hoods` / `drops`), and real `stepBikePhysics` CdA multipliers:
 
 | Archetype ID | Display Name | Inspired By | Cranks | Key Differentiators |
 | --- | --- | --- | --- | --- |
@@ -74,7 +74,7 @@ Rather than locking users to one generic posture, VeloVista exposes six selectab
 | `mountain-spinner` | **Mountain Spinner** | Jonas Vingegaard | `160 mm` | Ultra-short cranks, rock-solid pelvis (`0.45×` rock), compact rounded climbing torso, smooth low-amplitude ankling (`CdA × 0.96`). |
 | `pure-sprinter` | **Pure Sprinter** | Jasper Philipsen | `172.5 mm` | **Hands in drops during sprint**, aggressive low crouch, flared `~80°` elbows, big bike throw (`0.125 rad`), dynamic ankling (`CdA × 1.03` cruise / `0.94` sprint). |
 | `agile-puncheur` | **Puncheur & Descender** | Tom Pidcock & Isaac del Toro | `165 mm` | Anterior climb shift + **posterior low-CG drop-bar descending tuck**, soft elbows, lively climbing sway (`tuck CdA × 0.72`). |
-| `gc-allrounder` | **Tall GC All-Rounder** | Paul Seixas | `170 mm` | Longer femur/tibia levers (`0.398 / 0.378 m`), balanced `170 mm` cranks, calm vertical tracking, narrow tucked aero profile (`CdA × 0.98`). |
+| `gc-allrounder` | **Tall GC All-Rounder** | Paul Seixas | `170 mm` | Longer femur/tibia levers (`0.417 / 0.397 m`), balanced `170 mm` cranks, calm vertical tracking, narrow tucked aero profile (`CdA × 0.98`). |
 
 ---
 
@@ -96,7 +96,7 @@ From visual frame and transcript inspection across YouTube race/technique breakd
 From the `r/bikefit` analysis (*"No, your foot doesn't need to be flat"*, citing `fitter.bike` side-profile overlays of **Kristen Faulkner**, **Tadej Pogačar**, and **Mathieu van der Poel**):
 - **Knee Extension @ BDC**: Faulkner `139.6°`, Pogačar `140.0°`, van der Poel `141.8°` (general target `138°–147°`).
 - **Foot Pitch @ BDC (toe-down vs. horizontal)**: Faulkner `36.0°`, Pogačar `26.9°`, van der Poel `18.7°` — natural moderate toe-down rather than forced flat foot.
-- **VeloVista Calibration**: Shortened `thighLengthM / shinLengthM` (`0.382–0.398 m` / `0.362–0.378 m`) to hit **`138°–146°` seated BDC knee extension** against the 700c frame triangle (`vBB=(0, 0.275, -0.08)`), slimmed the bare foot to **`228 mm`** and road shoe to **`236 mm`** with ankle pivot at `(0, 0.056, -0.106)`, and added an articulated **2-joint cervical neck (`C7/T1` collar base → `Occiput` skull base, `88 mm`)** so deep sprints and aero tucks extend the neck cleanly with zero chest/collar clipping.
+- **VeloVista Calibration**: Calibrated `thighLengthM / shinLengthM` (`0.401–0.417 m` / `0.381–0.397 m`) with elevated osteological Mid-HJC (`0.946 + saddleCompY`) to hit **`138°–146°` seated BDC knee extension** against the 700c frame triangle (`vBB=(0, 0.275, -0.08)`), slimmed the bare foot to **`228 mm`** and road shoe to **`236 mm`** with ankle pivot at `(0, 0.056, -0.106)`, and integrated an articulated **2-joint cervical neck (`C7/T1` collar base → `Occiput` skull base, `88 mm`)** so deep sprints and aero tucks extend the neck cleanly with zero chest/collar clipping.
 
 ### C. Wikimedia Commons Portrait Attributions (`public/images/pros/`)
 Every **Garage → Style** card displays the newest verified CC-licensed portrait for its reference pro (when a style references two pros, the rider with the newer photo is shown):
@@ -109,3 +109,38 @@ Every **Garage → Style** card displays the newest verified CC-licensed portrai
 | `philipsen.jpg` | Jasper Philipsen | 2026-08-18 | `File:Jasper Philipsen (2026).jpg` | Joost Pauwels — **CC0** |
 | `pidcock.jpg` | Tom Pidcock *(newer than del Toro 2025-05)* | 2026-09-27 | `File:Tom Pidcock - 2026 UCI Road World Championships (Men's road race).jpg` | Cs-wolves — **CC BY-SA 4.0** |
 | `seixas.jpg` | Paul Seixas | 2025-10-05 | `File:Pogacar - Evenepoel - Seixas - podium - 2025 European road championship.jpg` | Kakoula10 — **CC BY-SA 4.0** |
+
+---
+
+## 5. Canonical 21-Bone + 30-Finger Avatar Configuration
+
+Both the built-in procedural cyclist (`bodyTorso`) and imported external `.glb` humanoid avatars (Mixamo, Blender/Rigify, or exported `velovista-cyclist-rig.glb` templates) are driven through the same **21 canonical bone slots + up to 30 optional finger phalanx bones** in [humanoidBoneDriver.ts](file:///Users/chenhuashen/Documents/indoor%20biking/src/engine3d/cyclist/humanoidBoneDriver.ts) (full alias tables and retargeting invariants live in [BIOMECHANICS_METHODOLOGY.md](file:///Users/chenhuashen/Documents/indoor%20biking/docs/BIOMECHANICS_METHODOLOGY.md)):
+
+- **21 Canonical Body Slots (`10` minimum required to ride):**
+  - **Spine & Head (5):** `pelvis` *(req.)*, `lumbar` / `thoracic` *(at least 1 req.)*, `neck`, `head`
+  - **Arms & Hands (10):** `clavicleR/L`, `upperArmR/L` *(req.)*, `elbowR/L` *(req.)*, `wristR/L`, `handR/L`
+  - **Legs & Feet (6):** `hipR/L` *(req.)*, `kneeR/L` *(req.)*, `ankleR/L`
+- **Up to 30 Optional Finger Phalanx Bones (`21–51` total driven):** `Index`, `Middle`, `Ring`, `Pinky`, and `Thumb` levels `1–3` on each hand (e.g., `Soldier.glb` maps `21/21` core slots + `27` finger bones). Used to calibrate palm-center pullback (`extPalmLen`) and automatically wrap fingers around the bar.
+- **Grip-Zone Hand Orientations:**
+  - **`tops`** (seated `climb`): flat palm-down wrap over the horizontal cross-bar (`wrapTightness: 1.0`).
+  - **`hoods`** (`cruise` / `climb-stand`): neutral ~66° handshake inward wrap around the STI hood (`wrapTightness: 0.82`).
+  - **`aero-hoods`**: ~54° semi-pronated drape over hood horns (`wrapTightness: 0.74`).
+  - **`drops`** (`sprint` / drop `tuck`): ~85° vertical hammer inward wrap around the drop tube (`wrapTightness: 1.0`).
+
+---
+
+## 6. Individual Pro Cyclist Posture Data Files (`src/data/proPostures/`)
+
+Each of the 7 benchmark riders has an individual typed JSON dataset exported through [index.ts](file:///Users/chenhuashen/Documents/indoor%20biking/src/data/proPostures/index.ts) ([types.ts](file:///Users/chenhuashen/Documents/indoor%20biking/src/data/proPostures/types.ts)), containing per-posture joint-angle ranges, hand-grip patterns, kinematics parameters across all 5 riding postures (`cruise`, `climb`, `climb-stand`, `sprint`, `tuck`), and the rider's verified YouTube video corpus (**306 total unique entries**):
+
+| Cyclist | Data File | Archetype | Videos Cataloged | Visually Inspected |
+| --- | --- | --- | ---: | ---: |
+| **Tadej Pogačar** | [tadej-pogacar.json](file:///Users/chenhuashen/Documents/indoor%20biking/src/data/proPostures/tadej-pogacar.json) | `power-climber` | 47 | 1 |
+| **Remco Evenepoel** | [remco-evenepoel.json](file:///Users/chenhuashen/Documents/indoor%20biking/src/data/proPostures/remco-evenepoel.json) | `aero-bullet` | 43 | 1 |
+| **Isaac del Toro** | [isaac-del-toro.json](file:///Users/chenhuashen/Documents/indoor%20biking/src/data/proPostures/isaac-del-toro.json) | `agile-puncheur` | 43 | 0 |
+| **Paul Seixas** | [paul-seixas.json](file:///Users/chenhuashen/Documents/indoor%20biking/src/data/proPostures/paul-seixas.json) | `gc-allrounder` | 50 | 1 |
+| **Tom Pidcock** | [tom-pidcock.json](file:///Users/chenhuashen/Documents/indoor%20biking/src/data/proPostures/tom-pidcock.json) | `agile-puncheur` | 37 | 1 |
+| **Jasper Philipsen** | [jasper-philipsen.json](file:///Users/chenhuashen/Documents/indoor%20biking/src/data/proPostures/jasper-philipsen.json) | `pure-sprinter` | 45 | 1 |
+| **Jonas Vingegaard** | [jonas-vingegaard.json](file:///Users/chenhuashen/Documents/indoor%20biking/src/data/proPostures/jonas-vingegaard.json) | `mountain-spinner` | 41 | 2 |
+
+> Note: Watch pages served pre-roll ads during browser inspection, so visual observations were verified directly from clean high-resolution `i.ytimg.com` frames. Cross-rider schema and biomechanical invariants are enforced by [proPostureDatasets.test.ts](file:///Users/chenhuashen/Documents/indoor%20biking/src/__tests__/proPostureDatasets.test.ts).

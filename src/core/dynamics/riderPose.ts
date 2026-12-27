@@ -134,19 +134,66 @@ export interface RiderPose {
   neckRotX: number;
   headGearWorldPos: Vec3;
   headGearWorldRot: Vec3;
+  handGrip: HandGripTarget;
+  gripWrapTightness: number;
   arms: [RiderArmPose, RiderArmPose];
   legs: [RiderLegPose, RiderLegPose];
   jointAngles: RiderJointAngles;
 }
 
 /**
- * Verified bike-local hand contact coordinates aligned with both
- * standardFrames.ts and colnagoY1rsFrame.ts handlebar geometry.
+ * Verified bike-local hand contact coordinates and wrist orientations aligned with
+ * both standardFrames.ts and colnagoY1rsFrame.ts handlebar geometry.
+ * rotYSign / rotZSign are multiplied by arm side s (-1 right, +1 left).
  */
-const GRIP_CONTACTS: Record<HandGripTarget, { xAbs: number; y: number; z: number; rotX: number }> = {
-  hoods: { xAbs: 0.198, y: 0.888, z: 0.476, rotX: 0.34 },
-  'aero-hoods': { xAbs: 0.188, y: 0.884, z: 0.494, rotX: 0.42 },
-  drops: { xAbs: 0.204, y: 0.722, z: 0.478, rotX: 0.14 },
+const GRIP_CONTACTS: Record<
+  HandGripTarget,
+  {
+    xAbs: number;
+    y: number;
+    z: number;
+    rotX: number;
+    rotYSign: number;
+    rotZSign: number;
+    wrapTightness: number;
+  }
+> = {
+  tops: {
+    xAbs: 0.145,
+    y: 0.852,
+    z: 0.44,
+    rotX: 0.34,
+    rotYSign: 0.12,
+    rotZSign: -0.14,
+    wrapTightness: 1.0,
+  },
+  hoods: {
+    xAbs: 0.194,
+    y: 0.882,
+    z: 0.488,
+    rotX: -0.06,
+    rotYSign: -0.08,
+    rotZSign: -1.16,
+    wrapTightness: 0.82,
+  },
+  'aero-hoods': {
+    xAbs: 0.188,
+    y: 0.882,
+    z: 0.502,
+    rotX: 0.22,
+    rotYSign: -0.14,
+    rotZSign: -0.94,
+    wrapTightness: 0.74,
+  },
+  drops: {
+    xAbs: 0.204,
+    y: 0.72,
+    z: 0.472,
+    rotX: -0.12,
+    rotYSign: -0.06,
+    rotZSign: -1.48,
+    wrapTightness: 1.0,
+  },
 };
 
 // Spine rest anchors matching SPINE_LUMBAR_U (0.24) & SPINE_THORACIC_U (0.68) in meshPrimitives.ts
@@ -255,7 +302,10 @@ export function solveRiderPose(
     targetSprint = !isSteepClimbStand && isFlatSprint ? 1 : 0;
     const prevTotalStand = clamp01(blendState.climbStandFactor + blendState.sprintFactor);
     targetTuck = gradePct < -3.0 && prevTotalStand < 0.2 ? clamp01((-gradePct - 3.0) / 5.0) : 0;
-    targetClimb = gradePct > 3.0 && prevTotalStand < 0.3 ? clamp01((gradePct - 3.0) / 6.0) : 0;
+    targetClimb =
+      !isSteepClimbStand && !isFlatSprint && gradePct > 3.0 && prevTotalStand < 0.3
+        ? clamp01((gradePct - 3.0) / 6.0)
+        : 0;
   }
 
   const blend = dt >= 0.5 ? 1 : Math.min(1, dt * 5.5);
@@ -503,6 +553,8 @@ export function solveRiderPose(
   const sternumPos = transformThoracicPoint(scLocal);
 
   const cruiseG = GRIP_CONTACTS[style.cruiseGrip];
+  const climbGripId: HandGripTarget = style.climbGrip ?? 'tops';
+  const climbG = GRIP_CONTACTS[climbGripId];
   const climbStandG = GRIP_CONTACTS.hoods;
   const sprintG = GRIP_CONTACTS.drops;
   const tuckG = GRIP_CONTACTS[style.tuckGrip];
@@ -511,31 +563,66 @@ export function solveRiderPose(
     0.001,
     cruiseBias + climbShiftFactor + climbStandFactor + sprintFactor + descentTuckFactor,
   );
-  const wCruise = (cruiseBias + climbShiftFactor) / gripWeightSum;
+  const wCruise = cruiseBias / gripWeightSum;
+  const wClimb = climbShiftFactor / gripWeightSum;
   const wClimbStand = climbStandFactor / gripWeightSum;
   const wSprint = sprintFactor / gripWeightSum;
   const wTuck = descentTuckFactor / gripWeightSum;
 
   const targetGripXAbs =
     cruiseG.xAbs * wCruise +
+    climbG.xAbs * wClimb +
     climbStandG.xAbs * wClimbStand +
     sprintG.xAbs * wSprint +
     tuckG.xAbs * wTuck;
   const targetGripY =
     cruiseG.y * wCruise +
+    climbG.y * wClimb +
     climbStandG.y * wClimbStand +
     sprintG.y * wSprint +
     tuckG.y * wTuck;
   const targetGripZ =
     cruiseG.z * wCruise +
+    climbG.z * wClimb +
     climbStandG.z * wClimbStand +
     sprintG.z * wSprint +
     tuckG.z * wTuck;
   const targetGripRotX =
     cruiseG.rotX * wCruise +
+    climbG.rotX * wClimb +
     climbStandG.rotX * wClimbStand +
     sprintG.rotX * wSprint +
     tuckG.rotX * wTuck;
+  const targetGripRotYSign =
+    cruiseG.rotYSign * wCruise +
+    climbG.rotYSign * wClimb +
+    climbStandG.rotYSign * wClimbStand +
+    sprintG.rotYSign * wSprint +
+    tuckG.rotYSign * wTuck;
+  const targetGripRotZSign =
+    cruiseG.rotZSign * wCruise +
+    climbG.rotZSign * wClimb +
+    climbStandG.rotZSign * wClimbStand +
+    sprintG.rotZSign * wSprint +
+    tuckG.rotZSign * wTuck;
+  const targetWrapTightness =
+    cruiseG.wrapTightness * wCruise +
+    climbG.wrapTightness * wClimb +
+    climbStandG.wrapTightness * wClimbStand +
+    sprintG.wrapTightness * wSprint +
+    tuckG.wrapTightness * wTuck;
+
+  const handGrip: HandGripTarget =
+    wSprint + (style.tuckGrip === 'drops' ? wTuck : 0) > 0.5
+      ? 'drops'
+      : wClimb > 0.5 && climbGripId === 'tops'
+        ? 'tops'
+        : (style.cruiseGrip === 'aero-hoods' ? wCruise : 0) +
+              (style.tuckGrip === 'aero-hoods' ? wTuck : 0) >
+            0.5
+          ? 'aero-hoods'
+          : 'hoods';
+  const gripWrapTightness = lerp(targetWrapTightness, 0, ob);
 
   const clavicleLengthM = Math.max(0.118, style.shoulderWidthM - 0.004);
 
@@ -601,8 +688,8 @@ export function solveRiderPose(
 
     const handRot = vec3(
       lerp(targetGripRotX, s === 1 ? 1.15 : 1.45, ob),
-      lerp(s * -0.1, s === 1 ? -0.35 : 0.12, ob),
-      lerp(s * -0.32 + bikeRoll, s === 1 ? 0.45 : 0.16, ob),
+      lerp(s * targetGripRotYSign, s === 1 ? -0.35 : 0.12, ob),
+      lerp(s * targetGripRotZSign + bikeRoll, s === 1 ? 0.45 : 0.16, ob),
     );
 
     // Radiocarpal wrist joint offset 26 mm behind the palm center along hand local -Z
@@ -867,6 +954,8 @@ export function solveRiderPose(
     neckRotX,
     headGearWorldPos,
     headGearWorldRot,
+    handGrip,
+    gripWrapTightness,
     arms,
     legs,
     jointAngles: {

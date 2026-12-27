@@ -44,9 +44,16 @@
 @media (max-width: 760px) {
   .garage-layout {
     grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 12px;
   }
 
   .garage-preview-stage {
-    height: 240px;
+    height: 210px;
+  }
+
+  .garage-items-list {
+    min-height: 140px;
+    max-height: 240px;
   }
 }

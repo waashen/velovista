@@ -581,7 +581,7 @@ describe('3D cyclist engine, kinematics & disposal', () => {
         [-1, handR],
         [1, handL],
       ] as const) {
-        expectedHood.set(side * 0.198, 0.888, 0.476);
+        expectedHood.set(side * 0.194, 0.882, 0.488);
         bikeSwayGroup.localToWorld(expectedHood);
         hand.getWorldPosition(actualHand);
         expect(actualHand.distanceTo(expectedHood)).toBeLessThan(0.002);

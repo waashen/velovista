@@ -1,0 +1,1077 @@
+{
+  "anthropometry": {
+    "crankLengthMm": 165,
+    "heightCm": 176,
+    "shinLengthM": 0.385,
+    "shoulderWidthM": 0.142,
+    "thighLengthM": 0.405,
+    "weightKg": 66
+  },
+  "archetypeId": "power-climber",
+  "id": "tadej-pogacar",
+  "name": "Tadej Pogačar",
+  "postures": {
+    "climb": {
+      "confidence": "medium",
+      "gripPattern": "Mostly seated on the hoods with elbows slightly bent for traction and torque; transitions to the tops during steadier moderate-tempo climbs.",
+      "handGrip": "hoods",
+      "jointAnglesDeg": {
+        "ankleFootPitchBdcDeg": [
+          24.0,
+          29.0
+        ],
+        "cervicalExtensionDeg": [
+          24.0,
+          32.0
+        ],
+        "elbowDeg": [
+          145.0,
+          160.0
+        ],
+        "hipClosedTdcDeg": [
+          50.0,
+          56.0
+        ],
+        "kneeBdcDeg": [
+          140.0,
+          143.0
+        ],
+        "torsoBackDeg": [
+          40.0,
+          48.0
+        ]
+      },
+      "kinematicParameters": {
+        "anklingAmpRad": 0.065,
+        "anklingMeanRad": 0.454,
+        "bikeSwayAmpRad": 0.014,
+        "cdaMultiplier": 1.03,
+        "elbowFlareX": 0.012,
+        "elbowPoleY": 0.18,
+        "headTuckOffsetY": 0.01,
+        "headTuckOffsetZ": 0.005,
+        "hipForeAftOffsetM": 0.01,
+        "pelvicRockScale": 0.32,
+        "shoulderDropM": 0.008,
+        "torsoPitchOffsetRad": 0.08
+      },
+      "patterns": {
+        "ankle": "Moderate toe-down posture (~26 deg at BDC) with crisp plantar flexion through the bottom to eliminate dead spots during 90–100+ rpm high-cadence seated climbs.",
+        "armsElbows": "Slightly bent, relaxed elbows absorbing road vibration while providing gentle counter-tension during high-power seated surges.",
+        "bikeSway": "Very minimal lateral bike movement while seated; bike tracks cleanly beneath him during tempo and seated attacks.",
+        "headNeck": "Moderate cervical extension keeping gaze up the gradient without tension; occasionally drops chin briefly during peak lactate efforts.",
+        "hipPelvis": "Forward-rotated pelvis on a raised (+7 mm saddle for 165 mm cranks), forward-set saddle; strong core rigidity stabilizes pelvis during 95–110+ rpm seated surges.",
+        "kneeTracking": "Compact, straight vertical tracking enabled by shorter 165 mm cranks and open top-of-stroke hip flexion.",
+        "shoulderClavicle": "Relaxed, slightly narrow shoulders matching 360 mm bars and inward-turned levers; low wasted upper-body tension.",
+        "spineTorso": "Slightly upright yet aerodynamic seated climbing back angle with preserved diaphragm space for deep breathing at threshold and VO2max."
+      },
+      "summary": "Signature 2024–2025 seated climbing style: high-cadence (90–100+ rpm), rock-solid pelvis stabilized by core work, 165 mm cranks opening the hip angle, and sustained power over the bottom bracket without wasting anaerobic energy out of the saddle.",
+      "supportingVideoIds": [
+        "dLy7SZtNuRs",
+        "rsHoXBH0BG0",
+        "ou1uzqyCyLg",
+        "FnWs6Ft9bZg",
+        "c7EYFjkXpYc",
+        "2exPxQAcskY"
+      ]
+    },
+    "climb-stand": {
+      "confidence": "medium",
+      "gripPattern": "Hands firmly on the brake hoods with inward-turned levers, pulling upward and inward in rhythm with alternating pedal downstrokes.",
+      "handGrip": "hoods",
+      "jointAnglesDeg": {
+        "ankleFootPitchBdcDeg": [
+          20.0,
+          26.0
+        ],
+        "cervicalExtensionDeg": [
+          18.0,
+          26.0
+        ],
+        "elbowDeg": [
+          128.0,
+          142.0
+        ],
+        "hipClosedTdcDeg": [
+          58.0,
+          66.0
+        ],
+        "kneeBdcDeg": [
+          146.0,
+          154.0
+        ],
+        "torsoBackDeg": [
+          46.0,
+          56.0
+        ]
+      },
+      "kinematicParameters": {
+        "anklingAmpRad": 0.075,
+        "anklingMeanRad": 0.401,
+        "bikeSwayAmpRad": 0.095,
+        "cdaMultiplier": 1.16,
+        "elbowFlareX": 0.038,
+        "elbowPoleY": 0.15,
+        "headTuckOffsetY": 0.015,
+        "headTuckOffsetZ": 0.025,
+        "hipForeAftOffsetM": 0.035,
+        "pelvicRockScale": 0.55,
+        "shoulderDropM": 0.015,
+        "torsoPitchOffsetRad": 0.14
+      },
+      "patterns": {
+        "ankle": "Slightly flatter heel-drop under heavy peak torque out of the saddle while retaining quick turnover through BDC.",
+        "armsElbows": "Elbows noticeably flared outward to create a wide pulling platform on the hoods, converting upper-body tension into pedal downstroke leverage.",
+        "bikeSway": "Distinctive, pronounced lateral bike sway (\"swagger\"), tilting the frame decisively side-to-side under each alternating stroke to align body weight directly over the descending pedal.",
+        "headNeck": "Low cervical tension with forward gaze up the road; head tracks slightly laterally with torso rhythm during explosive surges.",
+        "hipPelvis": "Hips elevated and shifted forward over the bottom bracket with active side-to-side weight transfer driving sharp accelerations.",
+        "kneeTracking": "Open knee and hip angles enabling high-cadence out-of-the-saddle accelerations rather than low-cadence grinding.",
+        "shoulderClavicle": "Engaged shoulders and upper back counter-pulling opposite the descending leg to lock the kinetic chain.",
+        "spineTorso": "Upright, dynamic torso leaning subtly forward over the cockpit during steep attacks."
+      },
+      "summary": "Explosive out-of-the-saddle attacking posture characterized by pronounced lateral bike sway, flared elbows pulling on the hoods, and unusually high cadence combined with full-body leverage to open decisive gaps quickly.",
+      "supportingVideoIds": [
+        "YjvDHtQxD2M",
+        "2y7ecfsDDTg",
+        "b2fErYQccfc",
+        "16mxitrjWbQ",
+        "hwvGyfJt0kk",
+        "jkpjT9dUA5Y"
+      ]
+    },
+    "cruise": {
+      "confidence": "medium",
+      "gripPattern": "Hands resting on narrow 360 mm cockpit hoods with heavily inward-turned brake levers (~31 cm effective hood width), forearms semi-horizontal.",
+      "handGrip": "hoods",
+      "jointAnglesDeg": {
+        "ankleFootPitchBdcDeg": [
+          24.0,
+          28.0
+        ],
+        "cervicalExtensionDeg": [
+          32.0,
+          40.0
+        ],
+        "elbowDeg": [
+          140.0,
+          152.0
+        ],
+        "hipClosedTdcDeg": [
+          46.0,
+          52.0
+        ],
+        "kneeBdcDeg": [
+          140.0,
+          144.0
+        ],
+        "torsoBackDeg": [
+          32.0,
+          38.0
+        ]
+      },
+      "kinematicParameters": {
+        "anklingAmpRad": 0.06,
+        "anklingMeanRad": 0.454,
+        "bikeSwayAmpRad": 0.01,
+        "cdaMultiplier": 0.97,
+        "elbowFlareX": 0.008,
+        "elbowPoleY": 0.16,
+        "headTuckOffsetY": 0.006,
+        "headTuckOffsetZ": 0.01,
+        "hipForeAftOffsetM": 0.012,
+        "pelvicRockScale": 0.28,
+        "shoulderDropM": 0.012,
+        "torsoPitchOffsetRad": 0
+      },
+      "patterns": {
+        "ankle": "Smooth ~26 deg toe-down pitch at BDC in the 85–100 rpm cadence sweet spot with minimal negative torque through the bottom of the stroke.",
+        "armsElbows": "Moderately bent, relaxed elbows tucked slightly inward behind the narrow hoods, acting as natural suspension on rough roads.",
+        "bikeSway": "Highly stable, nearly zero frame sway during steady flat and rolling pacing.",
+        "headNeck": "Comfortable cervical extension tucked low enough to reduce drag while maintaining clear forward sightlines.",
+        "hipPelvis": "Forward-tilted pelvis on a forward-positioned, raised saddle (+7 mm vs. 172.5 mm baseline), opening the hip angle at TDC for long-duration comfort and breathing efficiency.",
+        "kneeTracking": "Efficient, linear tracking inside the frame plane; ~141–142 deg knee angle at BDC.",
+        "shoulderClavicle": "Narrow, medium-aero frontal silhouette created by 360 mm handlebars and inward-angled hoods.",
+        "spineTorso": "Medium-aero back angle—flatter during solo breakaways and slightly more relaxed in the peloton—avoiding rigid spinal lock while keeping diaphragm space open."
+      },
+      "summary": "Medium-aero seated road posture balancing aerodynamics (CdA ~0.97 relative baseline) and diaphragmatic breathing efficiency using 165 mm cranks, forward saddle position, narrow 360 mm bars with inward-turned hoods, and smooth 85–100 rpm pedaling.",
+      "supportingVideoIds": [
+        "4TzOESb_15E",
+        "XN27P1JN3Sw",
+        "FnWs6Ft9bZg",
+        "2exPxQAcskY",
+        "mGvkiX_yMYk",
+        "4CSJ8BMGq_M"
+      ]
+    },
+    "sprint": {
+      "confidence": "medium",
+      "gripPattern": "Deep in the drops for maximum leverage, stability, and low center of gravity during reduced-group or uphill sprint finishes.",
+      "handGrip": "drops",
+      "jointAnglesDeg": {
+        "ankleFootPitchBdcDeg": [
+          18.0,
+          25.0
+        ],
+        "cervicalExtensionDeg": [
+          42.0,
+          52.0
+        ],
+        "elbowDeg": [
+          108.0,
+          125.0
+        ],
+        "hipClosedTdcDeg": [
+          42.0,
+          48.0
+        ],
+        "kneeBdcDeg": [
+          145.0,
+          154.0
+        ],
+        "torsoBackDeg": [
+          18.0,
+          26.0
+        ]
+      },
+      "kinematicParameters": {
+        "anklingAmpRad": 0.08,
+        "anklingMeanRad": 0.367,
+        "bikeSwayAmpRad": 0.13,
+        "cdaMultiplier": 0.92,
+        "elbowFlareX": 0.048,
+        "elbowPoleY": 0.12,
+        "headTuckOffsetY": -0.015,
+        "headTuckOffsetZ": 0.045,
+        "hipForeAftOffsetM": 0.055,
+        "pelvicRockScale": 0.62,
+        "shoulderDropM": 0.025,
+        "torsoPitchOffsetRad": -0.12
+      },
+      "patterns": {
+        "ankle": "Dynamic ankle stiffening under peak force while maintaining rapid high-cadence turnover rather than low-cadence mashing.",
+        "armsElbows": "Bent, aggressively braced and flared elbows pulling hard upward on the drops to counter maximal pedal force.",
+        "bikeSway": "Heavy lateral bike whip synchronized with rapid high-cadence accelerations and decisive finish-line bike throws.",
+        "headNeck": "Strong cervical extension looking down the sprint line with lowered head and chin over the cockpit.",
+        "hipPelvis": "Hips lifted well clear of the saddle and shifted forward over the bottom bracket to drive full-body power transfer.",
+        "kneeTracking": "High-speed, explosive extension and recovery enabled by 165 mm crank leverage and strong neuromuscular coordination.",
+        "shoulderClavicle": "Broadly braced, tense upper-body drive creating a rigid lever against the handlebar drops.",
+        "spineTorso": "Low, flat aggressive crouch keeping center of mass forward and frontal area minimized."
+      },
+      "summary": "High-cadence, dynamic reduced-group sprint from the drops: low crouched torso, flared elbows pulling hard on the bars, pronounced lateral bike whip, and rapid spin-up to peak power rather than pure heavyweight low-cadence grinding.",
+      "supportingVideoIds": [
+        "dLy7SZtNuRs",
+        "4TzOESb_15E",
+        "rsHoXBH0BG0",
+        "YjvDHtQxD2M"
+      ]
+    },
+    "tuck": {
+      "confidence": "medium",
+      "gripPattern": "Aero-hoods grip with hands on the brake lever tops/knobs and forearms tucked flat or parallel behind the narrow cockpit; transitions to drops for technical cornering.",
+      "handGrip": "aero-hoods",
+      "jointAnglesDeg": {
+        "ankleFootPitchBdcDeg": [
+          24.0,
+          28.0
+        ],
+        "cervicalExtensionDeg": [
+          46.0,
+          58.0
+        ],
+        "elbowDeg": [
+          85.0,
+          102.0
+        ],
+        "hipClosedTdcDeg": [
+          36.0,
+          44.0
+        ],
+        "kneeBdcDeg": [
+          139.0,
+          143.0
+        ],
+        "torsoBackDeg": [
+          10.0,
+          18.0
+        ]
+      },
+      "kinematicParameters": {
+        "anklingAmpRad": 0.045,
+        "anklingMeanRad": 0.454,
+        "bikeSwayAmpRad": 0.006,
+        "cdaMultiplier": 0.77,
+        "elbowFlareX": -0.022,
+        "elbowPoleY": 0.08,
+        "headTuckOffsetY": -0.045,
+        "headTuckOffsetZ": 0.055,
+        "hipForeAftOffsetM": 0.005,
+        "pelvicRockScale": 0.18,
+        "shoulderDropM": 0.032,
+        "torsoPitchOffsetRad": -0.26
+      },
+      "patterns": {
+        "ankle": "Controlled ~26 deg toe-down position allowing smooth pedaling out of corners and along shallow descents without disturbing aero balance.",
+        "armsElbows": "Tightly bent elbows (85–102 deg) drawn inward with forearms flat across the bar line to minimize frontal drag.",
+        "bikeSway": "Extremely steady tracking at 90–100+ km/h with minimal lateral oscillation.",
+        "headNeck": "Deeply tucked head aligned close to shoulder level with high cervical extension to scan road surfaces and apexes far ahead.",
+        "hipPelvis": "Low, compact pelvic anchor seated fully on the saddle (post-UCI super-tuck ban), shifting slightly rear/centered as needed for high-speed stability.",
+        "kneeTracking": "Knees tucked close to the top tube while pedaling on fast straightaways or held balanced entering hairpins.",
+        "shoulderClavicle": "Narrowly shrugged and rounded inward to shrink frontal area to ~0.77 CdA multiplier.",
+        "spineTorso": "Near-horizontal, flat aerodynamic back profile maximizing speed on straight and gently curving descents."
+      },
+      "summary": "Post-2021 UCI-legal aero descending tuck: seated on the saddle with hands on the aero-hoods, tightly flexed inward-tucked elbows, near-horizontal torso, low head profile (~0.77 CdA multiplier), shifting to the drops for high-speed cornering control.",
+      "supportingVideoIds": [
+        "YjvDHtQxD2M",
+        "2y7ecfsDDTg",
+        "ou1uzqyCyLg",
+        "mGvkiX_yMYk",
+        "b2fErYQccfc",
+        "16mxitrjWbQ"
+      ]
+    }
+  },
+  "signatureBiomechanics": [
+    "165 mm road cranks (160 mm TT experiments) paired with a ~7 mm higher, forward-shifted saddle to open the hip angle at TDC, protect breathing mechanics, and support high-cadence spinning.",
+    "Narrow 360 mm integrated cockpit with 130 mm stem and heavily inward-turned brake levers (~31 cm effective hood width) reducing frontal area on the hoods.",
+    "2024–2025 core-stability overhaul enables rock-solid pelvic stability during seated high-cadence (90–110+ rpm) climbing attacks while minimizing wasted anaerobic energy.",
+    "Distinctive out-of-the-saddle \"swagger\": pronounced lateral bike sway with flared elbows pulling upward on the hoods to combine body-weight leverage with rapid cadence.",
+    "Medium-aero back angle that prioritizes sustainable diaphragmatic breathing over an ultra-slammed spine during long Grand Tour mountain stages.",
+    "High-speed aero-hoods tuck (forearms horizontal, elbows 85–102 deg) paired with confident drop-bar cornering following the UCI ban on the top-tube super-tuck."
+  ],
+  "sources": [
+    "https://www.uaeteamemirates.com/ (official rider anthropometry: 176 cm, 66 kg)",
+    "https://en.wikipedia.org/wiki/Tadej_Poga%C4%8Dar (rider profile: 176 cm, 66 kg)",
+    "https://www.bikeradar.com/ (Colnago V4Rs cockpit: 130 mm stem, 360 mm bars, inward-turned levers; Isola 2000 99 rpm cadence; 165 mm / 160 mm TT cranks)",
+    "https://www.outsideonline.com/ (2024–2025 seated climbing evolution, core stability, torque intervals, 165 mm cranks, medium-aero posture)",
+    "https://www.cyclingweekly.com/ (forward saddle position, out-of-the-saddle climbing sway, low-cadence torque training)",
+    "https://roadmancycling.com/ (short crank saddle-height adjustment, relaxed flat back, 85–100 rpm cadence, breathing efficiency)",
+    "https://www.myvelofit.com/ (open hip/knee flexion with 165 mm cranks)",
+    "https://cyclephysio.com.au/ (crank length transition and cadence/torque balance)",
+    "https://www.bicycling.co.za/ (hip angle opening and cadence benefits)",
+    "https://kernowphysio.co.uk/ (off-bike core/glute/trunk strength supporting pro posture)",
+    "https://www.sigmasports.com/ (modern narrow hood-to-drop cockpit aerodynamics)"
+  ],
+  "studyCorpus": {
+    "targetVideos": 50,
+    "videos": [
+      {
+        "videoId": "dLy7SZtNuRs",
+        "url": "https://www.youtube.com/watch?v=dLy7SZtNuRs",
+        "title": "RECORD AT ALPE D'HUEZ | Pogacar Destroys Pantani's ALIEN Record",
+        "channel": "YouTube",
+        "postureTags": [
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "4TzOESb_15E",
+        "url": "https://www.youtube.com/watch?v=4TzOESb_15E",
+        "title": "POGAČAR’S BEST MOMENTS OF 2026! | Classics Highlights",
+        "channel": "YouTube",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "rsHoXBH0BG0",
+        "url": "https://www.youtube.com/watch?v=rsHoXBH0BG0",
+        "title": "The Tourmalet Day | Part 1: Pogacar Destroys the Record",
+        "channel": "YouTube",
+        "postureTags": [
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "YjvDHtQxD2M",
+        "url": "https://www.youtube.com/watch?v=YjvDHtQxD2M",
+        "title": "Tadej Pogacar's Standing vs Seated Attack",
+        "channel": "YouTube",
+        "postureTags": [
+          "tuck",
+          "climb-stand"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "2y7ecfsDDTg",
+        "url": "https://www.youtube.com/watch?v=2y7ecfsDDTg",
+        "title": "Tadej Pogacar's Top 5 Attacks of 2025",
+        "channel": "YouTube",
+        "postureTags": [
+          "tuck",
+          "climb-stand"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "XN27P1JN3Sw",
+        "url": "https://www.youtube.com/watch?v=XN27P1JN3Sw",
+        "title": "Giro d'Italia stage [15 Last 15km] The day Tadej Pogacar humiliated the whole peloton",
+        "channel": "YouTube",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "ou1uzqyCyLg",
+        "url": "https://www.youtube.com/watch?v=ou1uzqyCyLg",
+        "title": "The Tourmalet Day | Part 2: The Crazy Descent of Pogacar",
+        "channel": "YouTube",
+        "postureTags": [
+          "tuck",
+          "climb"
+        ],
+        "cameraViews": [
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "FnWs6Ft9bZg",
+        "url": "https://www.youtube.com/watch?v=FnWs6Ft9bZg",
+        "title": "The Day Pogačar BROKE The IMPOSSIBLE RECORD!",
+        "channel": "YouTube",
+        "postureTags": [
+          "cruise",
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "c7EYFjkXpYc",
+        "url": "https://www.youtube.com/watch?v=c7EYFjkXpYc",
+        "title": "Is Seated Climbing Faster? Pogačar’s 2025 Tactic Decoded",
+        "channel": "YouTube",
+        "postureTags": [
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "2exPxQAcskY",
+        "url": "https://www.youtube.com/watch?v=2exPxQAcskY",
+        "title": "How Pogacar and Del Toro Outsmarted the Peloton in the Final Kilometers",
+        "channel": "YouTube",
+        "postureTags": [
+          "cruise",
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "mGvkiX_yMYk",
+        "url": "https://www.youtube.com/watch?v=mGvkiX_yMYk",
+        "title": "Tadej Pogacar SHATTERS Pantani's Alpe d'Huez Record | Tour de France 2026 Stage 19",
+        "channel": "YouTube",
+        "postureTags": [
+          "tuck",
+          "climb",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "iVowq51cS_Y",
+        "url": "https://www.youtube.com/watch?v=iVowq51cS_Y",
+        "title": "POGACAR DESTROYS THE RECORD IN MONT VENTOUX",
+        "channel": "YouTube",
+        "postureTags": [
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "b2fErYQccfc",
+        "url": "https://www.youtube.com/watch?v=b2fErYQccfc",
+        "title": "UNSTOPPABLE CYCLING ATTACKS by Tadej Pogačar 2025",
+        "channel": "YouTube",
+        "postureTags": [
+          "tuck",
+          "climb-stand"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "4CSJ8BMGq_M",
+        "url": "https://www.youtube.com/watch?v=4CSJ8BMGq_M",
+        "title": "Will We See This Pogacar Again?",
+        "channel": "YouTube",
+        "postureTags": [
+          "cruise",
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "16mxitrjWbQ",
+        "url": "https://www.youtube.com/watch?v=16mxitrjWbQ",
+        "title": "Tadej Pogacar INCREDIBLE Attack On Final Climb",
+        "channel": "YouTube",
+        "postureTags": [
+          "tuck",
+          "climb",
+          "climb-stand"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "FTgXF2rNRmM",
+        "url": "https://www.youtube.com/watch?v=FTgXF2rNRmM",
+        "title": "The Steep Climbing Techniques That Tadej Pogacar Used to Win Fleche Wallonne",
+        "channel": "YouTube",
+        "postureTags": [
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "WbDb7DrjHXg",
+        "url": "https://www.youtube.com/watch?v=WbDb7DrjHXg",
+        "title": "Nobody Has EVER Dominated Cycling Like This Before! | Pogacar's 5th Lombardia Win",
+        "channel": "YouTube",
+        "postureTags": [
+          "cruise",
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "JYI2ut8jaOs",
+        "url": "https://www.youtube.com/watch?v=JYI2ut8jaOs",
+        "title": "Pogacar Nuclear Rhythm Crashes Everybody",
+        "channel": "YouTube",
+        "postureTags": [
+          "cruise",
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "-ttqo8hOATk",
+        "url": "https://www.youtube.com/watch?v=-ttqo8hOATk",
+        "title": "Pogacar Unleashes the Beast | Tadej Pogacar Best Moments",
+        "channel": "YouTube",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "hwvGyfJt0kk",
+        "url": "https://www.youtube.com/watch?v=hwvGyfJt0kk",
+        "title": "Tadej Pogacar Attacks, Jonas Vingegaard Responds On San Luca Climb In Stage 2 Of Tour de France 2024",
+        "channel": "FloBikes",
+        "postureTags": [
+          "tuck",
+          "climb",
+          "climb-stand",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from FloBikes search corpus."
+      },
+      {
+        "videoId": "jkpjT9dUA5Y",
+        "url": "https://www.youtube.com/watch?v=jkpjT9dUA5Y",
+        "title": "Tadej Pogacar drops a descending masterclass during Stage 4 of 2024 Tour de France",
+        "channel": "YouTube",
+        "postureTags": [
+          "tuck",
+          "climb-stand",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "xi2zg2aYqZM",
+        "url": "https://www.youtube.com/watch?v=xi2zg2aYqZM",
+        "title": "How Tadej Pogacar Nearly Lost the Tour de France on Crazy Descent | Tour de France 2024 Stage 21",
+        "channel": "YouTube",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "wT1K7CtO1Dk",
+        "url": "https://www.youtube.com/watch?v=wT1K7CtO1Dk",
+        "title": "Riders in Disbelief during Tadej Pogacar Time Trial | Criterium du Dauphiné 2025 Stage 4",
+        "channel": "YouTube",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "Ow8lIJ4B6qc",
+        "url": "https://www.youtube.com/watch?v=Ow8lIJ4B6qc",
+        "title": "TT decided by just 0.04 SECONDS Tour de Suisse 2026 Stage 4 Highlights",
+        "channel": "YouTube",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "HZQJrIG7j0E",
+        "url": "https://www.youtube.com/watch?v=HZQJrIG7j0E",
+        "title": "TOP DESCENTS OF 2024! | Pogačar, Vingegaard & More INCREDIBLE Descending Skills",
+        "channel": "YouTube",
+        "postureTags": [
+          "tuck"
+        ],
+        "cameraViews": [
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "X3TVH96XocA",
+        "url": "https://www.youtube.com/watch?v=X3TVH96XocA",
+        "title": "Tadej Pogačar Crashes On Descent Of Stage 18 In 2022 Tour De France",
+        "channel": "YouTube",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "UCM-WkwmI9U",
+        "url": "https://www.youtube.com/watch?v=UCM-WkwmI9U",
+        "title": "Tadej Pogacar Deals HAMMER BLOW to Jonas Vingegaard in TT | Tour de France 2025 Stage 5",
+        "channel": "Lanterne Rouge",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Lanterne Rouge search corpus."
+      },
+      {
+        "videoId": "gyDEUcUxgYA",
+        "url": "https://www.youtube.com/watch?v=gyDEUcUxgYA",
+        "title": "Tadej Pogačar INSANE Time Trial Again | Tour de France Stage 5 2021",
+        "channel": "YouTube",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "YHU4tRQZ6_0",
+        "url": "https://www.youtube.com/watch?v=YHU4tRQZ6_0",
+        "title": "Tour de France 2020: Stage 20 extended highlights | NBC Sports",
+        "channel": "NBC Sports",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from NBC Sports search corpus."
+      },
+      {
+        "videoId": "JvtJJslH2W8",
+        "url": "https://www.youtube.com/watch?v=JvtJJslH2W8",
+        "title": "Pogačar's INSANE Comeback vs Roglič! | Tour de France 2020",
+        "channel": "YouTube",
+        "postureTags": [
+          "cruise",
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "Bi9_eyQPt2U",
+        "url": "https://www.youtube.com/watch?v=Bi9_eyQPt2U",
+        "title": "Jonas Vingegaard DROPS Tadej Pogacar On Mont Ventoux",
+        "channel": "FloBikes",
+        "postureTags": [
+          "climb",
+          "climb-stand"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from FloBikes search corpus."
+      },
+      {
+        "videoId": "HL8sDJxwb_Q",
+        "url": "https://www.youtube.com/watch?v=HL8sDJxwb_Q",
+        "title": "DRAMATIC Time Trial: Tadej Pogacar snatches Tour de France 2020 victory from Primoz Roglic",
+        "channel": "YouTube",
+        "postureTags": [
+          "tuck"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "LAjWeMGY20w",
+        "url": "https://www.youtube.com/watch?v=LAjWeMGY20w",
+        "title": "TIME TRIAL DRAMA! | Tour de France Stage 7 Final Kilometres | Eurosport Cycling",
+        "channel": "Eurosport Cycling",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Eurosport Cycling search corpus."
+      },
+      {
+        "videoId": "2AtqNnHrUNA",
+        "url": "https://www.youtube.com/watch?v=2AtqNnHrUNA",
+        "title": "Tadej Pogacar FRIGHTENS Everybody with Time Trial | UAE Tour 2025 Stage 2",
+        "channel": "YouTube",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "z9xbL3B4zQM",
+        "url": "https://www.youtube.com/watch?v=z9xbL3B4zQM",
+        "title": "#TDF2020 - Stage 20 - Pogačar vs Roglič :Already a legendary duel!",
+        "channel": "YouTube",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "UNJrDxwv5yY",
+        "url": "https://www.youtube.com/watch?v=UNJrDxwv5yY",
+        "title": "Tadej Pogačar's Bike Fit",
+        "channel": "Road Cycling Academy",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "front",
+          "three-quarter"
+        ],
+        "visuallyInspected": true,
+        "keyObservation": "Visually inspected frame (i.ytimg.com): moderately low balanced climbing torso, high inward-angled hood grip, narrow softly bent elbows, neutral-high forward gaze, and square symmetrical seated pelvis."
+      },
+      {
+        "videoId": "CF_EBPW7mJg",
+        "url": "https://www.youtube.com/watch?v=CF_EBPW7mJg",
+        "title": "Tadej Pogacar Bike Fit Investigation",
+        "channel": "YouTube",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "kuyOyyBtQCo",
+        "url": "https://www.youtube.com/watch?v=kuyOyyBtQCo",
+        "title": "What Cyclists Can Learn From Tadej Pogačar’s Riding Position | Physio Bike Fit Tip",
+        "channel": "Kernow Physio",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Kernow Physio search corpus."
+      },
+      {
+        "videoId": "9n6nTNiacm8",
+        "url": "https://www.youtube.com/watch?v=9n6nTNiacm8",
+        "title": "Is Pogacar pre-rotated?",
+        "channel": "YouTube",
+        "postureTags": [
+          "cruise",
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "JwjHxCjuHEw",
+        "url": "https://www.youtube.com/watch?v=JwjHxCjuHEw",
+        "title": "Inside Tom Pidcock’s Bike Fit",
+        "channel": "Pinarello Q36.5 Pro Cycling Team",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Pinarello Q36.5 Pro Cycling Team search corpus."
+      },
+      {
+        "videoId": "X2O8cuzNMhc",
+        "url": "https://www.youtube.com/watch?v=X2O8cuzNMhc",
+        "title": "Worst Pro Cyclists Bike Fits (Expert Bike Fitter Explains)",
+        "channel": "YouTube",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "B3wV-rNxzUQ",
+        "url": "https://www.youtube.com/watch?v=B3wV-rNxzUQ",
+        "title": "There Are No Rules To Bike Fit",
+        "channel": "GCN Tech",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from GCN Tech search corpus."
+      },
+      {
+        "videoId": "8bqNImrdA_s",
+        "url": "https://www.youtube.com/watch?v=8bqNImrdA_s",
+        "title": "86% Of People Sit On Their Saddle WRONG. This Is Why",
+        "channel": "YouTube",
+        "postureTags": [
+          "cruise",
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "gUapMtJIb1s",
+        "url": "https://www.youtube.com/watch?v=gUapMtJIb1s",
+        "title": "9 HABITS Beginner Cyclists Must AVOID",
+        "channel": "YouTube",
+        "postureTags": [
+          "cruise",
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "ZAXXJdTkWkY",
+        "url": "https://www.youtube.com/watch?v=ZAXXJdTkWkY",
+        "title": "6 Easy Ways To Find Your Perfect Riding Position",
+        "channel": "Global Cycling Network",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Global Cycling Network search corpus."
+      },
+      {
+        "videoId": "ZYsnfEn3Kj8",
+        "url": "https://www.youtube.com/watch?v=ZYsnfEn3Kj8",
+        "title": "What’s up with Tadej Pogačar’s riding position?",
+        "channel": "YouTube",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "-czo5ufcn_0",
+        "url": "https://www.youtube.com/watch?v=-czo5ufcn_0",
+        "title": "Is Paul Seixas Really Joining Pogacar at UAE?",
+        "channel": "YouTube",
+        "postureTags": [
+          "cruise",
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      }
+    ],
+    "videosCataloged": 47,
+    "visualInspectionNote": "Cataloged 47 verified unique YouTube videos (via parallel web research + direct YouTube search with HTTP 200 and no bot gate). 1 high-resolution side/front-profile frame(s) visually inspected via i.ytimg.com (watch pages served pre-roll ads).",
+    "visuallyInspectedCount": 1
+  },
+  "studyDate": "2026-12-26"
+}

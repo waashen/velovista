@@ -260,17 +260,20 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
     ];
     ambientRiders.forEach((a) => scene.add(a.rig.root));
 
-    // Hot-swap custom .GLB or Garage loadout safely with unmount guard
+    // Hot-swap custom .GLB or Garage loadout safely with unmount & race guard
     let disposed = false;
     let activeCustomUrl: string | null = null;
+    let swapReqId = 0;
     const maybeSwapPlayerRig = (url: string | null, currentLoadout: RiderLoadout) => {
       const nextKey = `${currentLoadout.bikeId}|${currentLoadout.wheelsetId}|${currentLoadout.apparelId}|${currentLoadout.styleId ?? ''}`;
-      if (url === activeCustomUrl && (url !== null || nextKey === activeLoadoutKey)) return;
+      if (url === activeCustomUrl && nextKey === activeLoadoutKey) return;
+
+      const resolved = resolveLoadout(currentLoadout);
 
       if (!url) {
+        swapReqId += 1;
         activeCustomUrl = null;
         activeLoadoutKey = nextKey;
-        const resolved = resolveLoadout(currentLoadout);
         scene.remove(playerRig.root);
         playerRig.dispose();
         playerRig = createCyclistRig3D({
@@ -284,11 +287,17 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
         return;
       }
 
-      if (url === activeCustomUrl) return;
+      const reqId = ++swapReqId;
       activeCustomUrl = url;
-      loadCustomGlbRig(url, 'player')
+      activeLoadoutKey = nextKey;
+      loadCustomGlbRig(url, 'player', {
+        bike: resolved.bike,
+        wheelset: resolved.wheelset,
+        apparel: resolved.apparel,
+        style: resolved.style,
+      })
         .then((loaded) => {
-          if (disposed || activeCustomUrl !== url) {
+          if (disposed || reqId !== swapReqId) {
             loaded.dispose();
             return;
           }

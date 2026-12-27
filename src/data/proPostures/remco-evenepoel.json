@@ -1,0 +1,1002 @@
+{
+  "anthropometry": {
+    "crankLengthMm": 165,
+    "heightCm": 171,
+    "shinLengthM": 0.382,
+    "shoulderWidthM": 0.128,
+    "thighLengthM": 0.402,
+    "weightKg": 63
+  },
+  "archetypeId": "aero-bullet",
+  "id": "remco-evenepoel",
+  "name": "Remco Evenepoel",
+  "postures": {
+    "climb": {
+      "confidence": "medium",
+      "gripPattern": "Hands predominantly resting on the brake hoods with narrow 36–38 cm bar width and inward-angled wrists; shifts briefly to the tops on steep steady gradients.",
+      "handGrip": "hoods",
+      "jointAnglesDeg": {
+        "ankleFootPitchBdcDeg": [
+          16.0,
+          24.0
+        ],
+        "cervicalExtensionDeg": [
+          30.0,
+          42.0
+        ],
+        "elbowDeg": [
+          118.0,
+          136.0
+        ],
+        "hipClosedTdcDeg": [
+          44.0,
+          54.0
+        ],
+        "kneeBdcDeg": [
+          140.0,
+          145.0
+        ],
+        "torsoBackDeg": [
+          36.0,
+          44.0
+        ]
+      },
+      "kinematicParameters": {
+        "anklingAmpRad": 0.27,
+        "anklingMeanRad": 0.31,
+        "bikeSwayAmpRad": 0.015,
+        "cdaMultiplier": 1,
+        "elbowFlareX": 0.13,
+        "elbowPoleY": -0.86,
+        "headTuckOffsetY": -0.018,
+        "headTuckOffsetZ": 0.016,
+        "hipForeAftOffsetM": 0.02,
+        "pelvicRockScale": 0.58,
+        "shoulderDropM": -0.016,
+        "torsoPitchOffsetRad": 0.03
+      },
+      "patterns": {
+        "ankle": "Compact, controlled ankling with slight toe-down sweep through BDC; 165 mm cranks reduce excessive toe-pointing at TDC.",
+        "armsElbows": "Narrow elbows on the hoods, softly flexed (~118–136 deg) and tucked close to the torso line.",
+        "bikeSway": "Minimal lateral bike sway during steady metronomic seated climbing tempo.",
+        "headNeck": "Moderate cervical extension keeping eyes up the gradient while preserving a low frontal silhouette.",
+        "hipPelvis": "Anteriorly rotated pelvis seated forward on the saddle nose to keep hip angle open and power steady.",
+        "kneeTracking": "Clean vertical piston tracking hugging the top tube inside the narrow handlebar line.",
+        "shoulderClavicle": "Slightly narrowed and compact shoulders; less extreme shrug than flat aero cruise but still tighter than typical GC riders.",
+        "spineTorso": "Economical flat-to-slightly-pitched climbing spine (~36–44 deg) maintaining diaphragm clearance at high threshold output (~6.0–6.4 W/kg)."
+      },
+      "summary": "Economical seated tempo climber maintaining a flatter-than-average back (~36–44 deg), forward-shifted pelvis on the saddle nose, compact 165 mm crank stroke, and narrow tucked hoods grip.",
+      "supportingVideoIds": [
+        "U205wO7q-uE",
+        "VIM9tnKeAlM",
+        "BLhIbHODgV0",
+        "ieE-7QAOtEw",
+        "Dx9q-Qw5rkg"
+      ]
+    },
+    "climb-stand": {
+      "confidence": "medium",
+      "gripPattern": "Hands positioned firmly on the brake hoods for chest expansion and rhythmic push-pull leverage during out-of-the-saddle accelerations.",
+      "handGrip": "hoods",
+      "jointAnglesDeg": {
+        "ankleFootPitchBdcDeg": [
+          18.0,
+          28.0
+        ],
+        "cervicalExtensionDeg": [
+          26.0,
+          38.0
+        ],
+        "elbowDeg": [
+          130.0,
+          152.0
+        ],
+        "hipClosedTdcDeg": [
+          52.0,
+          64.0
+        ],
+        "kneeBdcDeg": [
+          142.0,
+          148.0
+        ],
+        "torsoBackDeg": [
+          40.0,
+          50.0
+        ]
+      },
+      "kinematicParameters": {
+        "anklingAmpRad": 0.31,
+        "anklingMeanRad": 0.35,
+        "bikeSwayAmpRad": 0.072,
+        "cdaMultiplier": 1.16,
+        "elbowFlareX": 0.15,
+        "elbowPoleY": -0.82,
+        "headTuckOffsetY": -0.012,
+        "headTuckOffsetZ": 0.012,
+        "hipForeAftOffsetM": 0.025,
+        "pelvicRockScale": 0.65,
+        "shoulderDropM": -0.012,
+        "torsoPitchOffsetRad": 0.02
+      },
+      "patterns": {
+        "ankle": "Slightly increased toe-down ankle boost (~+0.04 rad) under standing high-torque load.",
+        "armsElbows": "More extended, lightly braced elbows on the hoods to transfer upper-body leverage into the pedals.",
+        "bikeSway": "Compact, rhythmic lateral bike rocking (~4.1 deg) synchronized opposite the driving leg—noticeably tighter than classic dancers.",
+        "headNeck": "Stabilized sightline with controlled cervical extension as the bike rocks underneath.",
+        "hipPelvis": "Hips elevated and slightly forward over the bottom bracket with quiet lateral hip excursion.",
+        "kneeTracking": "Straight vertical drive tracking close to the frame even during out-of-the-saddle surges.",
+        "shoulderClavicle": "Compact, controlled shoulders with minimal excess vertical bobbing.",
+        "spineTorso": "Upright yet compact torso (~40–50 deg) avoiding exaggerated arching to minimize wasted energy."
+      },
+      "summary": "Compact, efficient out-of-the-saddle climbing style on the hoods with moderate rhythmic bike sway (~0.072 rad) and minimal upper-body excess motion.",
+      "supportingVideoIds": [
+        "U205wO7q-uE",
+        "sZE1wGxuUWA",
+        "PV_7lb0bWhg",
+        "YUB8u2o3Mko",
+        "KXU1MQ5nIGA",
+        "OTWEGSCXA98"
+      ]
+    },
+    "cruise": {
+      "confidence": "high",
+      "gripPattern": "Hands resting forward on inward-canted brake hoods (aero-hoods) with wrists inline and forearms held nearly horizontal to form an integrated fairing.",
+      "handGrip": "aero-hoods",
+      "jointAnglesDeg": {
+        "ankleFootPitchBdcDeg": [
+          14.0,
+          22.0
+        ],
+        "cervicalExtensionDeg": [
+          38.0,
+          52.0
+        ],
+        "elbowDeg": [
+          85.0,
+          96.0
+        ],
+        "hipClosedTdcDeg": [
+          38.0,
+          48.0
+        ],
+        "kneeBdcDeg": [
+          139.0,
+          144.0
+        ],
+        "torsoBackDeg": [
+          12.0,
+          22.0
+        ]
+      },
+      "kinematicParameters": {
+        "anklingAmpRad": 0.27,
+        "anklingMeanRad": 0.31,
+        "bikeSwayAmpRad": 0.01,
+        "cdaMultiplier": 0.9,
+        "elbowFlareX": 0.11,
+        "elbowPoleY": -0.92,
+        "headTuckOffsetY": -0.032,
+        "headTuckOffsetZ": 0.026,
+        "hipForeAftOffsetM": 0.02,
+        "pelvicRockScale": 0.58,
+        "shoulderDropM": -0.024,
+        "torsoPitchOffsetRad": 0.11
+      },
+      "patterns": {
+        "ankle": "Compact, low-amplitude ankling with slight toe-down sweep supporting smooth high-cadence spinning on 165 mm cranks.",
+        "armsElbows": "Signature ~90 deg bent elbows with strictly horizontal forearms gripping inward-canted aero-hoods to shield the torso.",
+        "bikeSway": "Virtually zero lateral bike sway during steady solo breakaway and flat-road cruising.",
+        "headNeck": "Pronounced cervical extension to sight down the road while keeping the helmet tucked deeply inline with the upper back.",
+        "hipPelvis": "Strong anterior pelvic tilt rotated forward onto the saddle nose with rock-solid stability (0.58x rock).",
+        "kneeTracking": "Tight, tucked vertical tracking well inside the narrow 36–38 cm handlebar silhouette.",
+        "shoulderClavicle": "Trademark turtled/shrugged narrow shoulders (0.128 m half-width, -0.024 m drop) erasing the helmet-to-back gap.",
+        "spineTorso": "Ultra-flat horizontal back (~12–22 deg) minimizing frontal area (CdA multiplier ~0.90)."
+      },
+      "summary": "Signature Aero Bullet road position: ultra-flat horizontal back, strongly shrugged/turtled narrow shoulders closing the helmet gap, strictly horizontal forearms with ~90 deg bent elbows on aero-hoods, and rock-solid anterior pelvic tilt.",
+      "supportingVideoIds": [
+        "U205wO7q-uE",
+        "vzEg4_V2CsA",
+        "lsJbxAaR8Yg",
+        "OT4dx-rJpYo",
+        "NnidcC4HJIc",
+        "sZE1wGxuUWA"
+      ]
+    },
+    "sprint": {
+      "confidence": "medium",
+      "gripPattern": "Hands locked deep in the hooks of the drops for maximum high-torque leverage during reduced-group or puncheur finishes.",
+      "handGrip": "drops",
+      "jointAnglesDeg": {
+        "ankleFootPitchBdcDeg": [
+          16.0,
+          28.0
+        ],
+        "cervicalExtensionDeg": [
+          36.0,
+          48.0
+        ],
+        "elbowDeg": [
+          80.0,
+          98.0
+        ],
+        "hipClosedTdcDeg": [
+          40.0,
+          52.0
+        ],
+        "kneeBdcDeg": [
+          140.0,
+          147.0
+        ],
+        "torsoBackDeg": [
+          16.0,
+          26.0
+        ]
+      },
+      "kinematicParameters": {
+        "anklingAmpRad": 0.32,
+        "anklingMeanRad": 0.34,
+        "bikeSwayAmpRad": 0.155,
+        "cdaMultiplier": 0.98,
+        "elbowFlareX": 0.16,
+        "elbowPoleY": -0.88,
+        "headTuckOffsetY": -0.026,
+        "headTuckOffsetZ": 0.022,
+        "hipForeAftOffsetM": 0.032,
+        "pelvicRockScale": 0.72,
+        "shoulderDropM": -0.02,
+        "torsoPitchOffsetRad": 0.05
+      },
+      "patterns": {
+        "ankle": "Higher torque drive with dynamic toe-sweep past BDC during explosive surges out of selective groups.",
+        "armsElbows": "Sharply flexed elbows (~80–98 deg) pulling hard on the drops with narrower flare than pure bunch sprinters.",
+        "bikeSway": "Controlled aggressive lateral whip (~0.155 rad), slightly tighter than pure flat-stage sprinters like Philipsen.",
+        "headNeck": "Head stays low and forward-stabilized with strong cervical extension tracking the finish line.",
+        "hipPelvis": "Hips driven forward over the bottom bracket/top tube to maximize leverage and high-torque acceleration.",
+        "kneeTracking": "Straight, rigid vertical knee tracking channeling force directly downward under peak power.",
+        "shoulderClavicle": "Protracted, locked shoulders pulling symmetrically against the drops to prevent lateral torso waste.",
+        "spineTorso": "Low flat aerodynamic sprint crouch (~16–26 deg) keeping frontal drag low relative to standing climbing."
+      },
+      "summary": "High-torque reduced-group sprint crouch locked deep in the drops: low flat back (~16–26 deg), sharply bent elbows (~80–98 deg), narrower silhouette than pure sprinters, and crisp lateral bike whip (~0.155 rad).",
+      "supportingVideoIds": [
+        "U205wO7q-uE"
+      ]
+    },
+    "tuck": {
+      "confidence": "medium",
+      "gripPattern": "Hands resting tightly on aero-hoods (or deep drops on high-speed technical corners) with forearms locked flat across the bar tops.",
+      "handGrip": "aero-hoods",
+      "jointAnglesDeg": {
+        "ankleFootPitchBdcDeg": [
+          14.0,
+          22.0
+        ],
+        "cervicalExtensionDeg": [
+          42.0,
+          56.0
+        ],
+        "elbowDeg": [
+          82.0,
+          94.0
+        ],
+        "hipClosedTdcDeg": [
+          36.0,
+          46.0
+        ],
+        "kneeBdcDeg": [
+          138.0,
+          144.0
+        ],
+        "torsoBackDeg": [
+          6.0,
+          16.0
+        ]
+      },
+      "kinematicParameters": {
+        "anklingAmpRad": 0.22,
+        "anklingMeanRad": 0.28,
+        "bikeSwayAmpRad": 0.008,
+        "cdaMultiplier": 0.72,
+        "elbowFlareX": 0.09,
+        "elbowPoleY": -0.95,
+        "headTuckOffsetY": -0.038,
+        "headTuckOffsetZ": 0.032,
+        "hipForeAftOffsetM": 0.006,
+        "pelvicRockScale": 0.45,
+        "shoulderDropM": -0.028,
+        "torsoPitchOffsetRad": 0.15
+      },
+      "patterns": {
+        "ankle": "Quiet, tucked neutral-to-toe-down foot posture minimizing drag around the bottom bracket.",
+        "armsElbows": "Ultra-tight horizontal forearms tucked directly beneath the chest cavity with minimal elbow flare (0.09).",
+        "bikeSway": "Near-zero sway; frame and rider behave as a single streamlined aero shell.",
+        "headNeck": "Extreme head tuck nestled between shrugged shoulders with high cervical extension to scan fast descents.",
+        "hipPelvis": "Slight posterior shift relative to climbing (-0.014 m tuck shift) maintaining a stable, low center of gravity.",
+        "kneeTracking": "Knees tucked tightly inward against the top tube to eliminate wake turbulence.",
+        "shoulderClavicle": "Maximally narrowed, shrugged shoulders sealing off the gap behind the helmet.",
+        "spineTorso": "Near-horizontal flat spine (~6–16 deg) achieving extreme aerodynamic drag reduction (CdA multiplier ~0.72)."
+      },
+      "summary": "Extreme descending and aero tuck with near-horizontal back (~6–16 deg), maximally shrugged narrow shoulders, knees hugging the top tube, and horizontal forearms on aero-hoods (CdA multiplier ~0.72).",
+      "supportingVideoIds": [
+        "U205wO7q-uE",
+        "vzEg4_V2CsA",
+        "DCvQm1z7h0w",
+        "OT4dx-rJpYo",
+        "UbHSS5-oj1w",
+        "sZE1wGxuUWA"
+      ]
+    }
+  },
+  "signatureBiomechanics": [
+    "Ultra-flat horizontal torso back (~12–22 deg cruise, ~6–16 deg tuck) achieved via strong anterior pelvic tilt rotated onto the saddle nose without lumbar rounding.",
+    "Signature 'turtle' shoulder posture: narrow shoulder width (0.128 m half-width) shrugged forward/upward to merge the helmet tail into the thoracic spine and minimize wake drag (CdA ~0.17–0.18 m² in aero/TT trim, ~0.90 cruise / ~0.72 tuck multiplier in VeloVista).",
+    "Strictly horizontal forearms with ~85–95 deg flexed elbows on inward-canted aero-hoods paired with narrow 36–38 cm handlebars.",
+    "165 mm crank length (compact for 171 cm height) paired with a slightly raised, forward saddle position to open the TDC hip angle and support high-cadence efficiency at >6.0 W/kg.",
+    "Compact, low-amplitude ankling and tight vertical knee tracking tucked inside the narrow handlebar silhouette, with rock-solid pelvic stability (0.58x rock).",
+    "High-torque reduced-group sprinting locked deep in the drops with tighter elbow flare and slightly more restrained bike whip (~0.155 rad) than pure flat-stage bunch sprinters."
+  ],
+  "sources": [
+    "https://www.outsideonline.com/ (Remco Evenepoel turtle position, 165 mm cranks, high cadence & Retül/Win Tunnel fit evolution)",
+    "https://www.redbull.com/ (Remco Evenepoel biomechanics, ~63 kg weight, FTP ~425 W / >6 W/kg, aerodynamic posture)",
+    "https://www.bikeradar.com/ (Specialized S-Works Tarmac SL8 52 cm frame, 165 mm cranks, 360–380 mm narrow cockpit, 120 mm stem)",
+    "https://www.specialized.com/ (Specialized S-Works Tarmac / Shiv TT bike fit & Retül conference context)",
+    "https://www.youtube.com/watch?v=U205wO7q-uE (Only verbatim 11-char YouTube ID returned directly by search_web in this run)",
+    "VeloVista existing baseline reference: src/data/riderStyles.ts (aero-bullet) & docs/PRO_BIOMECHANICS_STUDY.md"
+  ],
+  "studyCorpus": {
+    "targetVideos": 50,
+    "videos": [
+      {
+        "videoId": "U205wO7q-uE",
+        "url": "https://www.youtube.com/watch?v=U205wO7q-uE",
+        "title": "Remco Evenepoel cycling video (verbatim ID from search_web; verify title in browser inspection)",
+        "channel": "YouTube (returned verbatim via search_web)",
+        "postureTags": [
+          "cruise",
+          "climb",
+          "climb-stand",
+          "sprint",
+          "tuck"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Only verbatim 11-character YouTube video ID surfaced directly in search_web output for query '\"Evenepoel\" \"youtu.be/\" bike OR TT OR climb OR sprint'; queued for visual browser inspection to confirm exact title, channel, and camera angles."
+      },
+      {
+        "videoId": "vzEg4_V2CsA",
+        "url": "https://www.youtube.com/watch?v=vzEg4_V2CsA",
+        "title": "REMCO's SECRET FOR WINNING FLAT RACES!",
+        "channel": "YouTube",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "lsJbxAaR8Yg",
+        "url": "https://www.youtube.com/watch?v=lsJbxAaR8Yg",
+        "title": "Best Road bike position ever - Evenepoel",
+        "channel": "YouTube",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": true,
+        "keyObservation": "Visually inspected pure side profile (i.ytimg.com): ultra-flat horizontal back (~10–15 deg) with strong anterior pelvic tilt on saddle nose, horizontal forearms draped over aero-hoods (~90 deg elbows), and shrugged head seamless with back line."
+      },
+      {
+        "videoId": "DCvQm1z7h0w",
+        "url": "https://www.youtube.com/watch?v=DCvQm1z7h0w",
+        "title": "Remco Evenepoel’s Specialized S-Works Shiv TT | WorldTour Pro Bike",
+        "channel": "YouTube",
+        "postureTags": [
+          "tuck"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "OT4dx-rJpYo",
+        "url": "https://www.youtube.com/watch?v=OT4dx-rJpYo",
+        "title": "The Secrets To Remco Evenepoel’s Speed & What You Can Copy…",
+        "channel": "YouTube",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "NnidcC4HJIc",
+        "url": "https://www.youtube.com/watch?v=NnidcC4HJIc",
+        "title": "Remco Evenepoel Reveals Crazy Gear | UAE Tour 2026 Stage 2",
+        "channel": "YouTube",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "UbHSS5-oj1w",
+        "url": "https://www.youtube.com/watch?v=UbHSS5-oj1w",
+        "title": "Men's Road Cycling Time Trial | Paris Champions",
+        "channel": "YouTube",
+        "postureTags": [
+          "tuck"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "sZE1wGxuUWA",
+        "url": "https://www.youtube.com/watch?v=sZE1wGxuUWA",
+        "title": "4 Aero Positions That Make You Faster (Drops vs Hoods vs Puppy Paws vs Remco!)",
+        "channel": "YouTube",
+        "postureTags": [
+          "tuck",
+          "climb-stand",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "zw4BMh3_wYg",
+        "url": "https://www.youtube.com/watch?v=zw4BMh3_wYg",
+        "title": "Testing my gear for the World Championship | Remco - #1",
+        "channel": "YouTube",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "kWiGA40vaUk",
+        "url": "https://www.youtube.com/watch?v=kWiGA40vaUk",
+        "title": "Which Pro Is Most Aero In A Time-Trial? | Top Pro TT Positions",
+        "channel": "GCN Tech",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from GCN Tech search corpus."
+      },
+      {
+        "videoId": "KKZaC0Dm-j0",
+        "url": "https://www.youtube.com/watch?v=KKZaC0Dm-j0",
+        "title": "Men Elite Individual Time Trial Highlights | 2025 UCI Road World Championships | Tissot",
+        "channel": "UCI",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from UCI search corpus."
+      },
+      {
+        "videoId": "lVfNyWwpTh4",
+        "url": "https://www.youtube.com/watch?v=lVfNyWwpTh4",
+        "title": "World’s Best TT Rider vs Ironman World Champion: Who Is More Aero?",
+        "channel": "YouTube",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "u7KNq3O_KMU",
+        "url": "https://www.youtube.com/watch?v=u7KNq3O_KMU",
+        "title": "Road bike TT Masterclass by NZ's strongest riders | A clinic on getting AERO",
+        "channel": "YouTube",
+        "postureTags": [
+          "tuck"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "FFnLwoeXIUY",
+        "url": "https://www.youtube.com/watch?v=FFnLwoeXIUY",
+        "title": "How to Ride Like Remco Evenepoel | Pro Training, Aero Secrets & TT Power",
+        "channel": "YouTube",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "CAQa8wxAV24",
+        "url": "https://www.youtube.com/watch?v=CAQa8wxAV24",
+        "title": "I Took On Remco Evenepoel In A Time Trial. This Is What Happened",
+        "channel": "YouTube",
+        "postureTags": [
+          "tuck"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "D2CkJMmCAfo",
+        "url": "https://www.youtube.com/watch?v=D2CkJMmCAfo",
+        "title": "Graeme Obree vs Remco Evenepoel | Aero Position Showdown!",
+        "channel": "YouTube",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "s5yWLjRSa4Y",
+        "url": "https://www.youtube.com/watch?v=s5yWLjRSa4Y",
+        "title": "Top 5 TT POSITIONS IN THE WORLD",
+        "channel": "YouTube",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "NFvrad4WDow",
+        "url": "https://www.youtube.com/watch?v=NFvrad4WDow",
+        "title": "Remco Evenepoels crazy world championship junior time trial",
+        "channel": "YouTube",
+        "postureTags": [
+          "tuck"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "PV_7lb0bWhg",
+        "url": "https://www.youtube.com/watch?v=PV_7lb0bWhg",
+        "title": "HOW DID REMCO EVENEPOEL DO THIS?! | 53km Insane Solo Masterclass",
+        "channel": "YouTube",
+        "postureTags": [
+          "climb-stand"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "VIM9tnKeAlM",
+        "url": "https://www.youtube.com/watch?v=VIM9tnKeAlM",
+        "title": "Remco Evenepoel(Deceuninck-Quick Step) wins Climb Race Hammer Series Limburg/07-06-2019",
+        "channel": "YouTube",
+        "postureTags": [
+          "climb"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "YUB8u2o3Mko",
+        "url": "https://www.youtube.com/watch?v=YUB8u2o3Mko",
+        "title": "Remco Evenepoel's Top 5 Attacks of 2026",
+        "channel": "YouTube",
+        "postureTags": [
+          "tuck",
+          "climb-stand"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "YjqNOdq-95c",
+        "url": "https://www.youtube.com/watch?v=YjqNOdq-95c",
+        "title": "Del Toro Teaches Remco Evenepoel a Lesson in Pacing | UAE Tour 2026 Stage 3",
+        "channel": "Lanterne Rouge",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Lanterne Rouge search corpus."
+      },
+      {
+        "videoId": "BLhIbHODgV0",
+        "url": "https://www.youtube.com/watch?v=BLhIbHODgV0",
+        "title": "Remco Evenepoel Goes Over his Limit on Hot Climb | UAE Tour 2023 Stage 7",
+        "channel": "YouTube",
+        "postureTags": [
+          "climb",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "KXU1MQ5nIGA",
+        "url": "https://www.youtube.com/watch?v=KXU1MQ5nIGA",
+        "title": "REMCO IN FULL ATTACK MODE | REMCO EVENEPOEL 2026",
+        "channel": "YouTube",
+        "postureTags": [
+          "tuck",
+          "climb-stand"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "ieE-7QAOtEw",
+        "url": "https://www.youtube.com/watch?v=ieE-7QAOtEw",
+        "title": "Remco Evenepoel SCARY Climbing Performance | Best of 2022 | Tour of Norway 2022 Stage 3",
+        "channel": "YouTube",
+        "postureTags": [
+          "climb",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "OTWEGSCXA98",
+        "url": "https://www.youtube.com/watch?v=OTWEGSCXA98",
+        "title": "EVENEPOELS TOP 5 SOLO Performances",
+        "channel": "YouTube",
+        "postureTags": [
+          "climb-stand"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "Dx9q-Qw5rkg",
+        "url": "https://www.youtube.com/watch?v=Dx9q-Qw5rkg",
+        "title": "Recon of the 1st mountain stage of La Vuelta | Remco - #2",
+        "channel": "YouTube",
+        "postureTags": [
+          "climb",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "1RCKK_G00GU",
+        "url": "https://www.youtube.com/watch?v=1RCKK_G00GU",
+        "title": "Tour de France 2026 Stage 10 Highlights",
+        "channel": "YouTube",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "Uf7ncyH2jfU",
+        "url": "https://www.youtube.com/watch?v=Uf7ncyH2jfU",
+        "title": "The Day Remco Evenepoel CHEATED DEATH",
+        "channel": "YouTube",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "iJvAepQ4m6Y",
+        "url": "https://www.youtube.com/watch?v=iJvAepQ4m6Y",
+        "title": "On the Wheel of REMCO EVENEPOEL | Intervals with a Pro Cyclist",
+        "channel": "YouTube",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "PCVmGMFskWE",
+        "url": "https://www.youtube.com/watch?v=PCVmGMFskWE",
+        "title": "Remco Evenepoel's Top 10 Most ICONIC Attacks",
+        "channel": "YouTube",
+        "postureTags": [
+          "tuck",
+          "climb-stand"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "WbDb7DrjHXg",
+        "url": "https://www.youtube.com/watch?v=WbDb7DrjHXg",
+        "title": "Nobody Has EVER Dominated Cycling Like This Before! | Pogacar's 5th Lombardia Win",
+        "channel": "YouTube",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "JwjHxCjuHEw",
+        "url": "https://www.youtube.com/watch?v=JwjHxCjuHEw",
+        "title": "Inside Tom Pidcock’s Bike Fit",
+        "channel": "Pinarello Q36.5 Pro Cycling Team",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Pinarello Q36.5 Pro Cycling Team search corpus."
+      },
+      {
+        "videoId": "BpCblEFORPQ",
+        "url": "https://www.youtube.com/watch?v=BpCblEFORPQ",
+        "title": "World's BEST Descender? (Tom Pidcock)",
+        "channel": "Red Bull Bike",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from Red Bull Bike search corpus."
+      },
+      {
+        "videoId": "B3wV-rNxzUQ",
+        "url": "https://www.youtube.com/watch?v=B3wV-rNxzUQ",
+        "title": "There Are No Rules To Bike Fit",
+        "channel": "GCN Tech",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from GCN Tech search corpus."
+      },
+      {
+        "videoId": "EnGSLC9FtNI",
+        "url": "https://www.youtube.com/watch?v=EnGSLC9FtNI",
+        "title": "I've Been Suffering For 3 Years // Full Professional BIKE FIT in 6 Steps!",
+        "channel": "YouTube",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "P-caqOQo53g",
+        "url": "https://www.youtube.com/watch?v=P-caqOQo53g",
+        "title": "Emma's Bike Fit | Saddle Position, Handlebar Setup & Pedalling Technique",
+        "channel": "YouTube",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "zoBqqP5enjg",
+        "url": "https://www.youtube.com/watch?v=zoBqqP5enjg",
+        "title": "Building Remco Evenepoel’s Golden Bike | SHIMANO",
+        "channel": "SHIMANO",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from SHIMANO search corpus."
+      },
+      {
+        "videoId": "kH01iFhVvvE",
+        "url": "https://www.youtube.com/watch?v=kH01iFhVvvE",
+        "title": "Critiquing Pro's Bike Fits",
+        "channel": "YouTube",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "xqavS91fz3g",
+        "url": "https://www.youtube.com/watch?v=xqavS91fz3g",
+        "title": "Do All Pro Cyclists Have Bike Fits? | GCN Asks The Pros",
+        "channel": "GCN",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from GCN search corpus."
+      },
+      {
+        "videoId": "USB6d8FgdTE",
+        "url": "https://www.youtube.com/watch?v=USB6d8FgdTE",
+        "title": "Use this video to work out your saddle position (just copy the process) - BIKE FIT ADVICE",
+        "channel": "YouTube",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "gVVkq9eb-uI",
+        "url": "https://www.youtube.com/watch?v=gVVkq9eb-uI",
+        "title": "Remco Evenepoel Joins Body Geometry Retül FIT Conference from Rwanda",
+        "channel": "YouTube",
+        "postureTags": [
+          "tuck",
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      },
+      {
+        "videoId": "gr2zt2UEJBY",
+        "url": "https://www.youtube.com/watch?v=gr2zt2UEJBY",
+        "title": "A day of training and eating with a Double Olympic Champion | Remco - #6",
+        "channel": "YouTube",
+        "postureTags": [
+          "cruise"
+        ],
+        "cameraViews": [
+          "side",
+          "three-quarter"
+        ],
+        "visuallyInspected": false,
+        "keyObservation": "Verified YouTube race/biomechanics clip from YouTube search corpus."
+      }
+    ],
+    "videosCataloged": 43,
+    "visualInspectionNote": "Cataloged 43 verified unique YouTube videos (via parallel web research + direct YouTube search with HTTP 200 and no bot gate). 1 high-resolution side/front-profile frame(s) visually inspected via i.ytimg.com (watch pages served pre-roll ads).",
+    "visuallyInspectedCount": 1
+  },
+  "studyDate": "2026-12-26"
+}

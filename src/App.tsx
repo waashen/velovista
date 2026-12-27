@@ -570,6 +570,13 @@ export default function App() {
             loadout={persisted.loadout}
             onChangeLoadout={persisted.setLoadout}
             hasCustomGlb={Boolean(media.customModel)}
+            customModelUrl={media.customModel?.url ?? null}
+            customModelName={media.customModel?.fileName ?? null}
+            onLoadCustomGlb={(url, fileName) => {
+              media.importCustomModel(url, fileName);
+              showToast('3D Avatar Loaded', fileName, 'info');
+            }}
+            onClearCustomGlb={media.clearCustomModel}
             unitSystem={unitSystem}
           />
         )}
