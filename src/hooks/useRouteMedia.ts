@@ -9,8 +9,8 @@ export interface CustomModelAsset {
 }
 
 export const DEFAULT_PRO_CYCLIST_MODEL: CustomModelAsset = {
-  url: './models/velovista-pro-cyclist.glb',
-  fileName: 'velovista-pro-cyclist.glb',
+  url: './models/velovista-quad-cyclist.glb',
+  fileName: 'velovista-quad-cyclist.glb',
 };
 
 function revokeIfBlobUrl(url: string | null | undefined) {

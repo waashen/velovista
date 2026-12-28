@@ -5,6 +5,7 @@ import {
   solveRiderPose,
   type RiderPose,
 } from '../../core/dynamics/riderPose';
+import { resolveBikeFit } from '../../core/dynamics/bikeFitSizing';
 import { resolveRiderStyle } from '../../data/riderStyles';
 import { disposeObject3D } from '../core/disposeObject3D';
 import { createHoloReplayMaterial } from '../shaders/holoReplayMaterial';
@@ -380,6 +381,7 @@ function buildCyclistMaterials(options: CreateCyclistRigOptions): CyclistMateria
 export function createCyclistRig3D(options: CreateCyclistRigOptions): CyclistRig3D {
   const { role, bike, wheelset, apparel } = options;
   const riderStyle = options.style ?? resolveRiderStyle();
+  const bikeFit = resolveBikeFit(options.bodyFit, riderStyle);
   const frameStyle = bike?.frameStyle ?? 'aero';
   const wheelStyle: WheelsetStyle = wheelset?.wheelStyle ?? 'deep60';
   const materials = buildCyclistMaterials(options);
@@ -391,7 +393,7 @@ export function createCyclistRig3D(options: CreateCyclistRigOptions): CyclistRig
   root.add(leanGroup);
   leanGroup.add(bikeSwayGroup);
 
-  // 1. Wheels
+  // 1. Wheels (constant 700c rolling radius 0.339m; front axle shifts with frame reach/stack)
   const rearWheel = buildAeroWheel(
     materials.tireMat,
     materials.rimMat,
@@ -406,6 +408,7 @@ export function createCyclistRig3D(options: CreateCyclistRigOptions): CyclistRig
   rearWheel.position.set(0, 0.34, -0.482);
   bikeSwayGroup.add(rearWheel);
 
+  const deltaFrontCenterM = bikeFit.deltaReachM * 0.85;
   const frontWheel = buildAeroWheel(
     materials.tireMat,
     materials.rimMat,
@@ -417,22 +420,47 @@ export function createCyclistRig3D(options: CreateCyclistRigOptions): CyclistRig
     'frontWheel',
     wheelStyle,
   );
-  frontWheel.position.set(0, 0.34, 0.496);
+  frontWheel.position.set(0, 0.34, 0.496 + deltaFrontCenterM);
   bikeSwayGroup.add(frontWheel);
 
-  // 2. Official Colnago Y1Rs Size M Frame & Cockpit (Stack 540, Reach 386, Hs 126.5, HTA 73.0°, STA 74.0°, BB drop 72, CS 408, FC 581, WB 978)
-  const saddleCompY = 0.172 - riderStyle.crankLengthM + riderStyle.saddleHeightOffsetM;
+  // 2. Parametric Road Frame & Cockpit (XS–XL, Size M matches official Colnago Y1Rs baseline exactly)
+  const bbYShift = bikeFit.bbY - 0.268;
+  const baseSaddleCompY = 0.172 - riderStyle.crankLengthM + riderStyle.saddleHeightOffsetM;
+  const saddleCompY = baseSaddleCompY + bikeFit.saddleDeltaY;
+  const saddleY = 0.877 + saddleCompY;
+  const saddleZ = bikeFit.saddleDeltaZ;
+  const dStack = bikeFit.deltaStackM;
+  const dReach = bikeFit.deltaReachM;
+  const dStem = bikeFit.deltaStemM;
+  const zBarShift = dReach + dStem;
   const anchors: FrameAnchors = {
-    vBB: new THREE.Vector3(0, 0.268, -0.08),
-    vSeatCluster: new THREE.Vector3(0, 0.728, -0.214),
-    vSeatTop: new THREE.Vector3(0, 0.863 + saddleCompY, -0.251 - saddleCompY * 0.2867),
-    vHeadTop: new THREE.Vector3(0, 0.808, 0.306),
-    vHeadBot: new THREE.Vector3(0, 0.687, 0.343),
-    vStemTip: new THREE.Vector3(0, 0.844, 0.418),
+    vBB: new THREE.Vector3(0, bikeFit.bbY, -0.08),
+    vSeatCluster: new THREE.Vector3(
+      0,
+      0.728 + dStack * 0.8 + bbYShift * 0.6,
+      -0.214 - dReach * 0.2,
+    ),
+    vSeatTop: new THREE.Vector3(
+      0,
+      0.863 + saddleCompY,
+      -0.251 - baseSaddleCompY * 0.2867 + saddleZ,
+    ),
+    vHeadTop: new THREE.Vector3(0, 0.808 + dStack + bbYShift, 0.306 + dReach),
+    vHeadBot: new THREE.Vector3(0, 0.687 + bbYShift + dStack * 0.55, 0.343 + dReach * 0.85),
+    vStemTip: new THREE.Vector3(0, 0.844 + dStack + bbYShift, 0.418 + zBarShift),
     vRearAxleL: new THREE.Vector3(-0.068, 0.34, -0.482),
     vRearAxleR: new THREE.Vector3(0.068, 0.34, -0.482),
-    vFrontAxleL: new THREE.Vector3(-0.052, 0.34, 0.496),
-    vFrontAxleR: new THREE.Vector3(0.052, 0.34, 0.496),
+    vFrontAxleL: new THREE.Vector3(-0.052, 0.34, 0.496 + deltaFrontCenterM),
+    vFrontAxleR: new THREE.Vector3(0.052, 0.34, 0.496 + deltaFrontCenterM),
+    barHalfWidthM: bikeFit.barHalfWidthM,
+    barReachM: bikeFit.barReachM,
+    barDropM: bikeFit.barDropM,
+    saddleY,
+    saddleZ,
+    deltaStackM: dStack,
+    deltaReachM: dReach,
+    deltaStemM: dStem,
+    deltaFrontCenterM,
   };
 
   FRAME_BUILDERS[frameStyle]({
@@ -454,8 +482,8 @@ export function createCyclistRig3D(options: CreateCyclistRigOptions): CyclistRig
 
   // 3. Sculpted Pro Rider Anatomy & Beacon
   const anatomy = buildRiderAnatomy(root, leanGroup, role, materials, apparel, {
-    thighLengthM: riderStyle.thighLengthM,
-    shinLengthM: riderStyle.shinLengthM,
+    thighLengthM: bikeFit.thighLengthM,
+    shinLengthM: bikeFit.shinLengthM,
   });
 
   // Reusable scratch vectors (zero per-frame GC allocations)
@@ -572,7 +600,7 @@ export function createCyclistRig3D(options: CreateCyclistRigOptions): CyclistRig
     // Pulse taillight
     materials.tailLightMat.emissiveIntensity = 1.6 + Math.sin(elapsedTime * 8) * 0.9;
 
-    // Solve pure biomechanics RiderPose using selected pro archetype
+    // Solve pure biomechanics RiderPose using selected pro archetype & body fit
     const pose = solveRiderPose(poseBlendState, dt, {
       crankAngle,
       cadenceRpm,
@@ -585,6 +613,7 @@ export function createCyclistRig3D(options: CreateCyclistRigOptions): CyclistRig
       role,
       bbPosition: anchors.vBB,
       style: riderStyle,
+      bikeFit,
     });
     lastPose = pose;
 
@@ -867,6 +896,7 @@ export function createCyclistRig3D(options: CreateCyclistRigOptions): CyclistRig
       if (!materials.isHolo && options.apparel) {
         character.applyApparel?.(options.apparel);
       }
+      character.setStature(bikeFit.thighLengthM, bikeFit.shinLengthM);
       if (lastPose) {
         character.update(lastPose);
       }

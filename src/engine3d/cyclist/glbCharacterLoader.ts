@@ -8,7 +8,59 @@ import {
   createGlbHumanoidDriver,
   type GlbMappingReport,
 } from './humanoidBoneDriver';
-import type { CyclistRig3D } from './types';
+import { UCI_RAINBOW_COLORS, type CyclistRig3D } from './types';
+
+let cachedRainbowJerseyTex: THREE.DataTexture | null = null;
+
+function getUciRainbowJerseyTexture(): THREE.DataTexture {
+  if (cachedRainbowJerseyTex) return cachedRainbowJerseyTex;
+  const W = 64;
+  const H = 256;
+  const data = new Uint8Array(W * H * 4);
+  const vBot = 0.46;
+  const vTop = 0.72;
+  const vSpan = vTop - vBot;
+
+  for (let y = 0; y < H; y++) {
+    const v = (y + 0.5) / H;
+    const inBandV = v >= vBot && v <= vTop;
+    const bandIdx = inBandV
+      ? Math.min(4, Math.max(0, Math.floor(((vTop - v) / vSpan) * 5)))
+      : -1;
+    const bandHex = bandIdx >= 0 ? UCI_RAINBOW_COLORS[bandIdx] : 0xf8fafc;
+    const br = (bandHex >> 16) & 0xff;
+    const bg = (bandHex >> 8) & 0xff;
+    const bb = bandHex & 0xff;
+
+    for (let x = 0; x < W; x++) {
+      const u = (x + 0.5) / W;
+      const isTorsoBand = inBandV && u <= 0.66;
+      const i = (y * W + x) * 4;
+      if (isTorsoBand) {
+        data[i] = br;
+        data[i + 1] = bg;
+        data[i + 2] = bb;
+      } else {
+        data[i] = 248;
+        data[i + 1] = 250;
+        data[i + 2] = 252;
+      }
+      data[i + 3] = 255;
+    }
+  }
+
+  const tex = new THREE.DataTexture(data, W, H, THREE.RGBAFormat, THREE.UnsignedByteType);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.flipY = false;
+  tex.channel = 1;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.needsUpdate = true;
+  cachedRainbowJerseyTex = tex;
+  return tex;
+}
 
 export type GlbApparelSlot =
   | 'jersey_main'
@@ -93,38 +145,119 @@ export function createGlbApparelController(root: THREE.Object3D): GlbApparelCont
     THREE.Material,
     { mat: THREE.Material & { color: THREE.Color }; slot: GlbApparelSlot; originalColor: THREE.Color }
   >();
+  const jerseyMeshes = new Set<THREE.Mesh>();
 
   root.traverse((child) => {
     if (!(child instanceof THREE.Mesh)) return;
     const mats = Array.isArray(child.material) ? child.material : [child.material];
     for (const mat of mats) {
-      if (!mat || entries.has(mat)) continue;
+      if (!mat) continue;
       if (!('color' in mat) || !(mat.color instanceof THREE.Color)) continue;
       if ('map' in mat && Boolean((mat as THREE.MeshStandardMaterial).map)) continue;
       const slot = classifyGlbApparelMaterial(mat.name);
       if (!slot) continue;
-      entries.set(mat, {
-        mat: mat as THREE.Material & { color: THREE.Color },
-        slot,
-        originalColor: mat.color.clone(),
-      });
+      if (slot === 'jersey_main' || slot === 'jersey_white' || slot === 'jersey_stripe') {
+        jerseyMeshes.add(child);
+      }
+      if (!entries.has(mat)) {
+        entries.set(mat, {
+          mat: mat as THREE.Material & { color: THREE.Color },
+          slot,
+          originalColor: mat.color.clone(),
+        });
+      }
     }
   });
+
+  let rainbowUvsReady = false;
+  const ensureRainbowUvs = () => {
+    if (rainbowUvsReady || jerseyMeshes.size === 0) return;
+    rainbowUvsReady = true;
+    let yMin = Infinity;
+    let yMax = -Infinity;
+    let maxAbsX = 0;
+
+    for (const mesh of jerseyMeshes) {
+      const pos = mesh.geometry?.getAttribute('position');
+      if (!pos) continue;
+      for (let i = 0; i < pos.count; i++) {
+        const px = Math.abs(pos.getX(i));
+        const py = pos.getY(i);
+        if (py < yMin) yMin = py;
+        if (py > yMax) yMax = py;
+        if (px > maxAbsX) maxAbsX = px;
+      }
+    }
+
+    const ySpan = Math.max(1e-4, yMax - yMin);
+    const xSpan = Math.max(1e-4, maxAbsX);
+    const doneGeos = new Set<THREE.BufferGeometry>();
+
+    for (const mesh of jerseyMeshes) {
+      const geo = mesh.geometry;
+      if (!geo || doneGeos.has(geo)) continue;
+      doneGeos.add(geo);
+      const pos = geo.getAttribute('position');
+      if (!pos) continue;
+      const uv1 = new Float32Array(pos.count * 2);
+      for (let i = 0; i < pos.count; i++) {
+        const u = Math.max(0, Math.min(1, Math.abs(pos.getX(i)) / xSpan));
+        const v = Math.max(0, Math.min(1, (pos.getY(i) - yMin) / ySpan));
+        uv1[i * 2] = u;
+        uv1[i * 2 + 1] = v;
+      }
+      geo.setAttribute('uv1', new THREE.BufferAttribute(uv1, 2));
+    }
+  };
 
   return {
     get slotCount() {
       return entries.size;
     },
     apply(apparel: ApparelCatalogItem | null): number {
+      const rainbowTex = cachedRainbowJerseyTex;
       if (!apparel) {
         for (const entry of entries.values()) {
+          const isJerseySlot =
+            entry.slot === 'jersey_main' ||
+            entry.slot === 'jersey_white' ||
+            entry.slot === 'jersey_stripe';
+          if (isJerseySlot && rainbowTex && 'map' in entry.mat) {
+            const std = entry.mat as THREE.MeshStandardMaterial;
+            if (std.map === rainbowTex) std.map = null;
+          }
           entry.mat.color.copy(entry.originalColor);
           entry.mat.needsUpdate = true;
         }
         return entries.size;
       }
 
+      const useRainbow = Boolean(apparel.rainbowBands);
+      if (useRainbow) {
+        ensureRainbowUvs();
+      }
+      const nextRainbowTex = useRainbow ? getUciRainbowJerseyTexture() : null;
+
       for (const entry of entries.values()) {
+        const isJerseySlot =
+          entry.slot === 'jersey_main' ||
+          entry.slot === 'jersey_white' ||
+          entry.slot === 'jersey_stripe';
+
+        if (isJerseySlot && useRainbow && nextRainbowTex) {
+          if ('map' in entry.mat) {
+            (entry.mat as THREE.MeshStandardMaterial).map = nextRainbowTex;
+          }
+          entry.mat.color.setHex(0xffffff);
+          entry.mat.needsUpdate = true;
+          continue;
+        }
+
+        if (isJerseySlot && rainbowTex && 'map' in entry.mat) {
+          const std = entry.mat as THREE.MeshStandardMaterial;
+          if (std.map === rainbowTex) std.map = null;
+        }
+
         let hex: number;
         switch (entry.slot) {
           case 'jersey_main':
@@ -134,7 +267,7 @@ export function createGlbApparelController(root: THREE.Object3D): GlbApparelCont
             hex = apparel.stripeHex;
             break;
           case 'jersey_white':
-            hex = apparel.gussetHex ?? (apparel.rainbowBands ? 0xef4444 : 0xf8fafc);
+            hex = apparel.gussetHex ?? 0xf8fafc;
             break;
           case 'bibs':
             hex = apparel.bibHex;

@@ -1137,11 +1137,46 @@ describe('GLB humanoid character loader, retargeting & exporter', () => {
       expect(kit, `Missing kit ${kitId}`).toBeDefined();
       expect(ctrl.apply(kit)).toBe(8);
 
-      expect(matsByName.get('Mat_Jersey_Alpecin_Denim')!.color.getHex()).toBe(kit.jerseyHex);
-      expect(matsByName.get('Mat_Jersey_Crimson')!.color.getHex()).toBe(kit.stripeHex);
-      expect(matsByName.get('Mat_Jersey_White')!.color.getHex()).toBe(
-        kit.gussetHex ?? (kit.rainbowBands ? 0xef4444 : 0xf8fafc),
-      );
+      if (kit.rainbowBands) {
+        const jMain = matsByName.get('Mat_Jersey_Alpecin_Denim')!;
+        const jStripe = matsByName.get('Mat_Jersey_Crimson')!;
+        const jWhite = matsByName.get('Mat_Jersey_White')!;
+        expect(jMain.color.getHex()).toBe(0xffffff);
+        expect(jStripe.color.getHex()).toBe(0xffffff);
+        expect(jWhite.color.getHex()).toBe(0xffffff);
+        expect(jMain.map).toBeInstanceOf(THREE.DataTexture);
+        expect(jStripe.map).toBe(jMain.map);
+        expect(jWhite.map).toBe(jMain.map);
+        expect(jMain.map!.channel).toBe(1);
+        const tex = jMain.map as THREE.DataTexture;
+        const { width, height, data } = tex.image;
+        expect(data).not.toBeNull();
+        const bytes = data as Uint8Array;
+        const pxHex = (u: number, v: number) => {
+          const x = Math.min(width - 1, Math.floor(u * width));
+          const y = Math.min(height - 1, Math.floor(v * height));
+          const i = (y * width + x) * 4;
+          return (bytes[i] << 16) | (bytes[i + 1] << 8) | bytes[i + 2];
+        };
+        // UCI order top-to-bottom on torso (u <= 0.66): Blue -> Red -> Black -> Yellow -> Green
+        expect(pxHex(0.25, 0.70)).toBe(0x0066cc);
+        expect(pxHex(0.25, 0.64)).toBe(0xef4444);
+        expect(pxHex(0.25, 0.59)).toBe(0x111827);
+        expect(pxHex(0.25, 0.53)).toBe(0xfacc15);
+        expect(pxHex(0.25, 0.48)).toBe(0x16a34a);
+        // Sleeves & collar remain crisp jersey white
+        expect(pxHex(0.85, 0.60)).toBe(0xf8fafc);
+        expect(pxHex(0.25, 0.85)).toBe(0xf8fafc);
+      } else {
+        expect(matsByName.get('Mat_Jersey_Alpecin_Denim')!.map).toBeNull();
+        expect(matsByName.get('Mat_Jersey_Crimson')!.map).toBeNull();
+        expect(matsByName.get('Mat_Jersey_White')!.map).toBeNull();
+        expect(matsByName.get('Mat_Jersey_Alpecin_Denim')!.color.getHex()).toBe(kit.jerseyHex);
+        expect(matsByName.get('Mat_Jersey_Crimson')!.color.getHex()).toBe(kit.stripeHex);
+        expect(matsByName.get('Mat_Jersey_White')!.color.getHex()).toBe(
+          kit.gussetHex ?? 0xf8fafc,
+        );
+      }
       expect(matsByName.get('Mat_BibShorts')!.color.getHex()).toBe(kit.bibHex);
       expect(matsByName.get('Mat_Socks')!.color.getHex()).toBe(kit.sockHex);
       expect(matsByName.get('Mat_Shoe_Upper')!.color.getHex()).toBe(kit.shoeHex);
@@ -1354,5 +1389,76 @@ describe('GLB humanoid character loader, retargeting & exporter', () => {
       item.mat.dispose();
     }
     dummyTex.dispose();
+  });
+
+  it('recognizes Sketchfab Character Creator (CC_Base_*_0xx) rigs, promotes shared Hip root, and detects fingers', () => {
+    const cc = buildSyntheticBoneHierarchy([
+      { name: 'RL_BoneRoot_03', pos: [0, 0, 0] },
+      { name: 'CC_Base_Hip_04', parent: 'RL_BoneRoot_03', pos: [0, 0.96, 0] },
+      // CC3+ splits Hip -> {Pelvis (legs), Waist (spine)}
+      { name: 'CC_Base_Pelvis_05', parent: 'CC_Base_Hip_04', pos: [0, 0, 0] },
+      { name: 'CC_Base_L_Thigh_06', parent: 'CC_Base_Pelvis_05', pos: [0.09, -0.02, 0] },
+      { name: 'CC_Base_L_Calf_07', parent: 'CC_Base_L_Thigh_06', pos: [0, -0.44, 0] },
+      { name: 'CC_Base_L_Foot_08', parent: 'CC_Base_L_Calf_07', pos: [0, -0.42, 0] },
+      { name: 'CC_Base_R_Thigh_020', parent: 'CC_Base_Pelvis_05', pos: [-0.09, -0.02, 0] },
+      { name: 'CC_Base_R_Calf_021', parent: 'CC_Base_R_Thigh_020', pos: [0, -0.44, 0] },
+      { name: 'CC_Base_R_Foot_023', parent: 'CC_Base_R_Calf_021', pos: [0, -0.42, 0] },
+      { name: 'CC_Base_Waist_035', parent: 'CC_Base_Hip_04', pos: [0, 0.08, 0] },
+      { name: 'CC_Base_Spine01_036', parent: 'CC_Base_Waist_035', pos: [0, 0.12, 0] },
+      { name: 'CC_Base_Spine02_037', parent: 'CC_Base_Spine01_036', pos: [0, 0.18, 0] },
+      { name: 'CC_Base_NeckTwist01_038', parent: 'CC_Base_Spine02_037', pos: [0, 0.14, 0] },
+      { name: 'CC_Base_Head_040', parent: 'CC_Base_NeckTwist01_038', pos: [0, 0.1, 0] },
+      { name: 'CC_Base_L_Clavicle_051', parent: 'CC_Base_Spine02_037', pos: [0.04, 0.12, 0] },
+      { name: 'CC_Base_L_Upperarm_052', parent: 'CC_Base_L_Clavicle_051', pos: [0.14, 0, 0] },
+      { name: 'CC_Base_L_Forearm_053', parent: 'CC_Base_L_Upperarm_052', pos: [0.26, 0, 0] },
+      { name: 'CC_Base_L_Hand_057', parent: 'CC_Base_L_Forearm_053', pos: [0.24, 0, 0] },
+      { name: 'CC_Base_L_Index1_067', parent: 'CC_Base_L_Hand_057', pos: [0.08, 0, 0.02] },
+      { name: 'CC_Base_L_Mid2_065', parent: 'CC_Base_L_Hand_057', pos: [0.12, 0, 0] },
+      { name: 'CC_Base_L_Pinky3_060', parent: 'CC_Base_L_Hand_057', pos: [0.14, 0, -0.02] },
+      { name: 'CC_Base_R_Clavicle_079', parent: 'CC_Base_Spine02_037', pos: [-0.04, 0.12, 0] },
+      { name: 'CC_Base_R_Upperarm_080', parent: 'CC_Base_R_Clavicle_079', pos: [-0.14, 0, 0] },
+      { name: 'CC_Base_R_Forearm_081', parent: 'CC_Base_R_Upperarm_080', pos: [-0.26, 0, 0] },
+      { name: 'CC_Base_R_Hand_085', parent: 'CC_Base_R_Forearm_081', pos: [-0.24, 0, 0] },
+      { name: 'CC_Base_R_Thumb1_092', parent: 'CC_Base_R_Hand_085', pos: [-0.04, 0, 0.03] },
+      { name: 'CC_Base_R_Mid1_089', parent: 'CC_Base_R_Hand_085', pos: [-0.08, 0, 0] },
+      { name: 'CC_Base_R_Pinky3_0100', parent: 'CC_Base_R_Hand_085', pos: [-0.14, 0, -0.02] },
+    ]);
+
+    const mapped = mapHumanoidBones(cc.root);
+    // Shared CC_Base_Hip_04 must be chosen so both legs and spine move together
+    expect(mapped.bones.pelvis?.name).toBe('CC_Base_Hip_04');
+    expect(mapped.bones.lumbar?.name).toBe('CC_Base_Spine01_036');
+    expect(mapped.bones.thoracic?.name).toBe('CC_Base_Spine02_037');
+    expect(mapped.bones.neck?.name).toBe('CC_Base_NeckTwist01_038');
+    expect(mapped.bones.head?.name).toBe('CC_Base_Head_040');
+    expect(mapped.bones.upperArmR?.name).toBe('CC_Base_R_Upperarm_080');
+    expect(mapped.bones.hipL?.name).toBe('CC_Base_L_Thigh_06');
+    expect(mapped.bones.ankleR?.name).toBe('CC_Base_R_Foot_023');
+
+    const driver = createGlbHumanoidDriver(cc.root, { autoScale: true });
+    expect(driver.report.isRideableHumanoid).toBe(true);
+    expect(driver.report.matchedSlots.length).toBeGreaterThanOrEqual(21);
+    expect(driver.report.fingerBoneCount).toBe(6);
+
+    const style = resolveRiderStyle('power-climber');
+    const pose = solveRiderPose(createRiderPoseBlendState(), 1.0, {
+      crankAngle: Math.PI / 2,
+      cadenceRpm: 90,
+      powerW: 200,
+      ftpW: 220,
+      gradePct: 0,
+      leanRad: 0,
+      elapsedTime: 0.5,
+      posture: 'cruise',
+      bbPosition: BB,
+      style,
+    });
+    driver.update(pose);
+    cc.root.updateMatrixWorld(true);
+    const pNeck = new THREE.Vector3();
+    const pHip = new THREE.Vector3();
+    cc.byName.get('CC_Base_NeckTwist01_038')!.getWorldPosition(pNeck);
+    cc.byName.get('CC_Base_Hip_04')!.getWorldPosition(pHip);
+    expect(pNeck.z - pHip.z).toBeGreaterThan(0.2);
   });
 });

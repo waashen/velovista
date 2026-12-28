@@ -16,6 +16,15 @@ export interface FrameAnchors {
   vRearAxleR: THREE.Vector3;
   vFrontAxleL: THREE.Vector3;
   vFrontAxleR: THREE.Vector3;
+  barHalfWidthM?: number;
+  barReachM?: number;
+  barDropM?: number;
+  saddleY?: number;
+  saddleZ?: number;
+  deltaStackM?: number;
+  deltaReachM?: number;
+  deltaStemM?: number;
+  deltaFrontCenterM?: number;
 }
 
 export interface FrameBuilderContext {
@@ -161,17 +170,19 @@ export function buildFrameCockpit(
         roughness: 0.52,
         metalness: 0.16,
       });
+  const saddleBaseY = anchors?.saddleY ?? 0.877 + saddleCompY;
+  const saddleBaseZ = anchors?.saddleZ ?? 0;
   const saddle = new THREE.Mesh(buildRacingSaddleGeometry(), saddleMat);
   saddle.name = 'bikeSaddle';
-  saddle.position.set(0, 0.877 + saddleCompY, 0);
+  saddle.position.set(0, saddleBaseY, saddleBaseZ);
   saddle.castShadow = castShadow;
   target.add(saddle);
 
   for (const s of [-1, 1]) {
     target.add(
       buildTubeSegment(
-        new THREE.Vector3(s * 0.022, 0.867 + saddleCompY, -0.305),
-        new THREE.Vector3(s * 0.022, 0.857 + saddleCompY, -0.18),
+        new THREE.Vector3(s * 0.022, saddleBaseY - 0.01, -0.305 + saddleBaseZ),
+        new THREE.Vector3(s * 0.022, saddleBaseY - 0.02, -0.18 + saddleBaseZ),
         0.0038,
         0.0038,
         spokeMat,
@@ -181,12 +192,12 @@ export function buildFrameCockpit(
     );
   }
   const seatClamp = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.022, 0.044), darkPartMat);
-  seatClamp.position.set(0, 0.859 + saddleCompY, -0.249);
+  seatClamp.position.set(0, saddleBaseY - 0.018, -0.249 + saddleBaseZ);
   target.add(seatClamp);
 
   // Varia-style radar taillight on rear of seatpost
   const tailLight = new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.036, 4, 8), tailLightMat);
-  tailLight.position.set(0, 0.798, -0.252);
+  tailLight.position.set(0, (anchors?.vSeatCluster.y ?? 0.728) + 0.07, (anchors?.vSeatCluster.z ?? -0.214) - 0.038);
   target.add(tailLight);
 
   // Standard aligned bottle & dark carbon cage (Y1Rs mounts its own flush Elite aero bottle)

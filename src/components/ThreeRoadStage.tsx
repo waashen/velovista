@@ -233,8 +233,10 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
     scene.add(slipstreamGroup);
 
     // 3D Riders: Player, Ghost Pacer, and 2 Ambient Peloton Riders
+    const formatBodyFitKey = (fit?: RiderLoadout['bodyFit']) =>
+      fit ? `${fit.heightCm}|${fit.inseamCm}|${fit.armLengthCm}|${fit.frameSize ?? 'auto'}` : 'default';
     const initialLoadout = resolveLoadout(propsRef.current.loadout);
-    let activeLoadoutKey = `${initialLoadout.bike.id}|${initialLoadout.wheelset.id}|${initialLoadout.apparel.id}|${initialLoadout.style.id}`;
+    let activeLoadoutKey = `${initialLoadout.bike.id}|${initialLoadout.wheelset.id}|${initialLoadout.apparel.id}|${initialLoadout.style.id}|${formatBodyFitKey(propsRef.current.loadout.bodyFit)}`;
 
     let playerRig: CyclistRig3D = createCyclistRig3D({
       role: 'player',
@@ -242,6 +244,7 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
       wheelset: initialLoadout.wheelset,
       apparel: initialLoadout.apparel,
       style: initialLoadout.style,
+      bodyFit: propsRef.current.loadout.bodyFit,
     });
     if (propsRef.current.customModelUrl) {
       if (playerRig.body) playerRig.body.visible = false;
@@ -277,7 +280,7 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
     let activeCustomUrl: string | null = null;
     let swapReqId = 0;
     const maybeSwapPlayerRig = (url: string | null, currentLoadout: RiderLoadout) => {
-      const nextKey = `${currentLoadout.bikeId}|${currentLoadout.wheelsetId}|${currentLoadout.apparelId}|${currentLoadout.styleId ?? ''}`;
+      const nextKey = `${currentLoadout.bikeId}|${currentLoadout.wheelsetId}|${currentLoadout.apparelId}|${currentLoadout.styleId ?? ''}|${formatBodyFitKey(currentLoadout.bodyFit)}`;
       if (url === activeCustomUrl && nextKey === activeLoadoutKey) return;
 
       const resolved = resolveLoadout(currentLoadout);
@@ -294,6 +297,7 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
           wheelset: resolved.wheelset,
           apparel: resolved.apparel,
           style: resolved.style,
+          bodyFit: currentLoadout.bodyFit,
         });
         scene.add(playerRig.root);
         return;
@@ -307,6 +311,7 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
         wheelset: resolved.wheelset,
         apparel: resolved.apparel,
         style: resolved.style,
+        bodyFit: currentLoadout.bodyFit,
       })
         .then((loaded) => {
           if (disposed || reqId !== swapReqId) {

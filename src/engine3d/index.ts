@@ -15,6 +15,15 @@ export {
   type RiderPoseBlendState,
   type RiderPoseInput,
 } from '../core/dynamics/riderPose';
+export {
+  resolveBikeFit,
+  BIKE_FRAME_SIZES,
+  BIKE_FRAME_SIZE_CHART,
+  DEFAULT_BODY_MEASUREMENTS,
+  type FrameSizeGeometrySpec,
+  type ProportionProfile,
+  type ResolvedBikeFit,
+} from '../core/dynamics/bikeFitSizing';
 
 export { createHoloReplayMaterial } from './shaders/holoReplayMaterial';
 

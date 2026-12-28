@@ -1,0 +1,435 @@
+import type {
+  BikeFrameSize,
+  HandGripTarget,
+  RiderBodyMeasurements,
+  RiderStyleProfile,
+} from '../../types/ride';
+import { clamp } from '../../utils/math';
+
+export const DEFAULT_BODY_MEASUREMENTS: RiderBodyMeasurements = {
+  heightCm: 178,
+  inseamCm: 83.5,
+  armLengthCm: 59,
+  frameSize: 'auto',
+};
+
+export const BIKE_FRAME_SIZES: readonly BikeFrameSize[] = ['XS', 'S', 'M', 'L', 'XL'] as const;
+
+export interface FrameSizeGeometrySpec {
+  size: BikeFrameSize;
+  heightMinCm: number;
+  heightMaxCm: number;
+  inseamMinCm: number;
+  inseamMaxCm: number;
+  stackMm: number;
+  reachMm: number;
+  seatTubeAngleDeg: number;
+  headTubeAngleDeg: number;
+  headTubeMm: number;
+  bbDropMm: number;
+  chainstayMm: number;
+  stemMm: number;
+  barWidthMm: number;
+  barReachMm: number;
+  barDropMm: number;
+  crankMm: number;
+  crossRef: string;
+}
+
+/**
+ * Unified road-race frame geometry chart calibrated from:
+ * - Official Colnago Y1Rs (XS–XL, primary Stack/Reach/STA/HTA/HT/BB Drop/CS)
+ * - Canyon PPS b30112022 (2XS–XL height/inseam windows & Aeroad/Ultimate sizing rules)
+ * - Specialized Tarmac SL8 (49–58 cross-reference) & Trek Madone Gen 8 (XS–XL)
+ */
+export const BIKE_FRAME_SIZE_CHART: Readonly<Record<BikeFrameSize, FrameSizeGeometrySpec>> = {
+  XS: {
+    size: 'XS',
+    heightMinCm: 158,
+    heightMaxCm: 168,
+    inseamMinCm: 73,
+    inseamMaxCm: 78,
+    stackMm: 495,
+    reachMm: 368,
+    seatTubeAngleDeg: 75.0,
+    headTubeAngleDeg: 70.8,
+    headTubeMm: 88.5,
+    bbDropMm: 74,
+    chainstayMm: 408,
+    stemMm: 90,
+    barWidthMm: 360,
+    barReachMm: 75,
+    barDropMm: 125,
+    crankMm: 165,
+    crossRef: 'Canyon 2XS/XS · Colnago XS · SL8 49',
+  },
+  S: {
+    size: 'S',
+    heightMinCm: 168,
+    heightMaxCm: 176,
+    inseamMinCm: 78,
+    inseamMaxCm: 82.5,
+    stackMm: 520,
+    reachMm: 377,
+    seatTubeAngleDeg: 74.5,
+    headTubeAngleDeg: 71.9,
+    headTubeMm: 108.5,
+    bbDropMm: 74,
+    chainstayMm: 408,
+    stemMm: 100,
+    barWidthMm: 370,
+    barReachMm: 77,
+    barDropMm: 128,
+    crankMm: 165,
+    crossRef: 'Canyon XS/S · Colnago S · SL8 52',
+  },
+  M: {
+    size: 'M',
+    heightMinCm: 176,
+    heightMaxCm: 183,
+    inseamMinCm: 82.5,
+    inseamMaxCm: 87,
+    stackMm: 540,
+    reachMm: 386,
+    seatTubeAngleDeg: 74.0,
+    headTubeAngleDeg: 73.0,
+    headTubeMm: 126.5,
+    bbDropMm: 72,
+    chainstayMm: 408,
+    stemMm: 115,
+    barWidthMm: 377,
+    barReachMm: 79,
+    barDropMm: 130,
+    crankMm: 170,
+    crossRef: 'Canyon S/M · Colnago M · SL8 54',
+  },
+  L: {
+    size: 'L',
+    heightMinCm: 183,
+    heightMaxCm: 190,
+    inseamMinCm: 87,
+    inseamMaxCm: 91.5,
+    stackMm: 565,
+    reachMm: 395,
+    seatTubeAngleDeg: 73.7,
+    headTubeAngleDeg: 73.5,
+    headTubeMm: 150.5,
+    bbDropMm: 72,
+    chainstayMm: 408,
+    stemMm: 120,
+    barWidthMm: 390,
+    barReachMm: 80,
+    barDropMm: 132,
+    crankMm: 172.5,
+    crossRef: 'Canyon M/L · Colnago L · SL8 56',
+  },
+  XL: {
+    size: 'XL',
+    heightMinCm: 190,
+    heightMaxCm: 200,
+    inseamMinCm: 91.5,
+    inseamMaxCm: 97,
+    stackMm: 590,
+    reachMm: 404,
+    seatTubeAngleDeg: 73.0,
+    headTubeAngleDeg: 73.5,
+    headTubeMm: 176.5,
+    bbDropMm: 72,
+    chainstayMm: 408,
+    stemMm: 130,
+    barWidthMm: 400,
+    barReachMm: 82,
+    barDropMm: 135,
+    crankMm: 175,
+    crossRef: 'Canyon L/XL · Colnago XL · SL8 58',
+  },
+};
+
+export type ProportionProfile = 'leggy' | 'balanced' | 'long-torso';
+
+export interface GripContactSpec {
+  xAbs: number;
+  y: number;
+  z: number;
+  rotX: number;
+  rotYSign: number;
+  rotZSign: number;
+  wrapTightness: number;
+}
+
+/** Size M baseline hand contacts matching colnagoY1rsFrame.ts and standardFrames.ts. */
+export const BASE_GRIP_CONTACTS: Readonly<Record<HandGripTarget, GripContactSpec>> = {
+  tops: {
+    xAbs: 0.142,
+    y: 0.85,
+    z: 0.416,
+    rotX: 0.34,
+    rotYSign: 0.12,
+    rotZSign: -0.14,
+    wrapTightness: 1.0,
+  },
+  hoods: {
+    xAbs: 0.189,
+    y: 0.876,
+    z: 0.478,
+    rotX: -0.06,
+    rotYSign: -0.08,
+    rotZSign: -1.16,
+    wrapTightness: 0.82,
+  },
+  'aero-hoods': {
+    xAbs: 0.185,
+    y: 0.876,
+    z: 0.492,
+    rotX: 0.22,
+    rotYSign: -0.14,
+    rotZSign: -0.94,
+    wrapTightness: 0.74,
+  },
+  drops: {
+    xAbs: 0.2,
+    y: 0.716,
+    z: 0.46,
+    rotX: -0.12,
+    rotYSign: -0.06,
+    rotZSign: -1.48,
+    wrapTightness: 1.0,
+  },
+};
+
+export interface ResolvedBikeFit {
+  measurements: Required<RiderBodyMeasurements>;
+  recommendedSize: BikeFrameSize;
+  activeSize: BikeFrameSize;
+  spec: FrameSizeGeometrySpec;
+  inseamRatio: number;
+  armRatio: number;
+  proportionProfile: ProportionProfile;
+  stackToReachRatio: number;
+  spacerAdjMm: number;
+  stemMm: number;
+  barWidthMm: number;
+  lemondSaddleHeightMm: number;
+  saddleToBarDropMm: number;
+  /** Physical deltas relative to Size M baseline (178 / 83.5 / 59) — strictly 0 at default. */
+  deltaStackM: number;
+  deltaReachM: number;
+  deltaStemM: number;
+  deltaBbDropM: number;
+  bbY: number;
+  barHalfWidthM: number;
+  barReachM: number;
+  barDropM: number;
+  saddleDeltaY: number;
+  saddleDeltaZ: number;
+  /** Biomechanical limb & torso scales (1.0 at default 178 / 83.5 / 59). */
+  legScale: number;
+  armScale: number;
+  torsoScale: number;
+  thighLengthM: number;
+  shinLengthM: number;
+  upperArmLenM: number;
+  forearmLenM: number;
+  gripContacts: Record<HandGripTarget, GripContactSpec>;
+}
+
+/**
+ * Recommends a road frame size (`XS`–`XL`) using Canyon PPS-style combined
+ * height + inseam scoring with proportion tie-breaking:
+ * - Leggy riders (`inseam / height > 0.482`) bias down for shorter reach.
+ * - Long-torso riders (`inseam / height < 0.454`) bias up for extra cockpit length.
+ */
+function recommendFrameSize(
+  heightCm: number,
+  inseamCm: number,
+  armLengthCm: number,
+): { size: BikeFrameSize; profile: ProportionProfile; inseamRatio: number; armRatio: number } {
+  const inseamRatio = inseamCm / heightCm;
+  const armRatio = armLengthCm / heightCm;
+  const profile: ProportionProfile =
+    inseamRatio > 0.482 ? 'leggy' : inseamRatio < 0.454 ? 'long-torso' : 'balanced';
+
+  // Continuous normalized score mapped cleanly to [0=XS, 1=S, 2=M, 3=L, 4=XL]
+  // Midpoints: XS=163/75.5, S=172/80.25, M=179.5/84.75, L=186.5/89.25, XL=195/94.25
+  const hScore =
+    heightCm <= 168
+      ? (heightCm - 163) / 9
+      : heightCm <= 176
+        ? 0.5 + (heightCm - 168) / 8
+        : heightCm <= 183
+          ? 1.5 + (heightCm - 176) / 7
+          : heightCm <= 190
+            ? 2.5 + (heightCm - 183) / 7
+            : 3.5 + (heightCm - 190) / 10;
+
+  const iScore =
+    inseamCm <= 78
+      ? (inseamCm - 73) / 5 - 0.5
+      : inseamCm <= 82.5
+        ? 0.5 + (inseamCm - 78) / 4.5
+        : inseamCm <= 87
+          ? 1.5 + (inseamCm - 82.5) / 4.5
+          : inseamCm <= 91.5
+            ? 2.5 + (inseamCm - 87) / 4.5
+            : 3.5 + (inseamCm - 91.5) / 5.5;
+
+  let combined = hScore * 0.56 + iScore * 0.44;
+  // Canyon PPS tie-breaking near size borders
+  if (profile === 'leggy') combined -= 0.18;
+  else if (profile === 'long-torso') combined += 0.18;
+  if (armRatio < 0.318) combined -= 0.1;
+  else if (armRatio > 0.345) combined += 0.1;
+
+  const idx = clamp(Math.round(combined), 0, BIKE_FRAME_SIZES.length - 1);
+  return {
+    size: BIKE_FRAME_SIZES[idx],
+    profile,
+    inseamRatio: Math.round(inseamRatio * 1000) / 1000,
+    armRatio: Math.round(armRatio * 1000) / 1000,
+  };
+}
+
+/**
+ * Resolves full anthropometric bike sizing, frame geometry deltas, LeMond saddle height,
+ * limb scales, and cockpit grip coordinates relative to Size M baseline (`178 / 83.5 / 59`).
+ */
+export function resolveBikeFit(
+  body?: Partial<RiderBodyMeasurements>,
+  style?: RiderStyleProfile,
+): ResolvedBikeFit {
+  const heightCm = clamp(body?.heightCm ?? DEFAULT_BODY_MEASUREMENTS.heightCm, 152, 202);
+  const inseamCm = clamp(body?.inseamCm ?? DEFAULT_BODY_MEASUREMENTS.inseamCm, 68, 98);
+  const armLengthCm = clamp(body?.armLengthCm ?? DEFAULT_BODY_MEASUREMENTS.armLengthCm, 44, 72);
+  const requestedSize = body?.frameSize ?? 'auto';
+
+  const { size: recommendedSize, profile, inseamRatio, armRatio } = recommendFrameSize(
+    heightCm,
+    inseamCm,
+    armLengthCm,
+  );
+  const activeSize: BikeFrameSize = requestedSize === 'auto' ? recommendedSize : requestedSize;
+  const spec = BIKE_FRAME_SIZE_CHART[activeSize];
+
+  const isDefault =
+    Math.abs(heightCm - DEFAULT_BODY_MEASUREMENTS.heightCm) < 1e-4 &&
+    Math.abs(inseamCm - DEFAULT_BODY_MEASUREMENTS.inseamCm) < 1e-4 &&
+    Math.abs(armLengthCm - DEFAULT_BODY_MEASUREMENTS.armLengthCm) < 1e-4 &&
+    activeSize === 'M';
+
+  // Spacer adjustment: short-arm or leggy riders get up to +10 mm comfort stack; long-arm stays slammed
+  const rawSpacerMm =
+    profile === 'leggy' ? 6 : armRatio < 0.32 ? Math.min(10, (0.3315 - armRatio) * 350) : 0;
+  const spacerAdjMm = isDefault ? 0 : Math.round(clamp(rawSpacerMm, 0, 12));
+
+  // Stem length tuned by arm length vs expected arm length for height
+  const expectedArmCm = heightCm * 0.33146; // 59.0 / 178.0
+  const rawStemM = isDefault
+    ? spec.stemMm / 1000
+    : clamp(spec.stemMm / 1000 + (armLengthCm - expectedArmCm) * 0.004, 0.08, 0.14);
+  const stemMm = Math.round(rawStemM * 1000);
+  const deltaStemM = rawStemM - 0.115;
+
+  const deltaStackM = (spec.stackMm - 540) / 1000 + spacerAdjMm / 1000;
+  const deltaReachM = (spec.reachMm - 386) / 1000;
+  const deltaBbDropM = (spec.bbDropMm - 72) / 1000;
+  const bbY = 0.268 - deltaBbDropM;
+
+  const barHalfWidthM = (spec.barWidthMm / 1000) * 0.5;
+  const barReachM = spec.barReachMm / 1000;
+  const barDropM = spec.barDropMm / 1000;
+  const deltaBarReachM = barReachM - 0.079;
+  const deltaBarDropM = barDropM - 0.13;
+
+  // LeMond saddle height = 0.883 * inseam (projected along frame seat tube angle)
+  const lemondSaddleHeightMm = Math.round(inseamCm * 10 * 0.883);
+  const deltaSaddleAlongTubeM = isDefault
+    ? 0
+    : clamp((inseamCm - 83.5) * 0.00883, -0.14, 0.15);
+  const staRad = (spec.seatTubeAngleDeg * Math.PI) / 180;
+  const saddleDeltaY = deltaSaddleAlongTubeM * Math.sin(staRad) - deltaBbDropM;
+  const saddleDeltaZ = -deltaSaddleAlongTubeM * Math.cos(staRad);
+
+  // Biomechanical limb & torso scales (strictly 1.0 at default 178 / 83.5 / 59)
+  const legScale = isDefault ? 1 : clamp(inseamCm / 83.5, 0.78, 1.2);
+  const armScale = isDefault ? 1 : clamp(armLengthCm / 59.0, 0.78, 1.2);
+  const torsoScale = isDefault ? 1 : clamp((heightCm - inseamCm) / (178 - 83.5), 0.82, 1.18);
+
+  const thighLengthM = (style?.thighLengthM ?? 0.405) * legScale;
+  const shinLengthM = (style?.shinLengthM ?? 0.385) * legScale;
+  const upperArmLenM = 0.262 * armScale;
+  const forearmLenM = 0.216 * armScale;
+
+  // Synchronized 3D handlebar/hood/drop grip coordinates matching parameterized frame geometry
+  const barWidthDelta = barHalfWidthM - 0.1885;
+  const zBarTopShift = deltaReachM + deltaStemM;
+  const gripContacts: Record<HandGripTarget, GripContactSpec> = {
+    tops: {
+      ...BASE_GRIP_CONTACTS.tops,
+      xAbs: Math.max(0.115, BASE_GRIP_CONTACTS.tops.xAbs + barWidthDelta * 0.65),
+      y: BASE_GRIP_CONTACTS.tops.y + deltaStackM - deltaBbDropM,
+      z: BASE_GRIP_CONTACTS.tops.z + zBarTopShift,
+    },
+    hoods: {
+      ...BASE_GRIP_CONTACTS.hoods,
+      xAbs: barHalfWidthM,
+      y: BASE_GRIP_CONTACTS.hoods.y + deltaStackM - deltaBbDropM,
+      z: BASE_GRIP_CONTACTS.hoods.z + zBarTopShift + deltaBarReachM,
+    },
+    'aero-hoods': {
+      ...BASE_GRIP_CONTACTS['aero-hoods'],
+      xAbs: barHalfWidthM - 0.004,
+      y: BASE_GRIP_CONTACTS['aero-hoods'].y + deltaStackM - deltaBbDropM,
+      z: BASE_GRIP_CONTACTS['aero-hoods'].z + zBarTopShift + deltaBarReachM,
+    },
+    drops: {
+      ...BASE_GRIP_CONTACTS.drops,
+      xAbs: barHalfWidthM + 0.0115,
+      y: BASE_GRIP_CONTACTS.drops.y + deltaStackM - deltaBbDropM - deltaBarDropM,
+      z: BASE_GRIP_CONTACTS.drops.z + zBarTopShift + deltaBarReachM,
+    },
+  };
+
+  // Saddle-to-bar drop (mm) based on actual Y coordinates (saddle top ~0.8845 + saddleDeltaY vs bar top ~0.844)
+  const saddleTopY = 0.8845 + saddleDeltaY;
+  const barTopY = 0.844 + deltaStackM - deltaBbDropM;
+  const saddleToBarDropMm = Math.round((saddleTopY - barTopY) * 1000);
+
+  return {
+    measurements: {
+      heightCm: Math.round(heightCm * 10) / 10,
+      inseamCm: Math.round(inseamCm * 10) / 10,
+      armLengthCm: Math.round(armLengthCm * 10) / 10,
+      frameSize: requestedSize,
+    },
+    recommendedSize,
+    activeSize,
+    spec,
+    inseamRatio,
+    armRatio,
+    proportionProfile: profile,
+    stackToReachRatio: Math.round((spec.stackMm / spec.reachMm) * 100) / 100,
+    spacerAdjMm,
+    stemMm,
+    barWidthMm: spec.barWidthMm,
+    lemondSaddleHeightMm,
+    saddleToBarDropMm,
+    deltaStackM,
+    deltaReachM,
+    deltaStemM,
+    deltaBbDropM,
+    bbY,
+    barHalfWidthM,
+    barReachM,
+    barDropM,
+    saddleDeltaY,
+    saddleDeltaZ,
+    legScale,
+    armScale,
+    torsoScale,
+    thighLengthM,
+    shinLengthM,
+    upperArmLenM,
+    forearmLenM,
+    gripContacts,
+  };
+}

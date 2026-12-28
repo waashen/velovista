@@ -933,7 +933,7 @@ describe('3D cyclist engine, kinematics & disposal', () => {
     rig.dispose();
   });
 
-  it('gives Alpe 32mm Tan-Wall (shallow32) a single high-contrast revolutionMarkerDecal on both wheels', () => {
+  it('renders Alpe 32mm Tan-Wall (shallow32) cleanly without revolutionMarkerDecal on either wheel', () => {
     const alpeWheels = WHEELSET_CATALOG.find((w) => w.id === 'climb-32-tan')!;
     const rig = createCyclistRig3D({
       role: 'player',
@@ -943,14 +943,8 @@ describe('3D cyclist engine, kinematics & disposal', () => {
     });
     const front = rig.root.getObjectByName('frontWheel')!;
     const rear = rig.root.getObjectByName('rearWheel')!;
-    const frontMarker = front.getObjectByName('revolutionMarkerDecal');
-    const rearMarker = rear.getObjectByName('revolutionMarkerDecal');
-    expect(frontMarker).toBeDefined();
-    expect(rearMarker).toBeDefined();
-    expect(frontMarker!.children.length).toBe(3);
-    // Verify marker sits strictly inside the 0.339 m tire outer radius
-    const box = new THREE.Box3().setFromObject(frontMarker!);
-    expect(box.max.y - front.position.y).toBeLessThan(WHEEL_OUTER_RADIUS_M);
+    expect(front.getObjectByName('revolutionMarkerDecal')).toBeUndefined();
+    expect(rear.getObjectByName('revolutionMarkerDecal')).toBeUndefined();
     rig.dispose();
   });
 });

@@ -125,29 +125,6 @@ export function buildAeroWheel(
     rim.castShadow = castShadow;
     g.add(rim);
 
-    // Single prominent high-contrast revolution-counter decal so exact 360° turns are easy to count
-    const markerGroup = new THREE.Group();
-    markerGroup.name = 'revolutionMarkerDecal';
-
-    const decalGeo = new THREE.TorusGeometry(0.294, 0.0195, 10, 20, Math.PI * 0.52);
-    decalGeo.rotateY(Math.PI / 2);
-    decalGeo.scale(0.82, 1, 1);
-    const decalWrap = new THREE.Mesh(decalGeo, accentRimMat);
-    // Align midpoint of [0, 0.52π] arc onto +Y (top, opposite bottom contact patch at wheelAngle = 0)
-    decalWrap.rotation.x = Math.PI * 0.24;
-    markerGroup.add(decalWrap);
-
-    const sectorGeo = new THREE.RingGeometry(0.232, 0.304, 18, 1, Math.PI * 0.5 - 0.42, 0.84);
-    sectorGeo.rotateY(Math.PI / 2);
-    const sectorMat = accentRimMat.clone();
-    sectorMat.side = THREE.DoubleSide;
-    for (const sx of [-0.011, 0.011]) {
-      const sector = new THREE.Mesh(sectorGeo, sectorMat);
-      sector.position.x = sx;
-      markerGroup.add(sector);
-    }
-    g.add(markerGroup);
-
     const spokeGeo = new THREE.CylinderGeometry(0.0028, 0.0028, 0.292, 5);
     for (let i = 0; i < 7; i++) {
       const baseAngle = (i / 7) * Math.PI * 2;

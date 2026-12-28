@@ -98,10 +98,11 @@ function normalizeBoneName(raw: string): string {
 /** Returns exact canonical match aliases ordered from highest to lowest specificity. */
 const SLOT_ALIASES: Readonly<Record<HumanoidBoneSlot, readonly string[]>> = {
   pelvis: ['bodyspinepelvis', 'hips', 'pelvis', 'hip', 'root_hips'],
-  lumbar: ['bodyspinelumbar', 'spine', 'spine_01', 'spine1', 'lumbar', 'abdomen'],
+  lumbar: ['bodyspinelumbar', 'spine', 'spine_01', 'spine1', 'spine01', 'waist', 'lumbar', 'abdomen'],
   thoracic: [
     'bodyspinethoracic',
     'spine2',
+    'spine02',
     'spine_02',
     'spine_03',
     'chest',
@@ -154,7 +155,7 @@ const SLOT_ALIASES: Readonly<Record<HumanoidBoneSlot, readonly string[]>> = {
     'upperarml',
     'arm_l',
   ],
-  neck: ['bodyneck', 'neck', 'neck_01', 'cervical'],
+  neck: ['bodyneck', 'neck', 'neck_01', 'necktwist01', 'neck_twist_01', 'cervical'],
   head: ['bodyhead', 'head', 'headtop_end'],
   elbowR: [
     'bodyelbowr',
@@ -321,6 +322,11 @@ export function mapHumanoidBones(root: THREE.Object3D): BoneMapResult {
     if (key && !normalizedMap.has(key)) {
       normalizedMap.set(key, bone);
     }
+    // Strip trailing Sketchfab node-index suffixes (e.g. "CC_Base_L_Thigh_06" -> "l_thigh", "CC_Base_R_Pinky3_0100" -> "r_pinky3")
+    const stripped = key.replace(/_0?\d{2,3}$/, '');
+    if (stripped && stripped !== key && !normalizedMap.has(stripped)) {
+      normalizedMap.set(stripped, bone);
+    }
   }
 
   const bones: Partial<Record<HumanoidBoneSlot, THREE.Bone>> = {};
@@ -338,11 +344,35 @@ export function mapHumanoidBones(root: THREE.Object3D): BoneMapResult {
   // Fallback: single spine rig without separate thoracic bone
   if (!bones.thoracic && bones.lumbar) {
     // Check if there is a spine_02/spine1 not claimed
-    for (const alt of ['spine2', 'spine_02', 'chest', 'upper_chest']) {
+    for (const alt of ['spine2', 'spine02', 'spine_02', 'chest', 'upper_chest']) {
       const hit = normalizedMap.get(alt);
       if (hit && hit !== bones.lumbar) {
         bones.thoracic = hit;
         break;
+      }
+    }
+  }
+
+  // Character Creator rigs split Hip -> {Pelvis (legs), Waist (spine)}.
+  // Promote pelvis to the shared hip root when pelvis is not an ancestor of the spine chain.
+  if (bones.pelvis && (bones.lumbar || bones.thoracic)) {
+    const spineTarget = bones.lumbar ?? bones.thoracic!;
+    const isAncestor = (anc: THREE.Object3D, desc: THREE.Object3D): boolean => {
+      let cur = desc.parent;
+      while (cur) {
+        if (cur === anc) return true;
+        cur = cur.parent;
+      }
+      return false;
+    };
+    if (!isAncestor(bones.pelvis, spineTarget)) {
+      const hipCandidate = normalizedMap.get('hip');
+      if (
+        hipCandidate &&
+        isAncestor(hipCandidate, bones.pelvis) &&
+        isAncestor(hipCandidate, spineTarget)
+      ) {
+        bones.pelvis = hipCandidate;
       }
     }
   }
@@ -426,28 +456,46 @@ interface ParsedFingerBone {
 }
 
 function parseFingerBoneName(raw: string): ParsedFingerBone | null {
-  const norm = normalizeBoneName(raw);
-  if (!norm) return null;
+  const baseNorm = normalizeBoneName(raw);
+  if (!baseNorm) return null;
+  // Strip trailing Sketchfab numeric node-index suffix (e.g. "l_index1_067" -> "l_index1", "r_pinky3_0100" -> "r_pinky3")
+  const norm = baseNorm.replace(/_0?\d{2,3}$/, '');
 
   // Mixamo / generic: righthandindex1, hand_r_middle_02, lefthandthumb3
   const mMix = norm.match(
-    /^(?:(righthand|hand_r|r_hand)|(lefthand|hand_l|l_hand))_?(index|middle|ring|pinky|little|thumb)_?(0?[123])$/,
+    /^(?:(righthand|hand_r|r_hand)|(lefthand|hand_l|l_hand))_?(index|middle|mid|ring|pinky|little|thumb)_?(0?[123])$/,
   );
   if (mMix) {
     const side: 0 | 1 = mMix[1] ? 0 : 1;
     const fRaw = mMix[3];
-    const finger = (fRaw === 'little' ? 'pinky' : fRaw) as ParsedFingerBone['finger'];
+    const finger = (
+      fRaw === 'little' ? 'pinky' : fRaw === 'mid' ? 'middle' : fRaw
+    ) as ParsedFingerBone['finger'];
     const level = Number(mMix[4]) as 1 | 2 | 3;
+    return { side, finger, level };
+  }
+
+  // Character Creator / Sketchfab: l_index1, r_mid2, l_pinky3, r_thumb1
+  const mCC = norm.match(/^(r|l)_(index|middle|mid|ring|pinky|little|thumb)_?(0?[123])$/);
+  if (mCC) {
+    const side: 0 | 1 = mCC[1] === 'r' ? 0 : 1;
+    const fRaw = mCC[2];
+    const finger = (
+      fRaw === 'little' ? 'pinky' : fRaw === 'mid' ? 'middle' : fRaw
+    ) as ParsedFingerBone['finger'];
+    const level = Number(mCC[3]) as 1 | 2 | 3;
     return { side, finger, level };
   }
 
   // Blender / Rigify: f_index_01_r, thumb_02_l, finger_middle_03_r
   const mBl = norm.match(
-    /^(?:f_|finger_)?(index|middle|ring|pinky|little|thumb)_?(0?[123])_?(r|l)$/,
+    /^(?:f_|finger_)?(index|middle|mid|ring|pinky|little|thumb)_?(0?[123])_?(r|l)$/,
   );
   if (mBl) {
     const fRaw = mBl[1];
-    const finger = (fRaw === 'little' ? 'pinky' : fRaw) as ParsedFingerBone['finger'];
+    const finger = (
+      fRaw === 'little' ? 'pinky' : fRaw === 'mid' ? 'middle' : fRaw
+    ) as ParsedFingerBone['finger'];
     const level = Number(mBl[2]) as 1 | 2 | 3;
     const side: 0 | 1 = mBl[3] === 'r' ? 0 : 1;
     return { side, finger, level };

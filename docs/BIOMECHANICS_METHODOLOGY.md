@@ -268,3 +268,22 @@ All 6 gaps from our hip bone anatomy audit are now implemented and verified:
 2. **Multi-Convention 21-Bone + 30-Finger `.GLB` Loader (`humanoidBoneDriver.ts`, `glbCharacterLoader.ts`, `glbRigLoader.ts`)**: Added Draco/Meshopt `.glb` loading, binary `.glb` rig template export, 21-slot canonical bone mapping (`10` minimum required), up to `30` optional finger phalanges, non-Bone `Armature`/`Character` preservation, `riderGroup`-local `-Z`-facing auto-flip, `Mid-HJC` saddle anchoring, split spine curvature, external head gaze lift, auto-reach forward lean, and live `setStature` rescaling with Garage caching.
 3. **Grip-Specific Hand Wrap (`tops` / `hoods` / `aero-hoods` / `drops`)**: Added `'tops'` for seated `climb` (guarded off during standing climbs/sprints), full handshake/hammer `handRot` orientations, palm-center wrist pullback (`extPalmLen`), and grip-modulated finger/thumb curling (`gripWrapTightness`).
 4. **Garage `Avatar` Tab & Pinned-Stage Listbox**: Moved Custom `.GLB` Avatar controls into a dedicated 5th **Avatar** tab (showing bone, convention, finger count, and scale badge) and wrapped catalog items in a recessed scrollable `role="listbox"` so the 3D stage, posture pills, and joint-angle strip remain continuously visible while scrolling.
+
+---
+
+## 10. Completed Iteration Log: Anthropometric Bike Frame Sizing (`XS`–`XL`) & Dynamic Fit (`bikeFitSizing.ts`)
+
+Calibrated from **Canyon PPS** (`b30112022`), official **Colnago Y1Rs** (`XS`–`XL`), **Specialized Tarmac SL8** (`49`–`58`), and **Trek Madone Gen 8** (`XS`–`XL`), `resolveBikeFit()` translates rider **height**, **leg length (inseam)**, and **arm length (shoulder → wrist)** into synchronized 3D frame geometry, cockpit reach, LeMond saddle height, and biomechanical limb/torso scaling:
+
+| Size | Height (cm) | Inseam (cm) | Stack / Reach (mm) | S:R | STA / HTA | Stem / Bar (mm) | Cross-Brand Reference |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **XS** | 158–168 | 73.0–78.0 | 495 / 368 | 1.35 | 75.0° / 70.8° | 90 / 360 | Canyon 2XS/XS · Colnago XS · SL8 49 |
+| **S** | 168–176 | 78.0–82.5 | 520 / 377 | 1.38 | 74.5° / 71.9° | 100 / 370 | Canyon XS/S · Colnago S · SL8 52 |
+| **M** *(base)* | 176–183 | 82.5–87.0 | 540 / 386 | 1.40 | 74.0° / 73.0° | 115 / 377 | Canyon S/M · Colnago M · SL8 54 |
+| **L** | 183–190 | 87.0–91.5 | 565 / 395 | 1.43 | 73.7° / 73.5° | 120 / 390 | Canyon M/L · Colnago L · SL8 56 |
+| **XL** | 190–200 | 91.5–97.0 | 590 / 404 | 1.46 | 73.0° / 73.5° | 130 / 400 | Canyon L/XL · Colnago XL · SL8 58 |
+
+- **Proportion Tie-Breaking**: `inseam / height > 0.482` (`leggy`) biases size borders down for shorter reach (`+6 mm` spacer assist); `inseam / height < 0.454` (`long-torso`) biases up. `arm / height` tunes stem length (`±` around `0.3315`) and comfort spacers (`80–140 mm` stem clamp).
+- **LeMond Saddle Height**: `0.883 × inseam` projected along the active frame's `seatTubeAngleDeg`, moving both `hipBaseY/Z` and the 3D saddle/rails/clamp in lockstep.
+- **Zero-Drift Baseline**: Default `178 / 83.5 / 59 cm` (`Size M`) produces strictly `0` geometry deltas and `1.0×` limb scales, preserving all prior Colnago Y1Rs WC and biomechanics baselines.
+- **Parametric 3D Frames & `.GLB` Scaling**: `colnagoY1rsFrame.ts`, `standardFrames.ts`, `frames/index.ts`, `createCyclistRig3D.ts`, `riderPose.ts`, `GarageModal.tsx` (**Fit** tab), and `ThreeRoadStage.tsx` resize the frame triangle, front axle/wheelbase (keeping 700c `R = 0.339 m` constant), stem, handlebar width/reach/drop, saddle, grip contacts, and `.GLB` rider stature live.

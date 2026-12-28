@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { resolveBikeFit } from '../../core/dynamics/bikeFitSizing';
 import { disposeObject3D } from '../core/disposeObject3D';
 import { createHoloReplayMaterial } from '../shaders/holoReplayMaterial';
 import { createCyclistRig3D } from './createCyclistRig3D';
@@ -20,10 +21,11 @@ export async function loadCustomGlbRig(
   role: 'player' | 'ghost' = 'player',
   options: LoadCustomGlbOptions = {},
 ): Promise<CyclistRig3D> {
+  const fit = resolveBikeFit(options.bodyFit, options.style);
   const loaded = await loadGlbCharacter(url, {
     role,
-    thighLengthM: options.style?.thighLengthM,
-    shinLengthM: options.style?.shinLengthM,
+    thighLengthM: fit.thighLengthM,
+    shinLengthM: fit.shinLengthM,
     apparel: options.apparel,
     autoScale: true,
   });

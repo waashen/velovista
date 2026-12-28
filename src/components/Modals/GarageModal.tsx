@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { Activity, Bike, Box, Check, CircleDot, Download, RotateCcw, Shirt, Upload } from 'lucide-react';
-import type { RiderLoadout, UnitSystem } from '../../types/ride';
+import { Activity, Bike, Box, Check, CircleDot, Download, RotateCcw, Ruler, Shirt, Upload } from 'lucide-react';
+import type { BikeFrameSize, RiderLoadout, UnitSystem } from '../../types/ride';
 import { formatSpeedValue, formatWeight, speedUnitLabel } from '../../utils/units';
 import {
   APPAREL_CATALOG,
@@ -18,12 +18,15 @@ import {
 import { RIDER_STYLE_CATALOG } from '../../data/riderStyles';
 import { DEFAULT_PRO_CYCLIST_MODEL } from '../../hooks/useRouteMedia';
 import {
+  BIKE_FRAME_SIZES,
+  DEFAULT_BODY_MEASUREMENTS,
   WHEEL_OUTER_RADIUS_M,
   createConfiguredRenderer,
   createCyclistRig3D,
   createStudioEnvironment,
   disposeObject3D,
   loadGlbCharacter,
+  resolveBikeFit,
   teardownRenderer,
   type CyclistRig3D,
   type GlbMappingReport,
@@ -47,8 +50,10 @@ interface GarageModalProps {
   unitSystem?: UnitSystem;
 }
 
-type GarageTab = 'bikes' | 'wheels' | 'apparel' | 'style' | 'avatar';
+type GarageTab = 'bikes' | 'wheels' | 'apparel' | 'style' | 'fit' | 'avatar';
 type GaragePosture = Exclude<RiderPosturePreset, 'auto'>;
+
+const SHOW_GARAGE_FIT_TAB: boolean = false;
 
 const POSTURE_OPTIONS: Array<{ id: GaragePosture; label: string }> = [
   { id: 'cruise', label: 'Cruise' },
@@ -103,6 +108,8 @@ export function GarageModal({
   postureRef.current = posture;
   const resolved = resolveLoadout(loadout);
   const loadoutPhys = resolveLoadoutPhysics(loadout);
+  const bodyFitInput = loadout.bodyFit ?? DEFAULT_BODY_MEASUREMENTS;
+  const bikeFit = resolveBikeFit(bodyFitInput, resolved.style);
   const activeTelemetry = POSTURE_TELEMETRY[posture];
   const targetSpeedMps =
     posture === 'offbike'
@@ -238,6 +245,7 @@ export function GarageModal({
       wheelset: resolved.wheelset,
       apparel: resolved.apparel,
       style: resolved.style,
+      bodyFit: loadout.bodyFit,
     });
     scene.add(rig.root);
     rigRef.current = rig;
@@ -349,12 +357,14 @@ export function GarageModal({
     }
 
     const resolved = resolveLoadout(loadout);
+    const activeFit = resolveBikeFit(loadout.bodyFit, resolved.style);
     const nextRig = createCyclistRig3D({
       role: 'player',
       bike: resolved.bike,
       wheelset: resolved.wheelset,
       apparel: resolved.apparel,
       style: resolved.style,
+      bodyFit: loadout.bodyFit,
     });
     const activePosture = postureRef.current;
     const spec = POSTURE_TELEMETRY[activePosture];
@@ -376,8 +386,8 @@ export function GarageModal({
     setLiveAngles(nextRig.getLastPose?.()?.jointAngles ?? null);
 
     if (reuseCachedGlb && cached) {
-      // Zero-reload, zero-flicker swap across Style, Bike, Wheel, and Apparel changes
-      cached.character.setStature(resolved.style.thighLengthM, resolved.style.shinLengthM);
+      // Zero-reload, zero-flicker swap across Style, Bike, Wheel, Fit, and Apparel changes
+      cached.character.setStature(activeFit.thighLengthM, activeFit.shinLengthM);
       cached.character.applyApparel?.(resolved.apparel);
       nextRig.setGlbCharacter?.(cached.character, true, false);
       setGlbReport({ ...cached.character.report });
@@ -392,8 +402,8 @@ export function GarageModal({
       setGlbBusy(true);
       loadGlbCharacter(customModelUrl, {
         role: 'player',
-        thighLengthM: resolved.style.thighLengthM,
-        shinLengthM: resolved.style.shinLengthM,
+        thighLengthM: activeFit.thighLengthM,
+        shinLengthM: activeFit.shinLengthM,
         apparel: resolved.apparel,
       })
         .then((loaded) => {
@@ -437,7 +447,18 @@ export function GarageModal({
     return () => {
       cancelled = true;
     };
-  }, [open, loadout.bikeId, loadout.wheelsetId, loadout.apparelId, loadout.styleId, customModelUrl]);
+  }, [
+    open,
+    loadout.bikeId,
+    loadout.wheelsetId,
+    loadout.apparelId,
+    loadout.styleId,
+    loadout.bodyFit?.heightCm,
+    loadout.bodyFit?.inseamCm,
+    loadout.bodyFit?.armLengthCm,
+    loadout.bodyFit?.frameSize,
+    customModelUrl,
+  ]);
 
   const handleUploadGlb = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -572,7 +593,9 @@ export function GarageModal({
             ))}
           </div>
           <div className="garage-loadout-summary">
-            <span>{resolved.bike.name}</span>
+            <span>
+              {resolved.bike.name} ({bikeFit.activeSize})
+            </span>
             <span>•</span>
             <span>{resolved.wheelset.name}</span>
             <span>•</span>
@@ -640,6 +663,14 @@ export function GarageModal({
             >
               <Activity size={14} /> Style
             </button>
+            {SHOW_GARAGE_FIT_TAB && (
+              <button
+                className={`tab-btn ${tab === 'fit' ? 'active' : ''}`}
+                onClick={() => setTab('fit')}
+              >
+                <Ruler size={14} /> Fit
+              </button>
+            )}
             <button
               className={`tab-btn ${tab === 'avatar' ? 'active' : ''}`}
               onClick={() => setTab('avatar')}
@@ -759,7 +790,11 @@ export function GarageModal({
                       />
                       <span
                         className="swatch-dot accent"
-                        style={{ background: toCssHex(item.stripeHex) }}
+                        style={{
+                          background: item.rainbowBands
+                            ? 'linear-gradient(180deg, #0066cc 0% 20%, #ef4444 20% 40%, #111827 40% 60%, #facc15 60% 80%, #16a34a 80% 100%)'
+                            : toCssHex(item.stripeHex),
+                        }}
                       />
                     </div>
                     <div className="garage-item-body">
@@ -810,7 +845,7 @@ export function GarageModal({
                         src={item.avatarUrl}
                         alt={`${item.name} posture profile`}
                         width={54}
-                        height={34}
+                        height={54}
                         loading="lazy"
                       />
                     </div>
@@ -831,6 +866,194 @@ export function GarageModal({
                   </button>
                 );
               })}
+
+            {SHOW_GARAGE_FIT_TAB && tab === 'fit' && (
+              <div
+                className="garage-item-card"
+                style={{
+                  cursor: 'default',
+                  flexDirection: 'column',
+                  alignItems: 'stretch',
+                  gap: '12px',
+                }}
+              >
+                <div className="garage-item-top">
+                  <strong>Frame Size &amp; Body Fit</strong>
+                  <span className="garage-badge">
+                    Rec: {bikeFit.recommendedSize} · Active: {bikeFit.activeSize}
+                  </span>
+                </div>
+                <span className="garage-item-sub">
+                  Canyon PPS · Colnago Y1Rs · Tarmac SL8 sizing from height, inseam &amp; arm
+                  length.
+                </span>
+
+                <div className="garage-posture-bar" role="group" aria-label="Bike frame size">
+                  {(['auto', ...BIKE_FRAME_SIZES] as Array<BikeFrameSize | 'auto'>).map((sz) => {
+                    const active = (bodyFitInput.frameSize ?? 'auto') === sz;
+                    return (
+                      <button
+                        key={sz}
+                        type="button"
+                        className={`garage-posture-pill ${active ? 'active' : ''}`}
+                        aria-pressed={active}
+                        onClick={() =>
+                          onChangeLoadout({
+                            ...loadout,
+                            bodyFit: { ...bodyFitInput, frameSize: sz },
+                          })
+                        }
+                      >
+                        {sz === 'auto' ? `Auto (${bikeFit.recommendedSize})` : sz}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <span
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      fontSize: '0.78rem',
+                    }}
+                  >
+                    <span>Height</span>
+                    <strong className="mono">{bodyFitInput.heightCm.toFixed(0)} cm</strong>
+                  </span>
+                  <input
+                    type="range"
+                    aria-label="Rider height cm"
+                    min={155}
+                    max={200}
+                    step={1}
+                    value={bodyFitInput.heightCm}
+                    onChange={(e) =>
+                      onChangeLoadout({
+                        ...loadout,
+                        bodyFit: { ...bodyFitInput, heightCm: Number(e.target.value) },
+                      })
+                    }
+                  />
+                </label>
+
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <span
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      fontSize: '0.78rem',
+                    }}
+                  >
+                    <span>Leg Length / Inseam</span>
+                    <strong className="mono">{bodyFitInput.inseamCm.toFixed(1)} cm</strong>
+                  </span>
+                  <input
+                    type="range"
+                    aria-label="Rider inseam cm"
+                    min={70}
+                    max={97}
+                    step={0.5}
+                    value={bodyFitInput.inseamCm}
+                    onChange={(e) =>
+                      onChangeLoadout({
+                        ...loadout,
+                        bodyFit: { ...bodyFitInput, inseamCm: Number(e.target.value) },
+                      })
+                    }
+                  />
+                </label>
+
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <span
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      fontSize: '0.78rem',
+                    }}
+                  >
+                    <span>Arm Length (shoulder → wrist)</span>
+                    <strong className="mono">{bodyFitInput.armLengthCm.toFixed(1)} cm</strong>
+                  </span>
+                  <input
+                    type="range"
+                    aria-label="Rider arm length cm"
+                    min={48}
+                    max={68}
+                    step={0.5}
+                    value={bodyFitInput.armLengthCm}
+                    onChange={(e) =>
+                      onChangeLoadout({
+                        ...loadout,
+                        bodyFit: { ...bodyFitInput, armLengthCm: Number(e.target.value) },
+                      })
+                    }
+                  />
+                </label>
+
+                <div
+                  className="mono"
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '1fr 1fr',
+                    gap: '5px 8px',
+                    fontSize: '0.69rem',
+                    padding: '7px 9px',
+                    borderRadius: 8,
+                    background: 'rgba(15, 23, 42, 0.55)',
+                    border: '1px solid rgba(148, 163, 184, 0.2)',
+                  }}
+                >
+                  <span style={{ whiteSpace: 'nowrap' }}>
+                    Stack/Reach: <strong>{bikeFit.spec.stackMm}/{bikeFit.spec.reachMm}mm</strong>
+                  </span>
+                  <span style={{ whiteSpace: 'nowrap' }}>
+                    S:R Ratio: <strong>{bikeFit.stackToReachRatio.toFixed(2)}</strong>
+                  </span>
+                  <span style={{ whiteSpace: 'nowrap' }}>
+                    LeMond Saddle: <strong>{bikeFit.lemondSaddleHeightMm}mm</strong>
+                  </span>
+                  <span style={{ whiteSpace: 'nowrap' }}>
+                    Stem / Bar: <strong>{bikeFit.stemMm}/{bikeFit.barWidthMm}mm</strong>
+                  </span>
+                  <span style={{ whiteSpace: 'nowrap' }}>
+                    Bar Drop: <strong>{bikeFit.saddleToBarDropMm}mm</strong>
+                  </span>
+                  <span style={{ whiteSpace: 'nowrap' }}>
+                    Profile:{' '}
+                    <strong>
+                      {bikeFit.proportionProfile === 'leggy'
+                        ? 'Leggy'
+                        : bikeFit.proportionProfile === 'long-torso'
+                          ? 'Long Torso'
+                          : 'Balanced'}
+                    </strong>
+                  </span>
+                </div>
+
+                <span className="garage-item-sub" style={{ fontSize: '0.71rem' }}>
+                  {bikeFit.spec.crossRef} · Inseam/H {(bikeFit.inseamRatio * 100).toFixed(1)}% ·
+                  Arm/H {(bikeFit.armRatio * 100).toFixed(1)}%
+                  {bikeFit.spacerAdjMm > 0 ? ` · +${bikeFit.spacerAdjMm} mm spacers` : ''}
+                </span>
+
+                <div className="garage-avatar-actions">
+                  <button
+                    type="button"
+                    className="garage-avatar-btn"
+                    onClick={() =>
+                      onChangeLoadout({
+                        ...loadout,
+                        bodyFit: { ...DEFAULT_BODY_MEASUREMENTS },
+                      })
+                    }
+                  >
+                    <RotateCcw size={12} />
+                    Reset Fit (178 / 83.5 / 59 cm)
+                  </button>
+                </div>
+              </div>
+            )}
 
             {tab === 'avatar' && (
               <>
@@ -856,7 +1079,7 @@ export function GarageModal({
                       </span>
                     </div>
                     <span className="garage-item-sub">
-                      Default sculpted pro cyclist (.glb) with live Apparel kits &amp; articulated
+                      Default quad-topology pro cyclist (.glb) with live Apparel kits &amp; articulated
                       hands.
                     </span>
                   </div>

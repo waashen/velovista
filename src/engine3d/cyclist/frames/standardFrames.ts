@@ -19,9 +19,22 @@ function buildStandardFrame(ctx: FrameBuilderContext, style: 'aero' | 'climber' 
   } = anchors;
 
   const isAeroProfile = style === 'aero' || style === 'tron';
-  const stayJoin = style === 'climber' ? vSeatCluster : new THREE.Vector3(0, 0.632, -0.186);
-  const vForkShoulderL = new THREE.Vector3(-0.043, 0.668, 0.364);
-  const vForkShoulderR = new THREE.Vector3(0.043, 0.668, 0.364);
+  const dStack = anchors.deltaStackM ?? 0;
+  const dReach = anchors.deltaReachM ?? 0;
+  const dStem = anchors.deltaStemM ?? 0;
+  const dFC = anchors.deltaFrontCenterM ?? 0;
+  const barHW = anchors.barHalfWidthM ?? 0.189;
+  const barReach = anchors.barReachM ?? 0.079;
+  const barDrop = anchors.barDropM ?? 0.13;
+  const bbShiftY = vBB.y - 0.268;
+  const yBarShift = dStack + bbShiftY;
+  const zBarShift = dReach + dStem;
+  const stayJoin =
+    style === 'climber'
+      ? vSeatCluster
+      : new THREE.Vector3(0, 0.632 + dStack * 0.55 + bbShiftY * 0.5, -0.186 - dReach * 0.12);
+  const vForkShoulderL = new THREE.Vector3(-0.043, 0.668 + bbShiftY + dStack * 0.45, 0.364 + dFC);
+  const vForkShoulderR = new THREE.Vector3(0.043, 0.668 + bbShiftY + dStack * 0.45, 0.364 + dFC);
 
   if (isAeroProfile) {
     const dtWidth = style === 'tron' ? 0.022 : 0.019;
@@ -102,7 +115,7 @@ function buildStandardFrame(ctx: FrameBuilderContext, style: 'aero' | 'climber' 
   // Integrated out-front GPS computer on stem tip
   const gpsArm = buildTubeSegment(
     vStemTip,
-    new THREE.Vector3(0, 0.85, 0.468),
+    new THREE.Vector3(0, 0.85 + yBarShift, 0.468 + zBarShift),
     0.006,
     0.005,
     darkPartMat,
@@ -110,18 +123,23 @@ function buildStandardFrame(ctx: FrameBuilderContext, style: 'aero' | 'climber' 
     false,
   );
   const gpsUnit = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.012, 0.074), darkPartMat);
-  gpsUnit.position.set(0, 0.855, 0.476);
+  gpsUnit.position.set(0, 0.855 + yBarShift, 0.476 + zBarShift);
   gpsUnit.rotation.x = -0.18;
   target.add(gpsArm, gpsUnit);
 
-  // Drop handlebars, STI hoods, and brake levers (aligned with Size M Y1Rs CC.Y1 contact points)
+  // Drop handlebars, STI hoods, and brake levers parameterized to frame size
+  const dropFlareX = barHW + 0.011;
+  const zTopBar = 0.418 + zBarShift;
+  const zHood = zTopBar + barReach;
+  const yTopBar = 0.844 + yBarShift;
+  const yDrop = yTopBar - barDrop;
   for (const s of [-1, 1]) {
     const barCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0.844, 0.418),
-      new THREE.Vector3(s * 0.189, 0.844, 0.418),
-      new THREE.Vector3(s * 0.189, 0.838, 0.497),
-      new THREE.Vector3(s * 0.2, 0.714, 0.497),
-      new THREE.Vector3(s * 0.2, 0.706, 0.412),
+      new THREE.Vector3(0, yTopBar, zTopBar),
+      new THREE.Vector3(s * barHW, yTopBar, zTopBar),
+      new THREE.Vector3(s * barHW, yTopBar - 0.006, zHood),
+      new THREE.Vector3(s * dropFlareX, yDrop, zHood),
+      new THREE.Vector3(s * dropFlareX, yDrop - 0.008, zHood - 0.085),
     ]);
     const barMesh = new THREE.Mesh(
       new THREE.TubeGeometry(barCurve, 18, 0.0145, 8, false),
@@ -131,12 +149,12 @@ function buildStandardFrame(ctx: FrameBuilderContext, style: 'aero' | 'climber' 
     target.add(barMesh);
 
     const hood = new THREE.Mesh(new THREE.CapsuleGeometry(0.0165, 0.052, 6, 8), darkPartMat);
-    hood.position.set(s * 0.189, 0.864, 0.488);
+    hood.position.set(s * barHW, 0.864 + yBarShift, zHood - 0.009);
     hood.rotation.x = 0.25;
     target.add(hood);
 
     const lever = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.09, 0.014), darkPartMat);
-    lever.position.set(s * 0.193, 0.786, 0.514);
+    lever.position.set(s * (barHW + 0.004), 0.786 + yBarShift, zHood + 0.017);
     lever.rotation.x = 0.14;
     target.add(lever);
   }

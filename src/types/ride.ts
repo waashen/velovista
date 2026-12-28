@@ -227,6 +227,15 @@ export interface SegmentBestRecord {
 
 export type BikeFrameStyle = 'aero' | 'climber' | 'tron' | 'y1rs';
 
+export type BikeFrameSize = 'XS' | 'S' | 'M' | 'L' | 'XL';
+
+export interface RiderBodyMeasurements {
+  heightCm: number;
+  inseamCm: number;
+  armLengthCm: number;
+  frameSize?: BikeFrameSize | 'auto';
+}
+
 export type WheelsetStyle = 'deep60' | 'shallow32' | 'trispoke' | 'ses45';
 
 export interface BikeCatalogItem {
@@ -283,4 +292,5 @@ export interface RiderLoadout {
   wheelsetId: string;
   apparelId: string;
   styleId?: RiderStyleId;
+  bodyFit?: RiderBodyMeasurements;
 }

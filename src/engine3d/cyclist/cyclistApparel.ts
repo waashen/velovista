@@ -322,7 +322,9 @@ export function buildCyclistApparel(
 
     if (isRainbow) {
       if (u >= 0.44 && u <= 0.69) {
-        const bandIdx = Math.min(4, Math.floor(((u - 0.44) / 0.25) * 5));
+        // u increases waist (0) -> neck (1), so reverse index for UCI top-to-bottom order
+        // (Blue -> Red -> Black -> Yellow -> Green).
+        const bandIdx = 4 - Math.min(4, Math.floor(((u - 0.44) / 0.25) * 5));
         const b = cRainbow[bandIdx];
         return [b[0] * waistCrease, b[1] * waistCrease, b[2] * waistCrease];
       }

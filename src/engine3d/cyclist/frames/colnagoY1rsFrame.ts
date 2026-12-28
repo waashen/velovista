@@ -17,26 +17,36 @@ export function buildColnagoY1rsFrame(ctx: FrameBuilderContext): void {
   const { frameMat, rearCarbonMat, darkPartMat, castShadow, isHolo } = materials;
   const { vBB, vSeatTop, vHeadTop, vHeadBot, vRearAxleL, vRearAxleR, vFrontAxleL, vFrontAxleR } =
     anchors;
+  const dStack = anchors.deltaStackM ?? 0;
+  const dReach = anchors.deltaReachM ?? 0;
+  const dStem = anchors.deltaStemM ?? 0;
+  const dFC = anchors.deltaFrontCenterM ?? 0;
+  const barHW = anchors.barHalfWidthM ?? 0.1885;
+  const barReach = anchors.barReachM ?? 0.079;
+  const barDrop = anchors.barDropM ?? 0.13;
+  const bbShiftY = vBB.y - 0.268;
+  const zBarShift = dReach + dStem;
+  const yBarShift = dStack + bbShiftY;
 
   // Rear wheel centered at (0, 0.34, -0.482), outer radius 0.339m -> front edge at z = -0.143
-  // Seat tube (~73.8°) runs almost parallel with the 74.0° virtual seatpost line
-  const vStMid1 = new THREE.Vector3(0, 0.41, -0.121);
-  const vStMid2 = new THREE.Vector3(0, 0.5, -0.147);
-  const vDefyNode = new THREE.Vector3(0, 0.585, -0.172);
-  const vDefyStayJoinL = new THREE.Vector3(-0.014, 0.585, -0.175);
-  const vDefyStayJoinR = new THREE.Vector3(0.014, 0.585, -0.175);
+  // Seat tube (~73.8°) runs almost parallel with the virtual seatpost line
+  const vStMid1 = new THREE.Vector3(0, 0.41 + bbShiftY * 0.5, -0.121);
+  const vStMid2 = new THREE.Vector3(0, 0.5 + dStack * 0.35 + bbShiftY * 0.5, -0.147);
+  const vDefyNode = new THREE.Vector3(0, 0.585 + dStack * 0.55 + bbShiftY * 0.5, -0.172);
+  const vDefyStayJoinL = new THREE.Vector3(-0.014, vDefyNode.y, -0.175);
+  const vDefyStayJoinR = new THREE.Vector3(0.014, vDefyNode.y, -0.175);
 
-  // High compact DEFY Dual-Y signature cluster aligned parallel to the 74.0° seatpost
-  const vTopJoin = new THREE.Vector3(0, 0.728, -0.196);
-  const vSeatCollar = new THREE.Vector3(0, 0.754, -0.22);
+  // High compact DEFY Dual-Y signature cluster aligned parallel to seatpost
+  const vTopJoin = new THREE.Vector3(0, 0.728 + dStack * 0.8 + bbShiftY * 0.6, -0.196 - dReach * 0.18);
+  const vSeatCollar = new THREE.Vector3(0, 0.754 + dStack * 0.8 + bbShiftY * 0.6, -0.22 - dReach * 0.22);
 
-  // Front bayonet nose fairing & external fork shoulders clearing 0.339m front tire (rear edge z = +0.157)
-  const vBayonetBot = new THREE.Vector3(0, 0.684, 0.366);
-  const vBayonetTop = new THREE.Vector3(0, 0.816, 0.326);
-  const vForkShoulderL = new THREE.Vector3(-0.043, 0.668, 0.364);
-  const vForkShoulderR = new THREE.Vector3(0.043, 0.668, 0.364);
-  const vForkMidL = new THREE.Vector3(-0.048, 0.504, 0.432);
-  const vForkMidR = new THREE.Vector3(0.048, 0.504, 0.432);
+  // Front bayonet nose fairing & external fork shoulders clearing 0.339m front tire
+  const vBayonetBot = new THREE.Vector3(0, 0.684 + bbShiftY + dStack * 0.6, 0.366 + dFC);
+  const vBayonetTop = new THREE.Vector3(0, 0.816 + yBarShift, 0.326 + dReach);
+  const vForkShoulderL = new THREE.Vector3(-0.043, 0.668 + bbShiftY + dStack * 0.45, 0.364 + dFC);
+  const vForkShoulderR = new THREE.Vector3(0.043, 0.668 + bbShiftY + dStack * 0.45, 0.364 + dFC);
+  const vForkMidL = new THREE.Vector3(-0.048, 0.504 + bbShiftY * 0.5 + dStack * 0.22, 0.432 + dFC * 0.92);
+  const vForkMidR = new THREE.Vector3(0.048, 0.504 + bbShiftY * 0.5 + dStack * 0.22, 0.432 + dFC * 0.92);
 
   const vChainStartL = new THREE.Vector3(-0.022, vBB.y, vBB.z);
   const vChainStartR = new THREE.Vector3(0.022, vBB.y, vBB.z);
@@ -71,11 +81,11 @@ export function buildColnagoY1rsFrame(ctx: FrameBuilderContext): void {
     buildAeroTubeSegment(vForkMidR, vFrontAxleR, 0.01, 0.042, 0.026, rearCarbonMat, castShadow),
   );
 
-  // Curved front-wheel-hugging Kamm-tail down tube clearing 0.339m front tire (z = +0.157)
+  // Curved front-wheel-hugging Kamm-tail down tube clearing 0.339m front tire
   const vDt0 = vHeadBot;
-  const vDt1 = new THREE.Vector3(0, 0.58, 0.218);
-  const vDt2 = new THREE.Vector3(0, 0.462, 0.132);
-  const vDt3 = new THREE.Vector3(0, 0.352, 0.025);
+  const vDt1 = new THREE.Vector3(0, 0.58 + bbShiftY + dStack * 0.42, 0.218 + dReach * 0.65);
+  const vDt2 = new THREE.Vector3(0, 0.462 + bbShiftY + dStack * 0.2, 0.132 + dReach * 0.35);
+  const vDt3 = new THREE.Vector3(0, 0.352 + bbShiftY, 0.025 + dReach * 0.12);
   target.add(
     buildAeroTubeSegment(vDt0, vDt1, 0.019, 0.06, 0.058, frameMat, castShadow),
     buildAeroTubeSegment(vDt1, vDt2, 0.019, 0.058, 0.056, frameMat, castShadow),
@@ -159,34 +169,37 @@ export function buildColnagoY1rsFrame(ctx: FrameBuilderContext): void {
     });
   }
 
-  // Proprietary CC.Y1 gullwing "WYND" V-stem integrated cockpit (115mm stem, 377mm hoods, 400mm drops, 79mm reach, 130mm drop)
-  const vMountBase = new THREE.Vector3(0, 0.822, 0.34);
-  const vComputerPos = new THREE.Vector3(0, 0.848, 0.456);
+  // Proprietary CC.Y1 gullwing "WYND" V-stem integrated cockpit scaled to frame size
+  const vMountBase = new THREE.Vector3(0, 0.822 + yBarShift, 0.34 + zBarShift);
+  const vComputerPos = new THREE.Vector3(0, 0.848 + yBarShift, 0.456 + zBarShift);
   target.add(
     buildTubeSegment(vMountBase, vComputerPos, 0.007, 0.006, darkPartMat, 6, false),
   );
   const gpsUnit = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.012, 0.078), darkPartMat);
-  gpsUnit.position.set(0, 0.852, 0.462);
+  gpsUnit.position.set(0, 0.852 + yBarShift, 0.462 + zBarShift);
   gpsUnit.rotation.x = -0.18;
   target.add(gpsUnit);
 
+  const dropFlareX = barHW + 0.0115;
   for (const s of [-1, 1]) {
     // Open V-stem riser arm rising forward, upward, and outward from bayonet steerer top
-    const vStemBase = new THREE.Vector3(s * 0.012, 0.814, 0.312);
-    const vPeak = new THREE.Vector3(s * 0.088, 0.848, 0.398);
-    const vTopOuter = new THREE.Vector3(s * 0.1885, 0.844, 0.418);
+    const vStemBase = new THREE.Vector3(s * 0.012, 0.814 + yBarShift, 0.312 + dReach);
+    const vPeak = new THREE.Vector3(s * (barHW * 0.467), 0.848 + yBarShift, 0.398 + zBarShift);
+    const vTopOuter = new THREE.Vector3(s * barHW, 0.844 + yBarShift, 0.418 + zBarShift);
 
     target.add(
       buildAeroTubeSegment(vStemBase, vPeak, 0.012, 0.034, 0.03, darkPartMat, castShadow),
       buildAeroTubeSegment(vPeak, vTopOuter, 0.013, 0.028, 0.025, darkPartMat, castShadow),
     );
 
-    // Narrow flared race drops (79mm bar reach, 130mm drop, 400mm flared drop width)
+    // Narrow flared race drops matching active frame bar width/reach/drop
+    const zHood = 0.418 + zBarShift + barReach;
+    const yDrop = 0.844 + yBarShift - barDrop;
     const dropCurve = new THREE.CatmullRomCurve3([
       vTopOuter,
-      new THREE.Vector3(s * 0.189, 0.838, 0.497),
-      new THREE.Vector3(s * 0.2, 0.714, 0.497),
-      new THREE.Vector3(s * 0.2, 0.706, 0.412),
+      new THREE.Vector3(s * barHW, 0.838 + yBarShift, zHood),
+      new THREE.Vector3(s * dropFlareX, yDrop, zHood),
+      new THREE.Vector3(s * dropFlareX, yDrop - 0.008, zHood - 0.085),
     ]);
     const dropMesh = new THREE.Mesh(
       new THREE.TubeGeometry(dropCurve, 18, 0.0145, 8, false),
@@ -197,12 +210,12 @@ export function buildColnagoY1rsFrame(ctx: FrameBuilderContext): void {
 
     // Upturned STI shifter hood + slim carbon brake lever
     const hood = new THREE.Mesh(new THREE.CapsuleGeometry(0.0165, 0.052, 6, 8), darkPartMat);
-    hood.position.set(s * 0.189, 0.864, 0.488);
+    hood.position.set(s * barHW, 0.864 + yBarShift, zHood - 0.009);
     hood.rotation.x = 0.26;
     target.add(hood);
 
     const lever = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.092, 0.014), darkPartMat);
-    lever.position.set(s * 0.193, 0.786, 0.514);
+    lever.position.set(s * (barHW + 0.004), 0.786 + yBarShift, zHood + 0.017);
     lever.rotation.x = 0.14;
     target.add(lever);
   }

@@ -1,5 +1,6 @@
 import type { HandGripTarget, RiderStyleProfile } from '../../types/ride';
 import { resolveRiderStyle } from '../../data/riderStyles';
+import type { ResolvedBikeFit } from './bikeFitSizing';
 import {
   angleBetweenDeg,
   clamp01,
@@ -45,6 +46,7 @@ export interface RiderPoseInput {
   role?: 'player' | 'ghost' | 'ambient';
   bbPosition: Vec3;
   style?: RiderStyleProfile;
+  bikeFit?: ResolvedBikeFit;
 }
 
 export interface RiderArmPose {
@@ -272,8 +274,18 @@ export function solveRiderPose(
     posture = 'auto',
     role = 'player',
     bbPosition,
+    bikeFit,
   } = input;
   const style = input.style ?? resolveRiderStyle();
+  const gripTable = bikeFit?.gripContacts ?? GRIP_CONTACTS;
+  const thighLen = bikeFit?.thighLengthM ?? style.thighLengthM;
+  const shinLen = bikeFit?.shinLengthM ?? style.shinLengthM;
+  const upperArmLen = bikeFit?.upperArmLenM ?? 0.262;
+  const forearmLen = bikeFit?.forearmLenM ?? 0.216;
+  const torsoScale = bikeFit?.torsoScale ?? 1;
+  const bbYDelta = bikeFit ? bikeFit.bbY - 0.268 : 0;
+  const fitSaddleDeltaY = bikeFit?.saddleDeltaY ?? 0;
+  const fitSaddleDeltaZ = bikeFit?.saddleDeltaZ ?? 0;
 
   // 1. Posture blend state
   let targetClimbStand = 0;
@@ -336,17 +348,19 @@ export function solveRiderPose(
   const cosB = Math.cos(bikeRoll);
   const sinB = Math.sin(bikeRoll);
 
-  const saddleCompY = 0.172 - style.crankLengthM + style.saddleHeightOffsetM;
-  const offbikeHipY = 0.056 + (style.thighLengthM + style.shinLengthM) * 0.978;
+  const saddleCompY = 0.172 - style.crankLengthM + style.saddleHeightOffsetM + fitSaddleDeltaY;
+  const offbikeHipY = 0.056 + (thighLen + shinLen) * 0.978;
   // Osteological Mid-HJC sits +54.5 mm above the 0.8845 m saddle deck (72 mm BB drop) so ischial tuberosities rest flush ON the saddle
   const hipBaseY =
     0.939 +
     saddleCompY +
+    bbYDelta +
     0.021 * climbStandFactor +
     0.004 * sprintFactor -
     0.014 * descentTuckFactor;
   const hipBaseZ =
     -0.24 +
+    fitSaddleDeltaZ +
     style.hipForeAftOffsetM +
     style.climbHipShiftZ * climbShiftFactor +
     style.tuckHipShiftZ * descentTuckFactor +
@@ -453,18 +467,38 @@ export function solveRiderPose(
     return rotateEulerXYZ(rL, torsoRot.x, torsoRot.y, torsoRot.z);
   };
   const transformThoracicPoint = (pLocal: Vec3): Vec3 => {
-    const dT = vec3(pLocal.x - P_THORACIC.x, pLocal.y - P_THORACIC.y, pLocal.z - P_THORACIC.z);
+    const scaled =
+      torsoScale === 1
+        ? pLocal
+        : vec3(pLocal.x, pLocal.y * torsoScale, pLocal.z * torsoScale);
+    const sLumbar =
+      torsoScale === 1
+        ? P_LUMBAR
+        : vec3(P_LUMBAR.x, P_LUMBAR.y * torsoScale, P_LUMBAR.z * torsoScale);
+    const sThorRel =
+      torsoScale === 1
+        ? P_THOR_REL_LUMBAR
+        : vec3(
+            P_THOR_REL_LUMBAR.x,
+            P_THOR_REL_LUMBAR.y * torsoScale,
+            P_THOR_REL_LUMBAR.z * torsoScale,
+          );
+    const sThor =
+      torsoScale === 1
+        ? P_THORACIC
+        : vec3(P_THORACIC.x, P_THORACIC.y * torsoScale, P_THORACIC.z * torsoScale);
+    const dT = vec3(scaled.x - sThor.x, scaled.y - sThor.y, scaled.z - sThor.z);
     const inLumbar = rotateEulerXYZ(dT, thoracicRot.x, thoracicRot.y, thoracicRot.z);
     const dL = vec3(
-      inLumbar.x + P_THOR_REL_LUMBAR.x,
-      inLumbar.y + P_THOR_REL_LUMBAR.y,
-      inLumbar.z + P_THOR_REL_LUMBAR.z,
+      inLumbar.x + sThorRel.x,
+      inLumbar.y + sThorRel.y,
+      inLumbar.z + sThorRel.z,
     );
     const inPelvis = rotateEulerXYZ(dL, lumbarRot.x, lumbarRot.y, lumbarRot.z);
     const pPelvis = vec3(
-      inPelvis.x + P_LUMBAR.x,
-      inPelvis.y + P_LUMBAR.y,
-      inPelvis.z + P_LUMBAR.z,
+      inPelvis.x + sLumbar.x,
+      inPelvis.y + sLumbar.y,
+      inPelvis.z + sLumbar.z,
     );
     const inWorld = rotateEulerXYZ(pPelvis, torsoRot.x, torsoRot.y, torsoRot.z);
     return vec3(inWorld.x + torsoPos.x, inWorld.y + torsoPos.y, inWorld.z + torsoPos.z);
@@ -566,12 +600,12 @@ export function solveRiderPose(
   const scLocal = vec3(0, 0.185, 0.424); // spineRest(0.88) + 0.048*E_VENT (anterior manubrium)
   const sternumPos = transformThoracicPoint(scLocal);
 
-  const cruiseG = GRIP_CONTACTS[style.cruiseGrip];
+  const cruiseG = gripTable[style.cruiseGrip];
   const climbGripId: HandGripTarget = style.climbGrip ?? 'tops';
-  const climbG = GRIP_CONTACTS[climbGripId];
-  const climbStandG = GRIP_CONTACTS.hoods;
-  const sprintG = GRIP_CONTACTS.drops;
-  const tuckG = GRIP_CONTACTS[style.tuckGrip];
+  const climbG = gripTable[climbGripId];
+  const climbStandG = gripTable.hoods;
+  const sprintG = gripTable.drops;
+  const tuckG = gripTable[style.tuckGrip];
 
   const gripWeightSum = Math.max(
     0.001,
@@ -773,7 +807,7 @@ export function solveRiderPose(
       lerp(style.elbowPoleY, s === 1 ? -0.15 : -0.35, ob),
       lerp(-0.58, s === 1 ? -0.35 : -0.68, ob),
     );
-    const elbowPos = solveArmIK3D(shoulderPos, wristPos, 0.262, 0.216, poleDir);
+    const elbowPos = solveArmIK3D(shoulderPos, wristPos, upperArmLen, forearmLen, poleDir);
 
     const wristRot = vec3(
       lerp(handRot.x * 0.82, handRot.x * 0.9, ob),
@@ -862,8 +896,8 @@ export function solveRiderPose(
     const kneePos = solveLegIK3D(
       hipPos,
       anklePos,
-      style.thighLengthM,
-      style.shinLengthM,
+      thighLen,
+      shinLen,
       kneePoleDir,
     );
 
