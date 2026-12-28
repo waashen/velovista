@@ -4,8 +4,15 @@ import { drawRideOverlayFrame } from '../services/rideScreenshots';
 import {
   MAX_RIDE_CLIPS,
   MAX_RIDE_CLIP_SEC,
+  RIDE_CLIP_FPS,
+  RIDE_CLIP_HEIGHT,
+  RIDE_CLIP_WIDTH,
+  createWebCodecsMp4Session,
   pickSupportedVideoMimeType,
+  type WebCodecsMp4Session,
 } from '../services/rideVideoRecorder';
+
+const MAX_CFR_FRAMES = MAX_RIDE_CLIP_SEC * RIDE_CLIP_FPS;
 
 interface UseRideVideoRecorderOptions {
   routeName: string;
@@ -27,11 +34,18 @@ export function useRideVideoRecorder(opts: UseRideVideoRecorderOptions) {
   const optsRef = useRef(opts);
   optsRef.current = opts;
   const isRecordingRef = useRef(false);
+  const startingRef = useRef(false);
+  const abortRequestedRef = useRef(false);
   const clipsRef = useRef<RideVideoClip[]>(clips);
   clipsRef.current = clips;
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
+  const webCodecsSessionRef = useRef<WebCodecsMp4Session | null>(null);
+  const encodedFrameCountRef = useRef(0);
+  const hasDrawnFrameRef = useRef(false);
+  const startPerfMsRef = useRef(0);
+
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -50,31 +64,135 @@ export function useRideVideoRecorder(opts: UseRideVideoRecorderOptions) {
     }
   };
 
-  const onStageFrame = useCallback((source: HTMLCanvasElement | HTMLVideoElement) => {
-    if (!isRecordingRef.current) return;
-    const now = performance.now();
-    if (now - lastDrawMsRef.current < 33) return;
-    const canvas = canvasRef.current;
-    const ctx = ctxRef.current;
-    if (!canvas || !ctx) return;
+  const appendSavedClip = useCallback(
+    (blob: Blob, mimeType: string, extension: 'mp4' | 'webm', durSec: number): RideVideoClip | null => {
+      if (blob.size <= 0) {
+        optsRef.current.onNotify?.('Clip Empty', 'No video frames were recorded.', 'info');
+        return null;
+      }
+      const objectUrl = URL.createObjectURL(blob);
+      const savedClip: RideVideoClip = {
+        id: `clip-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        capturedAtIso: new Date().toISOString(),
+        startElapsedSec: startElapsedSecRef.current,
+        durationSec: durSec,
+        label: 'Ride Clip',
+        mimeType,
+        extension,
+        sizeBytes: blob.size,
+        objectUrl,
+      };
+      const combined = [...clipsRef.current, savedClip];
+      while (combined.length > MAX_RIDE_CLIPS) {
+        const evicted = combined.shift();
+        if (evicted) URL.revokeObjectURL(evicted.objectUrl);
+      }
+      clipsRef.current = combined;
+      setClips(combined);
+      optsRef.current.onNotify?.(
+        'Video Clip Saved',
+        `${durSec}s .${extension} ready in Ride Summary`,
+        'pb',
+      );
+      return savedClip;
+    },
+    [],
+  );
 
-    const live = optsRef.current;
-    const ok = drawRideOverlayFrame(ctx, source, canvas.width, canvas.height, {
-      routeName: live.routeName,
-      elapsedSec: live.elapsedSec,
-      distanceM: live.distanceM,
-      powerW: live.powerW,
-      speedKmh: live.speedKmh,
-      cadenceRpm: live.cadenceRpm,
-      unitSystem: live.unitSystem,
-      label: 'Ride Clip',
-    });
-    if (ok) {
-      lastDrawMsRef.current = now;
+  const pumpCfrFrames = useCallback(() => {
+    const session = webCodecsSessionRef.current;
+    const canvas = canvasRef.current;
+    if (!isRecordingRef.current || !session || !canvas || !hasDrawnFrameRef.current) return;
+    const targetFrames = Math.min(
+      MAX_CFR_FRAMES,
+      Math.floor(((performance.now() - startPerfMsRef.current) * RIDE_CLIP_FPS) / 1000) + 1,
+    );
+    if (encodedFrameCountRef.current < targetFrames) {
+      const ok = session.encodeCanvasFrame(canvas, encodedFrameCountRef.current);
+      if (ok) {
+        encodedFrameCountRef.current += 1;
+      }
     }
   }, []);
 
+  const onStageFrame = useCallback(
+    (source: HTMLCanvasElement | HTMLVideoElement) => {
+      if (!isRecordingRef.current) return;
+      const now = performance.now();
+      if (now - lastDrawMsRef.current < 28) return;
+      const canvas = canvasRef.current;
+      const ctx = ctxRef.current;
+      if (!canvas || !ctx) return;
+
+      const live = optsRef.current;
+      const ok = drawRideOverlayFrame(ctx, source, canvas.width, canvas.height, {
+        routeName: live.routeName,
+        elapsedSec: live.elapsedSec,
+        distanceM: live.distanceM,
+        powerW: live.powerW,
+        speedKmh: live.speedKmh,
+        cadenceRpm: live.cadenceRpm,
+        unitSystem: live.unitSystem,
+        label: 'Ride Clip',
+      });
+      if (ok) {
+        lastDrawMsRef.current = now;
+        if (!hasDrawnFrameRef.current) {
+          hasDrawnFrameRef.current = true;
+          startPerfMsRef.current = now;
+        }
+        pumpCfrFrames();
+      }
+    },
+    [pumpCfrFrames],
+  );
+
   const stopRecording = useCallback((): Promise<RideVideoClip | null> => {
+    if (startingRef.current) {
+      abortRequestedRef.current = true;
+      return Promise.resolve(null);
+    }
+
+    const wcSession = webCodecsSessionRef.current;
+    if (wcSession) {
+      if (stopPromiseRef.current) {
+        return stopPromiseRef.current;
+      }
+      isRecordingRef.current = false;
+      clearTimer();
+      webCodecsSessionRef.current = null;
+      const encodedFrames = encodedFrameCountRef.current;
+      encodedFrameCountRef.current = 0;
+
+      const p = wcSession
+        .finalize(encodedFrames)
+        .then((result) => {
+          setIsRecording(false);
+          setRecordingSec(0);
+          if (!result) {
+            const detail = wcSession.getLastError();
+            optsRef.current.onNotify?.(
+              'Clip Failed',
+              detail ? detail.slice(0, 80) : 'Unable to finalize MP4 video clip.',
+              'info',
+            );
+            return null;
+          }
+          const durSec = Math.max(
+            1,
+            Math.min(MAX_RIDE_CLIP_SEC, Math.round(encodedFrames / RIDE_CLIP_FPS)),
+          );
+          return appendSavedClip(result.blob, 'video/mp4', 'mp4', durSec);
+        })
+        .finally(() => {
+          stopPromiseRef.current = null;
+          resolveStopRef.current = null;
+        });
+
+      stopPromiseRef.current = p;
+      return p;
+    }
+
     const recorder = recorderRef.current;
     if (!recorder || recorder.state === 'inactive') {
       isRecordingRef.current = false;
@@ -102,10 +220,10 @@ export function useRideVideoRecorder(opts: UseRideVideoRecorderOptions) {
       return Promise.resolve(null);
     }
     return p;
-  }, []);
+  }, [appendSavedClip]);
 
   const startRecording = useCallback(() => {
-    if (isRecordingRef.current) return;
+    if (isRecordingRef.current || startingRef.current) return;
     const live = optsRef.current;
     if (live.sourceKind === 'youtube') {
       live.onNotify?.(
@@ -115,20 +233,10 @@ export function useRideVideoRecorder(opts: UseRideVideoRecorderOptions) {
       );
       return;
     }
-    if (typeof document === 'undefined' || typeof MediaRecorder === 'undefined') {
+    if (typeof document === 'undefined') {
       live.onNotify?.(
         'Recording Unsupported',
-        'This browser does not support MediaRecorder video capture.',
-        'info',
-      );
-      return;
-    }
-
-    const format = pickSupportedVideoMimeType();
-    if (!format) {
-      live.onNotify?.(
-        'Recording Unsupported',
-        'No supported MP4/WebM codec found in this browser.',
+        'Video capture is unavailable in this environment.',
         'info',
       );
       return;
@@ -137,13 +245,13 @@ export function useRideVideoRecorder(opts: UseRideVideoRecorderOptions) {
     let canvas = canvasRef.current;
     if (!canvas) {
       canvas = document.createElement('canvas');
-      canvas.width = 1280;
-      canvas.height = 720;
+      canvas.width = RIDE_CLIP_WIDTH;
+      canvas.height = RIDE_CLIP_HEIGHT;
       canvasRef.current = canvas;
       ctxRef.current = canvas.getContext('2d');
     }
     const ctx = ctxRef.current;
-    if (!ctx || typeof canvas.captureStream !== 'function') {
+    if (!ctx) {
       live.onNotify?.(
         'Recording Unsupported',
         'Canvas video capture is unavailable in this browser.',
@@ -156,105 +264,153 @@ export function useRideVideoRecorder(opts: UseRideVideoRecorderOptions) {
     ctx.fillStyle = '#070b12';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    let stream: MediaStream;
-    let recorder: MediaRecorder;
-    try {
-      stream = canvas.captureStream(30);
-      recorder = new MediaRecorder(stream, {
-        mimeType: format.mimeType,
-        videoBitsPerSecond: 3_000_000,
+    startingRef.current = true;
+    abortRequestedRef.current = false;
+
+    void (async () => {
+      const wcSession = await createWebCodecsMp4Session({
+        width: RIDE_CLIP_WIDTH,
+        height: RIDE_CLIP_HEIGHT,
+        fps: RIDE_CLIP_FPS,
       });
-    } catch {
-      live.onNotify?.(
-        'Recording Failed',
-        'Unable to start video recorder with this codec.',
-        'info',
-      );
-      return;
-    }
 
-    chunksRef.current = [];
-    chosenFormatRef.current = format;
-    streamRef.current = stream;
-    recorderRef.current = recorder;
-    lastDrawMsRef.current = 0;
-    startWallMsRef.current = Date.now();
-    startElapsedSecRef.current = live.elapsedSec;
-    isRecordingRef.current = true;
-    setIsRecording(true);
-    setRecordingSec(0);
-
-    recorder.ondataavailable = (ev) => {
-      if (ev.data && ev.data.size > 0) {
-        chunksRef.current.push(ev.data);
+      if (abortRequestedRef.current) {
+        wcSession?.abort();
+        startingRef.current = false;
+        return;
       }
-    };
 
-    recorder.onstop = () => {
-      isRecordingRef.current = false;
-      clearTimer();
-      streamRef.current?.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
-      recorderRef.current = null;
+      startingRef.current = false;
+      const currentLive = optsRef.current;
 
-      const durSec = Math.max(1, Math.min(MAX_RIDE_CLIP_SEC, Math.round((Date.now() - startWallMsRef.current) / 1000)));
-      const fmt = chosenFormatRef.current ?? format;
-      const blob = new Blob(chunksRef.current, { type: fmt.mimeType });
+      if (wcSession) {
+        webCodecsSessionRef.current = wcSession;
+        encodedFrameCountRef.current = 0;
+        hasDrawnFrameRef.current = false;
+        lastDrawMsRef.current = 0;
+        startPerfMsRef.current = performance.now();
+        startWallMsRef.current = Date.now();
+        startElapsedSecRef.current = currentLive.elapsedSec;
+        isRecordingRef.current = true;
+        setIsRecording(true);
+        setRecordingSec(0);
+
+        currentLive.onNotify?.(
+          'Recording Started',
+          `Max ${MAX_RIDE_CLIP_SEC}s clip (Strava limit)`,
+          'info',
+        );
+
+        clearTimer();
+        timerRef.current = setInterval(() => {
+          pumpCfrFrames();
+          const elapsed = Math.floor((Date.now() - startWallMsRef.current) / 1000);
+          setRecordingSec(Math.min(MAX_RIDE_CLIP_SEC, elapsed));
+          if (encodedFrameCountRef.current >= MAX_CFR_FRAMES || elapsed >= MAX_RIDE_CLIP_SEC) {
+            void stopRecording();
+          }
+        }, 33);
+        return;
+      }
+
+      // Fallback to MediaRecorder when WebCodecs H.264 is unavailable
+      if (typeof MediaRecorder === 'undefined' || typeof canvas!.captureStream !== 'function') {
+        currentLive.onNotify?.(
+          'Recording Unsupported',
+          'This browser does not support WebCodecs or MediaRecorder video capture.',
+          'info',
+        );
+        return;
+      }
+
+      const format = pickSupportedVideoMimeType();
+      if (!format) {
+        currentLive.onNotify?.(
+          'Recording Unsupported',
+          'No supported MP4/WebM codec found in this browser.',
+          'info',
+        );
+        return;
+      }
+
+      let stream: MediaStream;
+      let recorder: MediaRecorder;
+      try {
+        stream = canvas!.captureStream(RIDE_CLIP_FPS);
+        recorder = new MediaRecorder(stream, {
+          mimeType: format.mimeType,
+          videoBitsPerSecond: 3_000_000,
+        });
+      } catch {
+        currentLive.onNotify?.(
+          'Recording Failed',
+          'Unable to start video recorder with this codec.',
+          'info',
+        );
+        return;
+      }
+
       chunksRef.current = [];
-      setIsRecording(false);
+      chosenFormatRef.current = format;
+      streamRef.current = stream;
+      recorderRef.current = recorder;
+      lastDrawMsRef.current = 0;
+      startWallMsRef.current = Date.now();
+      startElapsedSecRef.current = currentLive.elapsedSec;
+      isRecordingRef.current = true;
+      setIsRecording(true);
       setRecordingSec(0);
 
-      let savedClip: RideVideoClip | null = null;
-      if (blob.size > 0) {
-        const objectUrl = URL.createObjectURL(blob);
-        savedClip = {
-          id: `clip-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-          capturedAtIso: new Date().toISOString(),
-          startElapsedSec: startElapsedSecRef.current,
-          durationSec: durSec,
-          label: 'Ride Clip',
-          mimeType: fmt.mimeType,
-          extension: fmt.extension,
-          sizeBytes: blob.size,
-          objectUrl,
-        };
-        const combined = [...clipsRef.current, savedClip];
-        while (combined.length > MAX_RIDE_CLIPS) {
-          const evicted = combined.shift();
-          if (evicted) URL.revokeObjectURL(evicted.objectUrl);
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          chunksRef.current.push(ev.data);
         }
-        clipsRef.current = combined;
-        setClips(combined);
-        optsRef.current.onNotify?.(
-          'Video Clip Saved',
-          `${durSec}s .${fmt.extension} ready in Ride Summary`,
-          'pb',
+      };
+
+      recorder.onstop = () => {
+        isRecordingRef.current = false;
+        clearTimer();
+        streamRef.current?.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+        recorderRef.current = null;
+
+        const durSec = Math.max(
+          1,
+          Math.min(MAX_RIDE_CLIP_SEC, Math.round((Date.now() - startWallMsRef.current) / 1000)),
         );
-      } else {
-        optsRef.current.onNotify?.('Clip Empty', 'No video frames were recorded.', 'info');
-      }
+        const fmt = chosenFormatRef.current ?? format;
+        const blob = new Blob(chunksRef.current, { type: fmt.mimeType });
+        chunksRef.current = [];
+        setIsRecording(false);
+        setRecordingSec(0);
 
-      const resolve = resolveStopRef.current;
-      resolveStopRef.current = null;
-      stopPromiseRef.current = null;
-      resolve?.(savedClip);
-    };
+        const savedClip = appendSavedClip(blob, fmt.mimeType, fmt.extension, durSec);
+        const resolve = resolveStopRef.current;
+        resolveStopRef.current = null;
+        stopPromiseRef.current = null;
+        resolve?.(savedClip);
+      };
 
-    recorder.start(250);
-    live.onNotify?.('Recording Started', `Max ${MAX_RIDE_CLIP_SEC}s clip (Strava limit)`, 'info');
+      recorder.start();
+      currentLive.onNotify?.(
+        'Recording Started',
+        `Max ${MAX_RIDE_CLIP_SEC}s clip (Strava limit)`,
+        'info',
+      );
 
-    clearTimer();
-    timerRef.current = setInterval(() => {
-      const elapsed = Math.floor((Date.now() - startWallMsRef.current) / 1000);
-      setRecordingSec(Math.min(MAX_RIDE_CLIP_SEC, elapsed));
-      if (elapsed >= MAX_RIDE_CLIP_SEC) {
-        void stopRecording();
-      }
-    }, 250);
-  }, [stopRecording]);
+      clearTimer();
+      timerRef.current = setInterval(() => {
+        const elapsed = Math.floor((Date.now() - startWallMsRef.current) / 1000);
+        setRecordingSec(Math.min(MAX_RIDE_CLIP_SEC, elapsed));
+        if (elapsed >= MAX_RIDE_CLIP_SEC) {
+          void stopRecording();
+        }
+      }, 250);
+    })();
+  }, [appendSavedClip, pumpCfrFrames, stopRecording]);
 
   const toggleRecording = useCallback(() => {
-    if (isRecordingRef.current) {
+    if (isRecordingRef.current || startingRef.current) {
       void stopRecording();
     } else {
       startRecording();
@@ -270,7 +426,12 @@ export function useRideVideoRecorder(opts: UseRideVideoRecorderOptions) {
   useEffect(() => {
     return () => {
       clearTimer();
+      abortRequestedRef.current = true;
       isRecordingRef.current = false;
+      if (webCodecsSessionRef.current) {
+        webCodecsSessionRef.current.abort();
+        webCodecsSessionRef.current = null;
+      }
       try {
         if (recorderRef.current && recorderRef.current.state !== 'inactive') {
           recorderRef.current.stop();
