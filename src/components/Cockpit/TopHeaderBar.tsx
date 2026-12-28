@@ -13,6 +13,8 @@ import {
   Minimize,
   Settings,
   Shirt,
+  Square,
+  Video,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -23,6 +25,7 @@ import type {
   WorkoutDefinition,
 } from '../../types/ride';
 import type { RouteOverlayMode } from '../../types/ui';
+import { formatClock } from '../../utils/format';
 
 export interface TopHeaderBarProps {
   routeName: string;
@@ -39,6 +42,10 @@ export interface TopHeaderBarProps {
   rideStarted?: boolean;
   screenshotCount?: number;
   onCaptureScreenshot?: () => void;
+  isRecordingClip?: boolean;
+  recordingClipSec?: number;
+  clipCount?: number;
+  onToggleRecordClip?: () => void;
   onOpenTrainerModal: () => void;
   onOpenRouteModal: () => void;
   onOpenGarageModal: () => void;
@@ -69,6 +76,10 @@ export function TopHeaderBar({
   rideStarted,
   screenshotCount = 0,
   onCaptureScreenshot,
+  isRecordingClip = false,
+  recordingClipSec = 0,
+  clipCount = 0,
+  onToggleRecordClip,
   onOpenTrainerModal,
   onOpenRouteModal,
   onOpenGarageModal,
@@ -157,7 +168,34 @@ export function TopHeaderBar({
             aria-label="Capture ride screenshot"
           >
             <ImagePlus size={15} />
+            <span>Shot</span>
             {screenshotCount > 0 && <span className="mono">{screenshotCount}</span>}
+          </button>
+        )}
+
+        {rideStarted && onToggleRecordClip && (
+          <button
+            className={`pill-btn ${isRecordingClip ? 'recording' : ''}`}
+            onClick={onToggleRecordClip}
+            title={
+              isRecordingClip
+                ? 'Stop recording clip (max 30s Strava limit)'
+                : 'Record ride video clip (max 30s for Strava)'
+            }
+            aria-label={isRecordingClip ? 'Stop recording ride video' : 'Record ride video clip'}
+          >
+            {isRecordingClip ? (
+              <>
+                <Square size={11} fill="currentColor" />
+                <span className="mono">{formatClock(recordingClipSec)}</span>
+              </>
+            ) : (
+              <>
+                <Video size={15} />
+                <span>Rec</span>
+                {clipCount > 0 && <span className="mono">{clipCount}</span>}
+              </>
+            )}
           </button>
         )}
 

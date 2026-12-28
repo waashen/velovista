@@ -100,25 +100,18 @@ export interface ComposeScreenshotMeta {
   label: string;
 }
 
-export function composeRideScreenshotDataUrl(
+export function drawRideOverlayFrame(
+  ctx: CanvasRenderingContext2D,
   source: HTMLCanvasElement | HTMLVideoElement,
+  outW: number,
+  outH: number,
   meta: ComposeScreenshotMeta,
-): string | null {
-  if (typeof document === 'undefined') return null;
-
+): boolean {
   const srcW = source instanceof HTMLVideoElement ? source.videoWidth : source.width;
   const srcH = source instanceof HTMLVideoElement ? source.videoHeight : source.height;
-  if (!srcW || !srcH) return null;
+  if (!srcW || !srcH) return false;
 
-  const outW = 1280;
-  const outH = 720;
-  const canvas = document.createElement('canvas');
-  canvas.width = outW;
-  canvas.height = outH;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-
-  // Cover-fit source frame into 1280x720
+  // Cover-fit source frame into outW x outH
   const srcAspect = srcW / srcH;
   const outAspect = outW / outH;
   let sx = 0;
@@ -136,7 +129,7 @@ export function composeRideScreenshotDataUrl(
   try {
     ctx.drawImage(source, sx, sy, sw, sh, 0, 0, outW, outH);
   } catch {
-    return null;
+    return false;
   }
 
   // Subtle bottom gradient for pill contrast
@@ -189,6 +182,27 @@ export function composeRideScreenshotDataUrl(
 
   ctx.fillStyle = '#f8fafc';
   ctx.fillText(statsText, rightPillX + 18, pillY + 34);
+
+  return true;
+}
+
+export function composeRideScreenshotDataUrl(
+  source: HTMLCanvasElement | HTMLVideoElement,
+  meta: ComposeScreenshotMeta,
+): string | null {
+  if (typeof document === 'undefined') return null;
+
+  const outW = 1280;
+  const outH = 720;
+  const canvas = document.createElement('canvas');
+  canvas.width = outW;
+  canvas.height = outH;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  if (!drawRideOverlayFrame(ctx, source, outW, outH, meta)) {
+    return null;
+  }
 
   try {
     return canvas.toDataURL('image/jpeg', 0.84);

@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
-import type { RideSummary, RouteDefinition, WorkoutDefinition } from './types/ride';
+import type { RideSummary, RideVideoClip, RouteDefinition, WorkoutDefinition } from './types/ride';
 import type { ActiveModal, SettingsModalTab } from './types/ui';
 import { resolveLoadoutPhysics } from './data/garageCatalog';
 import { computeAirDensity } from './services/physicsEngine';
@@ -14,6 +14,7 @@ import { useRideSimulation } from './hooks/useRideSimulation';
 import { useCockpitShortcuts } from './hooks/useCockpitShortcuts';
 import { useStravaSync } from './hooks/useStravaSync';
 import { useRideScreenshots } from './hooks/useRideScreenshots';
+import { useRideVideoRecorder } from './hooks/useRideVideoRecorder';
 import { VideoStage } from './components/VideoStage';
 import { TopHeaderBar } from './components/Cockpit/TopHeaderBar';
 import { WelcomeHeroOverlay } from './components/Cockpit/WelcomeHeroOverlay';
@@ -38,6 +39,7 @@ export default function App() {
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
   const [settingsTab, setSettingsTab] = useState<SettingsModalTab>('settings');
   const [latestSummary, setLatestSummary] = useState<RideSummary | null>(null);
+  const [latestRideClips, setLatestRideClips] = useState<RideVideoClip[]>([]);
   const [routeGradePct, setRouteGradePct] = useState(0);
   const [finishPromptOpen, setFinishPromptOpen] = useState(false);
   const [pendingRouteChange, setPendingRouteChange] = useState<RouteDefinition | null>(null);
@@ -162,19 +164,33 @@ export default function App() {
     onNotify: showToast,
   });
 
+  const rideVideo = useRideVideoRecorder({
+    routeName: media.activeRoute.name,
+    elapsedSec: sim.hud.elapsedSec,
+    distanceM: sim.hud.distanceM,
+    powerW: sim.displayedPowerW,
+    speedKmh: sim.hud.speedKmh,
+    cadenceRpm: sim.displayedCadence,
+    unitSystem,
+    sourceKind: media.videoSource.kind,
+    onNotify: showToast,
+  });
+
   const handleConfirmRouteChange = useCallback(() => {
     if (!pendingRouteChange) return;
     const next = pendingRouteChange;
     setPendingRouteChange(null);
     sim.discardRide();
     rideShots.clearScreenshots();
+    rideVideo.clearClips();
+    setLatestRideClips([]);
     resistance.stopWorkout();
     media.setActiveRoute(next);
     if (media.videoSource.kind === 'procedural') {
       media.setVideoSource({ kind: 'procedural', theme: next.theme });
     }
     showToast('Switched Route', `Ready to ride ${next.name}`, 'info');
-  }, [pendingRouteChange, sim.discardRide, rideShots.clearScreenshots, resistance.stopWorkout, media.setActiveRoute, media.videoSource.kind, media.setVideoSource, showToast]);
+  }, [pendingRouteChange, sim.discardRide, rideShots.clearScreenshots, rideVideo.clearClips, resistance.stopWorkout, media.setActiveRoute, media.videoSource.kind, media.setVideoSource, showToast]);
 
   const handleImportGpxRoute = useCallback(
     (newRoute: RouteDefinition) => {
@@ -236,8 +252,15 @@ export default function App() {
     onOAuthConnected: handleStravaConnected,
   });
 
-  const handleSaveFinishedRide = useCallback(() => {
+  const handleSaveFinishedRide = useCallback(async () => {
     setFinishPromptOpen(false);
+    let clipsForSummary = rideVideo.clips;
+    if (rideVideo.isRecording) {
+      const stoppedClip = await rideVideo.stopRecording();
+      if (stoppedClip) {
+        clipsForSummary = [...clipsForSummary.filter((c) => c.id !== stoppedClip.id), stoppedClip];
+      }
+    }
     let capturedShots = rideShots.screenshots;
     if (capturedShots.length === 0) {
       const finishShot = rideShots.captureSnapshot('Ride Finish', false);
@@ -249,6 +272,7 @@ export default function App() {
     const summary: RideSummary =
       capturedShots.length > 0 ? { ...baseSummary, screenshots: capturedShots } : baseSummary;
     setLatestSummary(summary);
+    setLatestRideClips(clipsForSummary);
     persisted.appendRideSummary(summary);
     rideShots.clearScreenshots();
     setSettingsTab('summary');
@@ -258,6 +282,9 @@ export default function App() {
     }
   }, [
     sim.finishRide,
+    rideVideo.clips,
+    rideVideo.isRecording,
+    rideVideo.stopRecording,
     rideShots.screenshots,
     rideShots.captureSnapshot,
     rideShots.clearScreenshots,
@@ -271,9 +298,11 @@ export default function App() {
     setFinishPromptOpen(false);
     sim.discardRide();
     rideShots.clearScreenshots();
+    rideVideo.clearClips();
+    setLatestRideClips([]);
     resistance.stopWorkout();
     showToast('Ride Discarded', 'No activity saved to history', 'info');
-  }, [sim.discardRide, rideShots.clearScreenshots, resistance.stopWorkout, showToast]);
+  }, [sim.discardRide, rideShots.clearScreenshots, rideVideo.clearClips, resistance.stopWorkout, showToast]);
 
   const handleResumeFromFinish = useCallback(() => {
     setFinishPromptOpen(false);
@@ -283,8 +312,10 @@ export default function App() {
   const handleResetRide = useCallback(() => {
     sim.resetRide();
     rideShots.clearScreenshots();
+    rideVideo.clearClips();
+    setLatestRideClips([]);
     resistance.resetWorkoutClock();
-  }, [sim.resetRide, rideShots.clearScreenshots, resistance.resetWorkoutClock]);
+  }, [sim.resetRide, rideShots.clearScreenshots, rideVideo.clearClips, resistance.resetWorkoutClock]);
 
   useCockpitShortcuts({
     controlMode: resistance.controlMode,
@@ -350,6 +381,8 @@ export default function App() {
         suspended={activeModal === 'garage'}
         onFallbackToProcedural={media.fallbackToProcedural}
         onRegisterCapture={rideShots.registerCaptureProvider}
+        onStageFrame={rideVideo.onStageFrame}
+        isRecordingVideo={rideVideo.isRecording}
       />
 
       <TopHeaderBar
@@ -367,6 +400,10 @@ export default function App() {
         rideStarted={sim.rideStarted}
         screenshotCount={rideShots.screenshots.length}
         onCaptureScreenshot={() => void rideShots.captureSnapshot('Ride Snapshot', true)}
+        isRecordingClip={rideVideo.isRecording}
+        recordingClipSec={rideVideo.recordingSec}
+        clipCount={rideVideo.clips.length}
+        onToggleRecordClip={rideVideo.toggleRecording}
         onOpenTrainerModal={() => setActiveModal('trainer')}
         onOpenRouteModal={() => setActiveModal('route')}
         onOpenGarageModal={() => setActiveModal('garage')}
@@ -629,6 +666,7 @@ export default function App() {
             history={persisted.history}
             routes={media.routes}
             latestSummary={latestSummary}
+            videoClips={latestRideClips}
             onClearHistory={persisted.clearHistory}
             onDeleteRide={persisted.deleteRideSummary}
             onExportBackup={persisted.exportHistoryBackupJson}

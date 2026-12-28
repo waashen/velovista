@@ -67,6 +67,8 @@ interface VideoStageProps {
   suspended?: boolean;
   onFallbackToProcedural?: () => void;
   onRegisterCapture?: (fn: (() => HTMLCanvasElement | HTMLVideoElement | null) | null) => void;
+  onStageFrame?: (source: HTMLCanvasElement | HTMLVideoElement) => void;
+  isRecordingVideo?: boolean;
 }
 
 export function VideoStage({
@@ -93,6 +95,8 @@ export function VideoStage({
   suspended,
   onFallbackToProcedural,
   onRegisterCapture,
+  onStageFrame,
+  isRecordingVideo,
 }: VideoStageProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const lastRateAppliedRef = useRef<number>(1);
@@ -108,6 +112,21 @@ export function VideoStage({
   // Keep latest playback/audio props accessible to YT.Player event callbacks without stale closures
   const livePropsRef = useRef({ isPaused, playbackRate, isMuted, volume });
   livePropsRef.current = { isPaused, playbackRate, isMuted, volume };
+
+  // Pump local <video> frames into recorder while recording is active
+  useEffect(() => {
+    if (source.kind !== 'local' || !isRecordingVideo || !onStageFrame) return;
+    let raf = 0;
+    const pump = () => {
+      const vid = videoRef.current;
+      if (vid && vid.readyState >= 2) {
+        onStageFrame(vid);
+      }
+      raf = requestAnimationFrame(pump);
+    };
+    raf = requestAnimationFrame(pump);
+    return () => cancelAnimationFrame(raf);
+  }, [source.kind, isRecordingVideo, onStageFrame]);
 
   const activeYoutubeId = source.kind === 'youtube' ? source.videoId : '';
 
@@ -371,6 +390,7 @@ export function VideoStage({
             isPaused={isPaused}
             suspended={suspended}
             onRegisterCapture={onRegisterCapture}
+            onStageFrame={onStageFrame}
           />
         </Suspense>
       )}

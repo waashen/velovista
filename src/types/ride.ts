@@ -198,6 +198,18 @@ export interface RideScreenshot {
   distanceM: number;
 }
 
+export interface RideVideoClip {
+  id: string;
+  capturedAtIso: string;
+  startElapsedSec: number;
+  durationSec: number;
+  label: string;
+  mimeType: string;
+  extension: 'mp4' | 'webm';
+  sizeBytes: number;
+  objectUrl: string;
+}
+
 export interface RideSummary {
   id: string;
   routeId: string;

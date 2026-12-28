@@ -51,6 +51,7 @@ interface ThreeRoadStageProps {
   isPaused: boolean;
   suspended?: boolean;
   onRegisterCapture?: (fn: (() => HTMLCanvasElement | null) | null) => void;
+  onStageFrame?: (source: HTMLCanvasElement) => void;
 }
 
 const SLICE_COUNT = 150;
@@ -628,6 +629,7 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
       mountainRing.position.set(0, 0, 0);
 
       renderer.render(scene, camera);
+      propsRef.current.onStageFrame?.(renderer.domElement);
 
       // 9. Project floating pacer tag above ghost helmet
       const tagEl = tagRef.current;
@@ -661,6 +663,7 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
     propsRef.current.onRegisterCapture?.(() => {
       if (disposed) return null;
       renderer.render(scene, camera);
+      propsRef.current.onStageFrame?.(renderer.domElement);
       return renderer.domElement;
     });
 

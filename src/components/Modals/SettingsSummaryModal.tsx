@@ -11,9 +11,16 @@ import {
   Settings,
   Trash2,
   Upload,
+  Video,
   X,
 } from 'lucide-react';
-import type { RideSummary, RiderSettings, RouteDefinition, UnitSystem } from '../../types/ride';
+import type {
+  RideSummary,
+  RideVideoClip,
+  RiderSettings,
+  RouteDefinition,
+  UnitSystem,
+} from '../../types/ride';
 import type { SettingsModalTab } from '../../types/ui';
 import type { RideUploadState } from '../../hooks/useStravaSync';
 import {
@@ -30,6 +37,7 @@ import {
   downloadAllRideScreenshots,
   downloadRideScreenshot,
 } from '../../services/rideScreenshots';
+import { downloadRideVideoClip } from '../../services/rideVideoRecorder';
 import { formatClock } from '../../utils/format';
 import { formatDistance, formatWeight } from '../../utils/units';
 
@@ -60,6 +68,7 @@ interface SettingsSummaryModalProps {
   history: RideSummary[];
   routes?: RouteDefinition[];
   latestSummary: RideSummary | null;
+  videoClips?: RideVideoClip[];
   onClearHistory: () => void;
   onDeleteRide?: (id: string) => void;
   onExportBackup?: () => string;
@@ -78,6 +87,7 @@ export function SettingsSummaryModal({
   history,
   routes,
   latestSummary,
+  videoClips = [],
   onClearHistory,
   onDeleteRide,
   onExportBackup,
@@ -318,6 +328,50 @@ export function SettingsSummaryModal({
                 <p className="muted-tip">
                   Strava&apos;s public API does not allow automatic photo uploads — download your
                   snapshots above and drop them onto the Strava activity edit page.
+                </p>
+              </div>
+            )}
+            {videoClips.length > 0 && (
+              <div className="screenshot-section">
+                <div className="screenshot-section-title">
+                  <Video size={14} />
+                  <strong>Ride Video Clips ({videoClips.length})</strong>
+                </div>
+                <div className="clip-grid">
+                  {videoClips.map((clip, idx) => (
+                    <div key={clip.id} className="clip-card">
+                      <video
+                        src={clip.objectUrl}
+                        controls
+                        muted
+                        playsInline
+                        preload="metadata"
+                      />
+                      <div className="screenshot-card-bar">
+                        <div className="screenshot-meta">
+                          <span>
+                            {clip.label} · {clip.durationSec}s
+                          </span>
+                          <span className="mono">
+                            .{clip.extension.toUpperCase()} ·{' '}
+                            {(clip.sizeBytes / (1024 * 1024)).toFixed(2)} MB
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          onClick={() => downloadRideVideoClip(latestSummary.routeId, clip, idx)}
+                          title="Download video clip"
+                        >
+                          <Download size={13} /> .{clip.extension.toUpperCase()}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <p className="muted-tip">
+                  Clips are capped at <strong>30s</strong> to match Strava&apos;s activity video
+                  limit. Download and attach them on the Strava activity edit page.
                 </p>
               </div>
             )}
