@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "velovista",
+  "name": "app",
   "main": "./workers/strava-oauth/src/index.js",
   "compatibility_date": "2026-12-27",
   "observability": {

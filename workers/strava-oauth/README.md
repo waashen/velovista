@@ -25,11 +25,11 @@ npx wrangler secret put STRAVA_CLIENT_ID
 npx wrangler secret put STRAVA_CLIENT_SECRET
 ```
 
-Set your Strava API app's **Authorization Callback Domain** (at https://www.strava.com/settings/api) to the exact hostname printed by `npm run deploy:cf` (e.g. `velovista.<subdomain>.workers.dev`).
+Set your Strava API app's **Authorization Callback Domain** (at https://www.strava.com/settings/api) to the exact hostname printed by `npm run deploy:cf` (e.g. `app.velovista.workers.dev`).
 
 Verify health:
 ```bash
-curl https://velovista.<subdomain>.workers.dev/health
+curl https://app.velovista.workers.dev/health
 # Expected: {"ok":true,"service":"velovista-strava-oauth","configured":true,"client_id":"..."}
 ```
 

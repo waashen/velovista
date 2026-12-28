@@ -602,7 +602,7 @@ describe('Cloudflare Worker Strava OAuth proxy', () => {
   });
 
   it('recovers same-origin config via /health and exchanges OAuth code when settings and env are empty', async () => {
-    const origin = 'https://velovista.velovista.workers.dev';
+    const origin = 'https://app.velovista.workers.dev';
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url === `${origin}/health`) {

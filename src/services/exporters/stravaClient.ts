@@ -8,7 +8,7 @@ import {
 } from '../../utils/units';
 import { exportRideToFit } from './fitExporter';
 
-export const VELOVISTA_APP_URL = 'https://velovista.velovista.workers.dev/';
+export const VELOVISTA_APP_URL = 'https://app.velovista.workers.dev/';
 
 export const STRAVA_SESSION_KEY = 'velovista.strava.session.v1';
 export const STRAVA_OAUTH_STATE_KEY = 'velovista.strava.oauth_state.v1';

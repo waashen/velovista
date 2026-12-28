@@ -2,7 +2,7 @@
 
 A laptop-friendly **indoor cycling cockpit** combining speed-synced POV cycling videos, a real **Three.js WebGL 3D scenic road world**, and **zero-shifting smart trainer control** over Web Bluetooth (FTMS).
 
-**Live App (GitHub Pages):** https://waashen.github.io/velovista/
+**Live App:** https://app.velovista.workers.dev/
 
 ## Features
 - **Zero-Shifting Trainer Control (Web Bluetooth FTMS `0x1826`)**
@@ -18,7 +18,7 @@ A laptop-friendly **indoor cycling cockpit** combining speed-synced POV cycling 
   - Load local `MP4` / `WebM` / `MOV` videos (ultra-smooth `0.2x–2.5x` speed sync with audio & auto-pause) or paste any YouTube POV cycling URL.
   - Import custom `.gpx` elevation profiles to drive smart trainer slope feel.
 - **Gamification & Export**
-  - Ghost Pacer with drafting slipstream (`-28%` aero drag), Sprint/KOM segment PB tracking, Flow Streak XP, and Strava/Garmin-ready `.tcx` ride export.
+  - Ghost Pacer with drafting slipstream (`-28%` aero drag), Sprint/KOM segment PB tracking, Flow Streak XP, VirtualRide `.FIT` / GPS `.TCX` export, 1-click Strava upload, and in-ride screenshots & 30s `.MP4` clips.
 
 ## Install as a Desktop App (macOS / Windows)
 1. Open the hosted HTTPS link in **Chrome**, **Edge**, or **Brave** (required for Web Bluetooth smart trainer pairing).
@@ -46,4 +46,5 @@ npm install
 npm run dev
 npm test
 npm run build
+npm run deploy:cf
 ```

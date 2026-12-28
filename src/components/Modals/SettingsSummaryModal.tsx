@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Camera,
   CheckCircle2,
@@ -97,10 +97,73 @@ export function SettingsSummaryModal({
 }: SettingsSummaryModalProps) {
   const backupInputRef = useRef<HTMLInputElement | null>(null);
   const [backupStatus, setBackupStatus] = useState<string | null>(null);
+  const [selectedShotIds, setSelectedShotIds] = useState<Set<string>>(() => new Set());
+  const [selectedClipIds, setSelectedClipIds] = useState<Set<string>>(() => new Set());
+
+  const shotIdsKey = (latestSummary?.screenshots ?? []).map((s) => s.id).join(',');
+  const clipIdsKey = videoClips.map((c) => c.id).join(',');
+
+  useEffect(() => {
+    setSelectedShotIds(new Set((latestSummary?.screenshots ?? []).map((s) => s.id)));
+  }, [latestSummary?.id, shotIdsKey]);
+
+  useEffect(() => {
+    setSelectedClipIds(new Set(videoClips.map((c) => c.id)));
+  }, [latestSummary?.id, clipIdsKey]);
 
   if (!open) return null;
 
   const unitSystem: UnitSystem = settings.unitSystem ?? 'metric';
+  const summaryShots = latestSummary?.screenshots ?? [];
+  const totalMediaCount = summaryShots.length + videoClips.length;
+  const selectedMediaCount =
+    summaryShots.filter((s) => selectedShotIds.has(s.id)).length +
+    videoClips.filter((c) => selectedClipIds.has(c.id)).length;
+
+  const toggleShot = (id: string) => {
+    setSelectedShotIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleClip = (id: string) => {
+    setSelectedClipIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const handleToggleSelectAllMedia = () => {
+    if (selectedMediaCount === totalMediaCount) {
+      setSelectedShotIds(new Set());
+      setSelectedClipIds(new Set());
+    } else {
+      setSelectedShotIds(new Set(summaryShots.map((s) => s.id)));
+      setSelectedClipIds(new Set(videoClips.map((c) => c.id)));
+    }
+  };
+
+  const handleDownloadSelectedMedia = () => {
+    if (!latestSummary) return;
+    let delayIdx = 0;
+    summaryShots.forEach((shot, idx) => {
+      if (!selectedShotIds.has(shot.id)) return;
+      const delay = delayIdx * 150;
+      delayIdx += 1;
+      setTimeout(() => downloadRideScreenshot(latestSummary.routeId, shot, idx), delay);
+    });
+    videoClips.forEach((clip, idx) => {
+      if (!selectedClipIds.has(clip.id)) return;
+      const delay = delayIdx * 150;
+      delayIdx += 1;
+      setTimeout(() => downloadRideVideoClip(latestSummary.routeId, clip, idx), delay);
+    });
+  };
 
   const handleExportBackup = () => {
     if (!onExportBackup) return;
@@ -248,35 +311,6 @@ export function SettingsSummaryModal({
             </div>
             <div className="inline-row compact-top" style={{ flexWrap: 'wrap' }}>
               {renderSummaryStravaAction(latestSummary)}
-              {(() => {
-                const activityId =
-                  latestSummary.stravaActivityId ??
-                  strava?.uploadStateByRideId[latestSummary.id]?.activityId ??
-                  null;
-                const shotCount = latestSummary.screenshots?.length ?? 0;
-                return (
-                  <>
-                    {shotCount > 0 && (
-                      <button
-                        className="btn btn-outline"
-                        onClick={() => downloadAllRideScreenshots(latestSummary)}
-                      >
-                        <Camera size={16} /> Download Photos ({shotCount})
-                      </button>
-                    )}
-                    {activityId && (
-                      <a
-                        className="btn btn-strava-outline"
-                        href={getStravaActivityEditUrl(activityId)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        <Camera size={16} /> Add Photos on Strava <ExternalLink size={14} />
-                      </a>
-                    )}
-                  </>
-                );
-              })()}
               {ACTIVITY_EXPORTERS.map((exp, idx) => (
                 <button
                   key={exp.id}
@@ -297,84 +331,148 @@ export function SettingsSummaryModal({
                 <RotateCcw size={16} /> Start New Ride
               </button>
             </div>
-            {latestSummary.screenshots && latestSummary.screenshots.length > 0 && (
-              <div className="screenshot-section">
-                <div className="screenshot-section-title">
-                  <Camera size={14} />
-                  <strong>Ride Screenshots ({latestSummary.screenshots.length})</strong>
-                </div>
-                <div className="screenshot-grid">
-                  {latestSummary.screenshots.map((shot, idx) => (
-                    <div key={shot.id} className="screenshot-card">
-                      <img src={shot.dataUrl} alt={`${shot.label} — ${latestSummary.routeName}`} />
-                      <div className="screenshot-card-bar">
-                        <div className="screenshot-meta">
-                          <span>{shot.label}</span>
-                          <span className="mono">{formatClock(shot.elapsedSec)}</span>
-                        </div>
+            {totalMediaCount > 0 && (() => {
+              const activityId =
+                latestSummary.stravaActivityId ??
+                strava?.uploadStateByRideId[latestSummary.id]?.activityId ??
+                null;
+              return (
+                <div className="screenshot-section">
+                  <div className="media-section-header">
+                    <div className="screenshot-section-title">
+                      <Camera size={14} />
+                      <strong>
+                        Ride Media ({selectedMediaCount}/{totalMediaCount} selected)
+                      </strong>
+                    </div>
+                    <div className="media-header-actions">
+                      {totalMediaCount > 1 && (
                         <button
                           type="button"
                           className="btn btn-outline btn-sm"
-                          onClick={() => downloadRideScreenshot(latestSummary.routeId, shot, idx)}
-                          title="Download screenshot"
-                          aria-label={`Download ${shot.label} screenshot`}
+                          onClick={handleToggleSelectAllMedia}
                         >
-                          <Download size={13} />
+                          {selectedMediaCount === totalMediaCount ? 'Select None' : 'Select All'}
                         </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                <p className="muted-tip">
-                  Strava&apos;s public API does not allow automatic photo uploads — download your
-                  snapshots above and drop them onto the Strava activity edit page.
-                </p>
-              </div>
-            )}
-            {videoClips.length > 0 && (
-              <div className="screenshot-section">
-                <div className="screenshot-section-title">
-                  <Video size={14} />
-                  <strong>Ride Video Clips ({videoClips.length})</strong>
-                </div>
-                <div className="clip-grid">
-                  {videoClips.map((clip, idx) => (
-                    <div key={clip.id} className="clip-card">
-                      <video
-                        src={clip.objectUrl}
-                        controls
-                        muted
-                        playsInline
-                        preload="metadata"
-                      />
-                      <div className="screenshot-card-bar">
-                        <div className="screenshot-meta">
-                          <span>
-                            {clip.label} · {clip.durationSec}s
-                          </span>
-                          <span className="mono">
-                            .{clip.extension.toUpperCase()} ·{' '}
-                            {(clip.sizeBytes / (1024 * 1024)).toFixed(2)} MB
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          className="btn btn-outline btn-sm"
-                          onClick={() => downloadRideVideoClip(latestSummary.routeId, clip, idx)}
-                          title="Download video clip"
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        disabled={selectedMediaCount === 0}
+                        onClick={handleDownloadSelectedMedia}
+                      >
+                        <Download size={13} /> Download Selected ({selectedMediaCount})
+                      </button>
+                      {activityId && (
+                        <a
+                          className="btn btn-strava-outline btn-sm"
+                          href={getStravaActivityEditUrl(activityId)}
+                          target="_blank"
+                          rel="noopener noreferrer"
                         >
-                          <Download size={13} /> .{clip.extension.toUpperCase()}
-                        </button>
-                      </div>
+                          <Upload size={13} /> Add Media on Strava <ExternalLink size={12} />
+                        </a>
+                      )}
                     </div>
-                  ))}
+                  </div>
+                  {summaryShots.length > 0 && (
+                    <div className="screenshot-grid">
+                      {summaryShots.map((shot, idx) => {
+                        const checked = selectedShotIds.has(shot.id);
+                        return (
+                          <div
+                            key={shot.id}
+                            className={`screenshot-card ${checked ? 'selected' : ''}`}
+                          >
+                            <img
+                              src={shot.dataUrl}
+                              alt={`${shot.label} — ${latestSummary.routeName}`}
+                              onClick={() => toggleShot(shot.id)}
+                            />
+                            <div className="screenshot-card-bar">
+                              <label className="media-select-label">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => toggleShot(shot.id)}
+                                />
+                                <div className="screenshot-meta">
+                                  <span>{shot.label}</span>
+                                  <span className="mono">{formatClock(shot.elapsedSec)}</span>
+                                </div>
+                              </label>
+                              <button
+                                type="button"
+                                className="btn btn-outline btn-sm"
+                                onClick={() =>
+                                  downloadRideScreenshot(latestSummary.routeId, shot, idx)
+                                }
+                                title="Download screenshot"
+                                aria-label={`Download ${shot.label} screenshot`}
+                              >
+                                <Download size={13} />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {videoClips.length > 0 && (
+                    <div className="clip-grid">
+                      {videoClips.map((clip, idx) => {
+                        const checked = selectedClipIds.has(clip.id);
+                        return (
+                          <div key={clip.id} className={`clip-card ${checked ? 'selected' : ''}`}>
+                            <video
+                              src={clip.objectUrl}
+                              controls
+                              muted
+                              playsInline
+                              preload="metadata"
+                            />
+                            <div className="screenshot-card-bar">
+                              <label className="media-select-label">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => toggleClip(clip.id)}
+                                />
+                                <div className="screenshot-meta">
+                                  <span>
+                                    <Video size={11} style={{ verticalAlign: -1, marginRight: 4 }} />
+                                    {clip.label} · {clip.durationSec}s
+                                  </span>
+                                  <span className="mono">
+                                    .{clip.extension.toUpperCase()} ·{' '}
+                                    {(clip.sizeBytes / (1024 * 1024)).toFixed(2)} MB
+                                  </span>
+                                </div>
+                              </label>
+                              <button
+                                type="button"
+                                className="btn btn-outline btn-sm"
+                                onClick={() =>
+                                  downloadRideVideoClip(latestSummary.routeId, clip, idx)
+                                }
+                                title="Download video clip"
+                              >
+                                <Download size={13} /> .{clip.extension.toUpperCase()}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <p className="muted-tip">
+                    Strava&apos;s public API does not allow automatic photo or video uploads —
+                    select the media you want, download it above, and drop it onto the Strava
+                    activity edit page (clips are capped at <strong>30s</strong>).
+                  </p>
                 </div>
-                <p className="muted-tip">
-                  Clips are capped at <strong>30s</strong> to match Strava&apos;s activity video
-                  limit. Download and attach them on the Strava activity edit page.
-                </p>
-              </div>
-            )}
+              );
+            })()}
             <p className="muted-tip compact-top">
               <strong>.FIT</strong> includes the native <code>virtual_activity</code> flag — shows
               your GPS map on Strava &amp; Garmin without affecting real-world outdoor leaderboards.
@@ -498,7 +596,7 @@ export function SettingsSummaryModal({
                     </div>
                     <p className="strava-card-sub">
                       {strava.session
-                        ? `Connected as ${formatStravaAthleteName(strava.session.athlete)} · VirtualRide .FIT auto-sync`
+                        ? `Connected as ${formatStravaAthleteName(strava.session.athlete)} · VirtualRide .FIT 1-click upload`
                         : '1-click OAuth via Cloudflare Worker proxy (plus instant manual .FIT shortcut).'}
                     </p>
                   </div>
@@ -516,20 +614,6 @@ export function SettingsSummaryModal({
                     {strava.authError}
                   </p>
                 )}
-
-                <label className="video-unlink-toggle">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(settings.stravaAutoUpload)}
-                    onChange={(e) =>
-                      onUpdateSettings({ ...settings, stravaAutoUpload: e.target.checked })
-                    }
-                  />
-                  <span>
-                    Auto-upload finished rides to Strava
-                    {!strava.session ? ' (takes effect once connected)' : ''}
-                  </span>
-                </label>
 
                 {strava.session ? (
                   <div className="strava-connected-body">
@@ -569,7 +653,7 @@ export function SettingsSummaryModal({
                           placeholder={
                             strava.proxyUrl
                               ? `${strava.proxyUrl} (auto)`
-                              : 'https://velovista.<you>.workers.dev'
+                              : 'https://app.velovista.workers.dev'
                           }
                           value={settings.stravaProxyUrl ?? ''}
                           onChange={(e) =>

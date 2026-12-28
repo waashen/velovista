@@ -277,9 +277,6 @@ export default function App() {
     rideShots.clearScreenshots();
     setSettingsTab('summary');
     setActiveModal('settings');
-    if (strava.session && persisted.settings.stravaAutoUpload) {
-      void strava.uploadRide(summary);
-    }
   }, [
     sim.finishRide,
     rideVideo.clips,
@@ -289,9 +286,6 @@ export default function App() {
     rideShots.captureSnapshot,
     rideShots.clearScreenshots,
     persisted.appendRideSummary,
-    persisted.settings.stravaAutoUpload,
-    strava.session,
-    strava.uploadRide,
   ]);
 
   const handleDiscardRide = useCallback(() => {
