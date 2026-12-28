@@ -4,6 +4,8 @@ import {
   STRAVA_OAUTH_STATE_KEY,
   STRAVA_SESSION_KEY,
   STRAVA_UPLOADS_URL,
+  VELOVISTA_APP_URL,
+  buildStravaActivityDescription,
   buildStravaAuthorizeUrl,
   checkStravaProxyHealth,
   clearStravaSession,
@@ -12,6 +14,7 @@ import {
   ensureValidStravaSession,
   exchangeStravaCode,
   formatStravaAthleteName,
+  getStravaActivityEditUrl,
   loadStravaSession,
   normalizeProxyUrl,
   parseStravaCallbackFromSearch,
@@ -315,6 +318,11 @@ describe('Strava client config, OAuth & storage', () => {
     expect(capturedForm!.get('data_type')).toBe('fit');
     expect(capturedForm!.get('name')).toBe('VeloVista: Alpine Climb');
     expect(capturedForm!.get('external_id')).toBe('velovista-ride-strava-test-1');
+    const uploadedDesc = String(capturedForm!.get('description') ?? '');
+    expect(uploadedDesc).toContain('Duration: 01:00');
+    expect(uploadedDesc).toContain('Avg Power: 245 W (Max: 310 W)');
+    expect(uploadedDesc).toContain('Avg Heart Rate: 156 bpm');
+    expect(uploadedDesc).toContain(VELOVISTA_APP_URL);
     const file = capturedForm!.get('file') as File;
     expect(file.size).toBeGreaterThan(100);
     const header = new Uint8Array(await file.slice(8, 12).arrayBuffer());
@@ -369,6 +377,37 @@ describe('Strava client config, OAuth & storage', () => {
       activityUrl: 'https://www.strava.com/activities/123456789',
       duplicate: true,
     });
+  });
+
+  it('formats rich Strava activity description in metric and imperial and builds edit URL', () => {
+    const ride = makeSampleRide();
+    const metric = buildStravaActivityDescription(ride, 'metric');
+    expect(metric).toContain('VeloVista Indoor Ride — Alpine Climb');
+    expect(metric).toContain('Duration: 01:00');
+    expect(metric).toContain('Distance: 0.52 km');
+    expect(metric).toContain('Elevation Gain: 18 m');
+    expect(metric).toContain('Avg Speed: 31.2 km/h');
+    expect(metric).toContain('Avg Power: 245 W (Max: 310 W)');
+    expect(metric).toContain('Avg Cadence: 88 rpm');
+    expect(metric).toContain('Avg Heart Rate: 156 bpm');
+    expect(metric).toContain('Energy: 15 kJ');
+    expect(metric).toContain('Segments Completed: 1');
+    expect(metric).toContain(`Ride with VeloVista: ${VELOVISTA_APP_URL}`);
+
+    const imperialNoHr = buildStravaActivityDescription(
+      { ...ride, avgHeartRateBpm: null, segmentsCompleted: 0 },
+      'imperial',
+    );
+    expect(imperialNoHr).toContain('mi');
+    expect(imperialNoHr).toContain('ft');
+    expect(imperialNoHr).toContain('mph');
+    expect(imperialNoHr).not.toContain('Avg Heart Rate');
+    expect(imperialNoHr).not.toContain('Segments Completed');
+    expect(imperialNoHr).toContain(VELOVISTA_APP_URL);
+
+    expect(getStravaActivityEditUrl(555666777)).toBe(
+      'https://www.strava.com/activities/555666777/edit',
+    );
   });
 
   it('throws clear errors when Strava upload polling returns an error', async () => {

@@ -66,6 +66,7 @@ interface VideoStageProps {
   volume: number;
   suspended?: boolean;
   onFallbackToProcedural?: () => void;
+  onRegisterCapture?: (fn: (() => HTMLCanvasElement | HTMLVideoElement | null) | null) => void;
 }
 
 export function VideoStage({
@@ -91,6 +92,7 @@ export function VideoStage({
   volume,
   suspended,
   onFallbackToProcedural,
+  onRegisterCapture,
 }: VideoStageProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const lastRateAppliedRef = useRef<number>(1);
@@ -108,6 +110,23 @@ export function VideoStage({
   livePropsRef.current = { isPaused, playbackRate, isMuted, volume };
 
   const activeYoutubeId = source.kind === 'youtube' ? source.videoId : '';
+
+  // Register screenshot capture provider for local video or clear for YouTube
+  useEffect(() => {
+    if (!onRegisterCapture) return;
+    if (source.kind === 'local') {
+      onRegisterCapture(() => {
+        const vid = videoRef.current;
+        if (!vid || vid.readyState < 2) return null;
+        return vid;
+      });
+      return () => onRegisterCapture(null);
+    }
+    if (source.kind === 'youtube') {
+      onRegisterCapture(null);
+    }
+    return undefined;
+  }, [source.kind, onRegisterCapture]);
 
   // Sync local <video> mute & volume
   useEffect(() => {
@@ -351,6 +370,7 @@ export function VideoStage({
             loadout={loadout}
             isPaused={isPaused}
             suspended={suspended}
+            onRegisterCapture={onRegisterCapture}
           />
         </Suspense>
       )}

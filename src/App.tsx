@@ -13,6 +13,7 @@ import { useViewportControls } from './hooks/useViewportControls';
 import { useRideSimulation } from './hooks/useRideSimulation';
 import { useCockpitShortcuts } from './hooks/useCockpitShortcuts';
 import { useStravaSync } from './hooks/useStravaSync';
+import { useRideScreenshots } from './hooks/useRideScreenshots';
 import { VideoStage } from './components/VideoStage';
 import { TopHeaderBar } from './components/Cockpit/TopHeaderBar';
 import { WelcomeHeroOverlay } from './components/Cockpit/WelcomeHeroOverlay';
@@ -144,18 +145,36 @@ export default function App() {
     [media.activeRoute.id, sim.rideStarted, sim.hud.elapsedSec, applyRouteSelection],
   );
 
+  const rideShots = useRideScreenshots({
+    rideStarted: sim.rideStarted,
+    isPaused: sim.isPaused,
+    routeName: media.activeRoute.name,
+    elapsedSec: sim.hud.elapsedSec,
+    distanceM: sim.hud.distanceM,
+    powerW: sim.displayedPowerW,
+    speedKmh: sim.hud.speedKmh,
+    cadenceRpm: sim.displayedCadence,
+    ftpWatts: persisted.settings.ftpWatts,
+    gradePct: sim.hud.smoothedGradePct,
+    segmentsCompleted: sim.physRef.current.segmentsCompleted,
+    boostActive: sim.boostActive,
+    unitSystem,
+    onNotify: showToast,
+  });
+
   const handleConfirmRouteChange = useCallback(() => {
     if (!pendingRouteChange) return;
     const next = pendingRouteChange;
     setPendingRouteChange(null);
     sim.discardRide();
+    rideShots.clearScreenshots();
     resistance.stopWorkout();
     media.setActiveRoute(next);
     if (media.videoSource.kind === 'procedural') {
       media.setVideoSource({ kind: 'procedural', theme: next.theme });
     }
     showToast('Switched Route', `Ready to ride ${next.name}`, 'info');
-  }, [pendingRouteChange, sim.discardRide, resistance.stopWorkout, media.setActiveRoute, media.videoSource.kind, media.setVideoSource, showToast]);
+  }, [pendingRouteChange, sim.discardRide, rideShots.clearScreenshots, resistance.stopWorkout, media.setActiveRoute, media.videoSource.kind, media.setVideoSource, showToast]);
 
   const handleImportGpxRoute = useCallback(
     (newRoute: RouteDefinition) => {
@@ -219,9 +238,19 @@ export default function App() {
 
   const handleSaveFinishedRide = useCallback(() => {
     setFinishPromptOpen(false);
-    const summary = sim.finishRide();
+    let capturedShots = rideShots.screenshots;
+    if (capturedShots.length === 0) {
+      const finishShot = rideShots.captureSnapshot('Ride Finish', false);
+      if (finishShot) {
+        capturedShots = [finishShot];
+      }
+    }
+    const baseSummary = sim.finishRide();
+    const summary: RideSummary =
+      capturedShots.length > 0 ? { ...baseSummary, screenshots: capturedShots } : baseSummary;
     setLatestSummary(summary);
     persisted.appendRideSummary(summary);
+    rideShots.clearScreenshots();
     setSettingsTab('summary');
     setActiveModal('settings');
     if (strava.session && persisted.settings.stravaAutoUpload) {
@@ -229,6 +258,9 @@ export default function App() {
     }
   }, [
     sim.finishRide,
+    rideShots.screenshots,
+    rideShots.captureSnapshot,
+    rideShots.clearScreenshots,
     persisted.appendRideSummary,
     persisted.settings.stravaAutoUpload,
     strava.session,
@@ -238,9 +270,10 @@ export default function App() {
   const handleDiscardRide = useCallback(() => {
     setFinishPromptOpen(false);
     sim.discardRide();
+    rideShots.clearScreenshots();
     resistance.stopWorkout();
     showToast('Ride Discarded', 'No activity saved to history', 'info');
-  }, [sim.discardRide, resistance.stopWorkout, showToast]);
+  }, [sim.discardRide, rideShots.clearScreenshots, resistance.stopWorkout, showToast]);
 
   const handleResumeFromFinish = useCallback(() => {
     setFinishPromptOpen(false);
@@ -249,8 +282,9 @@ export default function App() {
 
   const handleResetRide = useCallback(() => {
     sim.resetRide();
+    rideShots.clearScreenshots();
     resistance.resetWorkoutClock();
-  }, [sim.resetRide, resistance.resetWorkoutClock]);
+  }, [sim.resetRide, rideShots.clearScreenshots, resistance.resetWorkoutClock]);
 
   useCockpitShortcuts({
     controlMode: resistance.controlMode,
@@ -315,6 +349,7 @@ export default function App() {
         volume={persisted.volume}
         suspended={activeModal === 'garage'}
         onFallbackToProcedural={media.fallbackToProcedural}
+        onRegisterCapture={rideShots.registerCaptureProvider}
       />
 
       <TopHeaderBar
@@ -329,6 +364,9 @@ export default function App() {
         hasInstallPrompt={Boolean(viewport.installPrompt)}
         routeOverlayMode={viewport.routeOverlayMode}
         cinemaHud={viewport.cinemaHud}
+        rideStarted={sim.rideStarted}
+        screenshotCount={rideShots.screenshots.length}
+        onCaptureScreenshot={() => void rideShots.captureSnapshot('Ride Snapshot', true)}
         onOpenTrainerModal={() => setActiveModal('trainer')}
         onOpenRouteModal={() => setActiveModal('route')}
         onOpenGarageModal={() => setActiveModal('garage')}

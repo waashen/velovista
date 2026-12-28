@@ -50,6 +50,7 @@ interface ThreeRoadStageProps {
   loadout: RiderLoadout;
   isPaused: boolean;
   suspended?: boolean;
+  onRegisterCapture?: (fn: (() => HTMLCanvasElement | null) | null) => void;
 }
 
 const SLICE_COUNT = 150;
@@ -657,8 +658,15 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
 
     rafId = requestAnimationFrame(animate);
 
+    propsRef.current.onRegisterCapture?.(() => {
+      if (disposed) return null;
+      renderer.render(scene, camera);
+      return renderer.domElement;
+    });
+
     return () => {
       disposed = true;
+      propsRef.current.onRegisterCapture?.(null);
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
       resizeObs?.disconnect();

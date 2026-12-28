@@ -1,5 +1,14 @@
-import type { RideSummary, RiderSettings, RouteDefinition } from '../../types/ride';
+import type { RideSummary, RiderSettings, RouteDefinition, UnitSystem } from '../../types/ride';
+import { formatClock } from '../../utils/format';
+import {
+  formatDistance,
+  formatElevation,
+  formatSpeedValue,
+  speedUnitLabel,
+} from '../../utils/units';
 import { exportRideToFit } from './fitExporter';
+
+export const VELOVISTA_APP_URL = 'https://velovista.velovista.workers.dev/';
 
 export const STRAVA_SESSION_KEY = 'velovista.strava.session.v1';
 export const STRAVA_OAUTH_STATE_KEY = 'velovista.strava.oauth_state.v1';
@@ -227,6 +236,35 @@ export function getStravaActivityUrl(activityId: number): string {
   return `https://www.strava.com/activities/${activityId}`;
 }
 
+export function getStravaActivityEditUrl(activityId: number): string {
+  return `https://www.strava.com/activities/${activityId}/edit`;
+}
+
+export function buildStravaActivityDescription(
+  summary: RideSummary,
+  unitSystem: UnitSystem = 'metric',
+): string {
+  const lines: string[] = [
+    `VeloVista Indoor Ride — ${summary.routeName}`,
+    '',
+    `Duration: ${formatClock(summary.durationSec)}`,
+    `Distance: ${formatDistance(summary.distanceM, unitSystem, 2)}`,
+    `Elevation Gain: ${formatElevation(summary.elevationGainM, unitSystem)}`,
+    `Avg Speed: ${formatSpeedValue(summary.avgSpeedKmh, unitSystem, 1)} ${speedUnitLabel(unitSystem).toLowerCase()}`,
+    `Avg Power: ${Math.round(summary.avgPowerW)} W (Max: ${Math.round(summary.maxPowerW)} W)`,
+    `Avg Cadence: ${Math.round(summary.avgCadenceRpm)} rpm`,
+  ];
+  if (summary.avgHeartRateBpm != null && summary.avgHeartRateBpm > 0) {
+    lines.push(`Avg Heart Rate: ${Math.round(summary.avgHeartRateBpm)} bpm`);
+  }
+  lines.push(`Energy: ${Math.round(summary.kilojoules)} kJ`);
+  if (summary.segmentsCompleted > 0) {
+    lines.push(`Segments Completed: ${summary.segmentsCompleted}`);
+  }
+  lines.push('', `Ride with VeloVista: ${VELOVISTA_APP_URL}`);
+  return lines.join('\n');
+}
+
 async function readResponseJson(res: Response): Promise<Record<string, unknown> | null> {
   try {
     const data = await res.json();
@@ -390,7 +428,11 @@ function parseDuplicateActivityId(errorText: string): number | null {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
-function buildUploadFormData(summary: RideSummary, fitBytes: Uint8Array): FormData {
+function buildUploadFormData(
+  summary: RideSummary,
+  fitBytes: Uint8Array,
+  unitSystem: UnitSystem = 'metric',
+): FormData {
   const arrayBuffer =
     fitBytes.byteOffset === 0 && fitBytes.byteLength === fitBytes.buffer.byteLength
       ? (fitBytes.buffer as ArrayBuffer)
@@ -402,10 +444,7 @@ function buildUploadFormData(summary: RideSummary, fitBytes: Uint8Array): FormDa
   form.append('file', fitBlob, fileName);
   form.append('data_type', 'fit');
   form.append('name', `VeloVista: ${summary.routeName}`);
-  form.append(
-    'description',
-    `Indoor virtual ride on VeloVista (${Math.round(summary.avgPowerW)}W avg, ${Math.round(summary.kilojoules)} kJ).`,
-  );
+  form.append('description', buildStravaActivityDescription(summary, unitSystem));
   form.append('external_id', `velovista-${summary.id}`);
   return form;
 }
@@ -419,6 +458,7 @@ export async function uploadRideToStrava(params: {
   session: StravaSession;
   summary: RideSummary;
   route?: RouteDefinition;
+  unitSystem?: UnitSystem;
   fetchFn?: FetchLike;
   sleepFn?: (ms: number) => Promise<void>;
   pollIntervalMs?: number;
@@ -445,7 +485,7 @@ export async function uploadRideToStrava(params: {
   let uploadRes = await fetchFn(STRAVA_UPLOADS_URL, {
     method: 'POST',
     headers: { Authorization: `Bearer ${activeSession.accessToken}` },
-    body: buildUploadFormData(params.summary, fitBytes),
+    body: buildUploadFormData(params.summary, fitBytes, params.unitSystem ?? 'metric'),
   });
 
   if (uploadRes.status === 401) {
@@ -459,7 +499,7 @@ export async function uploadRideToStrava(params: {
     uploadRes = await fetchFn(STRAVA_UPLOADS_URL, {
       method: 'POST',
       headers: { Authorization: `Bearer ${activeSession.accessToken}` },
-      body: buildUploadFormData(params.summary, fitBytes),
+      body: buildUploadFormData(params.summary, fitBytes, params.unitSystem ?? 'metric'),
     });
   }
 

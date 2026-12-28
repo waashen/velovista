@@ -266,6 +266,7 @@ export function useStravaSync({
           session,
           summary,
           route,
+          unitSystem: settings.unitSystem ?? 'metric',
           onProgress: (progress) => {
             setUploadStateByRideId((prev) => ({
               ...prev,

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import {
+  Camera,
   CheckCircle2,
   Download,
   ExternalLink,
@@ -20,10 +21,15 @@ import {
   STRAVA_API_SETTINGS_URL,
   downloadActivityExport,
   formatStravaAthleteName,
+  getStravaActivityEditUrl,
   getStravaActivityUrl,
   type StravaProxyHealth,
   type StravaSession,
 } from '../../services/exporters';
+import {
+  downloadAllRideScreenshots,
+  downloadRideScreenshot,
+} from '../../services/rideScreenshots';
 import { formatClock } from '../../utils/format';
 import { formatDistance, formatWeight } from '../../utils/units';
 
@@ -232,6 +238,35 @@ export function SettingsSummaryModal({
             </div>
             <div className="inline-row compact-top" style={{ flexWrap: 'wrap' }}>
               {renderSummaryStravaAction(latestSummary)}
+              {(() => {
+                const activityId =
+                  latestSummary.stravaActivityId ??
+                  strava?.uploadStateByRideId[latestSummary.id]?.activityId ??
+                  null;
+                const shotCount = latestSummary.screenshots?.length ?? 0;
+                return (
+                  <>
+                    {shotCount > 0 && (
+                      <button
+                        className="btn btn-outline"
+                        onClick={() => downloadAllRideScreenshots(latestSummary)}
+                      >
+                        <Camera size={16} /> Download Photos ({shotCount})
+                      </button>
+                    )}
+                    {activityId && (
+                      <a
+                        className="btn btn-strava-outline"
+                        href={getStravaActivityEditUrl(activityId)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <Camera size={16} /> Add Photos on Strava <ExternalLink size={14} />
+                      </a>
+                    )}
+                  </>
+                );
+              })()}
               {ACTIVITY_EXPORTERS.map((exp, idx) => (
                 <button
                   key={exp.id}
@@ -252,6 +287,40 @@ export function SettingsSummaryModal({
                 <RotateCcw size={16} /> Start New Ride
               </button>
             </div>
+            {latestSummary.screenshots && latestSummary.screenshots.length > 0 && (
+              <div className="screenshot-section">
+                <div className="screenshot-section-title">
+                  <Camera size={14} />
+                  <strong>Ride Screenshots ({latestSummary.screenshots.length})</strong>
+                </div>
+                <div className="screenshot-grid">
+                  {latestSummary.screenshots.map((shot, idx) => (
+                    <div key={shot.id} className="screenshot-card">
+                      <img src={shot.dataUrl} alt={`${shot.label} — ${latestSummary.routeName}`} />
+                      <div className="screenshot-card-bar">
+                        <div className="screenshot-meta">
+                          <span>{shot.label}</span>
+                          <span className="mono">{formatClock(shot.elapsedSec)}</span>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          onClick={() => downloadRideScreenshot(latestSummary.routeId, shot, idx)}
+                          title="Download screenshot"
+                          aria-label={`Download ${shot.label} screenshot`}
+                        >
+                          <Download size={13} />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <p className="muted-tip">
+                  Strava&apos;s public API does not allow automatic photo uploads — download your
+                  snapshots above and drop them onto the Strava activity edit page.
+                </p>
+              </div>
+            )}
             <p className="muted-tip compact-top">
               <strong>.FIT</strong> includes the native <code>virtual_activity</code> flag — shows
               your GPS map on Strava &amp; Garmin without affecting real-world outdoor leaderboards.
@@ -581,6 +650,16 @@ export function SettingsSummaryModal({
                               <Upload size={13} /> Strava
                             </button>
                           ))}
+                        {item.screenshots && item.screenshots.length > 0 && (
+                          <button
+                            className="btn btn-outline btn-sm"
+                            onClick={() => downloadAllRideScreenshots(item)}
+                            title={`Download ${item.screenshots.length} ride screenshot(s)`}
+                            aria-label={`Download ${item.screenshots.length} screenshots for ${item.routeName}`}
+                          >
+                            <Camera size={13} /> {item.screenshots.length}
+                          </button>
+                        )}
                         {ACTIVITY_EXPORTERS.map((exp, idx) => (
                           <button
                             key={exp.id}

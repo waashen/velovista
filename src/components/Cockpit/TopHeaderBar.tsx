@@ -7,6 +7,7 @@ import {
   EyeOff,
   Film,
   HelpCircle,
+  ImagePlus,
   Map as MapIcon,
   Maximize,
   Minimize,
@@ -35,6 +36,9 @@ export interface TopHeaderBarProps {
   hasInstallPrompt: boolean;
   routeOverlayMode: RouteOverlayMode;
   cinemaHud: boolean;
+  rideStarted?: boolean;
+  screenshotCount?: number;
+  onCaptureScreenshot?: () => void;
   onOpenTrainerModal: () => void;
   onOpenRouteModal: () => void;
   onOpenGarageModal: () => void;
@@ -62,6 +66,9 @@ export function TopHeaderBar({
   hasInstallPrompt,
   routeOverlayMode,
   cinemaHud,
+  rideStarted,
+  screenshotCount = 0,
+  onCaptureScreenshot,
   onOpenTrainerModal,
   onOpenRouteModal,
   onOpenGarageModal,
@@ -139,6 +146,18 @@ export function TopHeaderBar({
                     ? 'Side'
                     : 'Drone'}
             </span>
+          </button>
+        )}
+
+        {rideStarted && onCaptureScreenshot && (
+          <button
+            className="pill-btn"
+            onClick={onCaptureScreenshot}
+            title="Capture ride screenshot"
+            aria-label="Capture ride screenshot"
+          >
+            <ImagePlus size={15} />
+            {screenshotCount > 0 && <span className="mono">{screenshotCount}</span>}
           </button>
         )}
 

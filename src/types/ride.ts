@@ -187,6 +187,17 @@ export interface RideSample {
   lon?: number;
 }
 
+export interface RideScreenshot {
+  id: string;
+  capturedAtIso: string;
+  elapsedSec: number;
+  label: string;
+  dataUrl: string;
+  powerW: number;
+  speedKmh: number;
+  distanceM: number;
+}
+
 export interface RideSummary {
   id: string;
   routeId: string;
@@ -208,6 +219,7 @@ export interface RideSummary {
   pauses?: RidePauseInterval[];
   laps?: RideLap[];
   stravaActivityId?: number | null;
+  screenshots?: RideScreenshot[];
 }
 
 export interface RiderSettings {
