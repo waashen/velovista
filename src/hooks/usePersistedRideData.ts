@@ -108,6 +108,17 @@ export function usePersistedRideData() {
     void putRide(summary);
   }, []);
 
+  const updateRideSummary = useCallback((id: string, patch: Partial<RideSummary>) => {
+    setHistory((prev) =>
+      prev.map((ride) => {
+        if (ride.id !== id) return ride;
+        const updated: RideSummary = { ...ride, ...patch };
+        void putRide(updated);
+        return updated;
+      }),
+    );
+  }, []);
+
   const deleteRideSummary = useCallback((id: string) => {
     setHistory((prev) => prev.filter((r) => r.id !== id));
     void deleteRideById(id);
@@ -175,6 +186,7 @@ export function usePersistedRideData() {
     setSettings,
     history,
     appendRideSummary,
+    updateRideSummary,
     deleteRideSummary,
     clearHistory,
     exportHistoryBackupJson,

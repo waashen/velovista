@@ -1,10 +1,48 @@
 import { useRef, useState } from 'react';
-import { Download, History, RotateCcw, Settings, Trash2, Upload, X } from 'lucide-react';
+import {
+  CheckCircle2,
+  Download,
+  ExternalLink,
+  History,
+  Link2,
+  Loader2,
+  RotateCcw,
+  Settings,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
 import type { RideSummary, RiderSettings, RouteDefinition, UnitSystem } from '../../types/ride';
 import type { SettingsModalTab } from '../../types/ui';
-import { ACTIVITY_EXPORTERS, downloadActivityExport } from '../../services/exporters';
+import type { RideUploadState } from '../../hooks/useStravaSync';
+import {
+  ACTIVITY_EXPORTERS,
+  STRAVA_API_SETTINGS_URL,
+  downloadActivityExport,
+  formatStravaAthleteName,
+  getStravaActivityUrl,
+  type StravaProxyHealth,
+  type StravaSession,
+} from '../../services/exporters';
 import { formatClock } from '../../utils/format';
 import { formatDistance, formatWeight } from '../../utils/units';
+
+export interface SettingsModalStravaProps {
+  configured: boolean;
+  clientId?: string;
+  proxyUrl: string;
+  session: StravaSession | null;
+  connecting: boolean;
+  proxyHealth: StravaProxyHealth | null;
+  testingProxy: boolean;
+  authError?: string | null;
+  uploadStateByRideId: Record<string, RideUploadState>;
+  onConnect: () => void;
+  onDisconnect: () => void;
+  onTestProxy: () => void;
+  onUploadRide: (ride: RideSummary) => void;
+  onManualUpload: (ride: RideSummary) => void;
+}
 
 interface SettingsSummaryModalProps {
   open: boolean;
@@ -21,6 +59,7 @@ interface SettingsSummaryModalProps {
   onExportBackup?: () => string;
   onImportBackup?: (jsonText: string) => Promise<number>;
   onStartNewRide: () => void;
+  strava?: SettingsModalStravaProps;
 }
 
 export function SettingsSummaryModal({
@@ -38,6 +77,7 @@ export function SettingsSummaryModal({
   onExportBackup,
   onImportBackup,
   onStartNewRide,
+  strava,
 }: SettingsSummaryModalProps) {
   const backupInputRef = useRef<HTMLInputElement | null>(null);
   const [backupStatus, setBackupStatus] = useState<string | null>(null);
@@ -70,6 +110,57 @@ export function SettingsSummaryModal({
     } catch (err) {
       setBackupStatus(err instanceof Error ? err.message : 'Failed to import backup.');
     }
+  };
+
+  const renderSummaryStravaAction = (summary: RideSummary) => {
+    if (!strava) return null;
+    const uploadState = strava.uploadStateByRideId[summary.id];
+    const activityId = summary.stravaActivityId ?? uploadState?.activityId ?? null;
+    const busy =
+      uploadState?.phase === 'exporting' ||
+      uploadState?.phase === 'uploading' ||
+      uploadState?.phase === 'processing';
+
+    if (activityId) {
+      return (
+        <a
+          className="btn btn-strava"
+          href={getStravaActivityUrl(activityId)}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <CheckCircle2 size={16} /> View on Strava <ExternalLink size={14} />
+        </a>
+      );
+    }
+
+    if (strava.session) {
+      return (
+        <>
+          <button
+            className="btn btn-strava"
+            disabled={busy}
+            onClick={() => strava.onUploadRide(summary)}
+          >
+            {busy ? <Loader2 size={16} className="strava-spin" /> : <Upload size={16} />}
+            {busy
+              ? uploadState.message
+              : uploadState?.phase === 'error'
+                ? 'Retry Strava Upload'
+                : 'Upload to Strava'}
+          </button>
+          {uploadState?.phase === 'error' && uploadState.error && (
+            <span className="strava-error-text">{uploadState.error}</span>
+          )}
+        </>
+      );
+    }
+
+    return (
+      <button className="btn btn-strava-outline" onClick={() => strava.onManualUpload(summary)}>
+        <Upload size={16} /> Upload .FIT to Strava <ExternalLink size={14} />
+      </button>
+    );
   };
 
   return (
@@ -140,6 +231,7 @@ export function SettingsSummaryModal({
               </div>
             </div>
             <div className="inline-row compact-top" style={{ flexWrap: 'wrap' }}>
+              {renderSummaryStravaAction(latestSummary)}
               {ACTIVITY_EXPORTERS.map((exp, idx) => (
                 <button
                   key={exp.id}
@@ -272,6 +364,155 @@ export function SettingsSummaryModal({
               />
               <span>Auto-Pause when pedaling stops (Smart Trainer)</span>
             </label>
+
+            {strava && (
+              <div className="strava-card">
+                <div className="strava-card-header">
+                  <div>
+                    <div className="strava-card-title">
+                      <span className="strava-dot" />
+                      <strong>Strava Integration</strong>
+                    </div>
+                    <p className="strava-card-sub">
+                      {strava.session
+                        ? `Connected as ${formatStravaAthleteName(strava.session.athlete)} · VirtualRide .FIT auto-sync`
+                        : '1-click OAuth via Cloudflare Worker proxy (plus instant manual .FIT shortcut).'}
+                    </p>
+                  </div>
+                  {strava.session ? (
+                    <span className="strava-badge connected">Connected</span>
+                  ) : (
+                    <span className="strava-badge">
+                      {strava.configured ? 'Ready' : 'Setup Needed'}
+                    </span>
+                  )}
+                </div>
+
+                {strava.authError && (
+                  <p className="strava-error-text" role="alert">
+                    {strava.authError}
+                  </p>
+                )}
+
+                <label className="video-unlink-toggle">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(settings.stravaAutoUpload)}
+                    onChange={(e) =>
+                      onUpdateSettings({ ...settings, stravaAutoUpload: e.target.checked })
+                    }
+                  />
+                  <span>
+                    Auto-upload finished rides to Strava
+                    {!strava.session ? ' (takes effect once connected)' : ''}
+                  </span>
+                </label>
+
+                {strava.session ? (
+                  <div className="strava-connected-body">
+                    <div className="inline-row" style={{ flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={strava.onDisconnect}
+                      >
+                        Disconnect Strava
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="strava-setup-body">
+                    <div className="strava-config-grid">
+                      <label className="strava-field">
+                        <span>Strava Client ID</span>
+                        <input
+                          type="text"
+                          className="text-input mono"
+                          placeholder={strava.clientId ? `${strava.clientId} (auto)` : 'e.g. 123456'}
+                          value={settings.stravaClientId ?? ''}
+                          onChange={(e) =>
+                            onUpdateSettings({
+                              ...settings,
+                              stravaClientId: e.target.value,
+                            })
+                          }
+                        />
+                      </label>
+                      <label className="strava-field">
+                        <span>Cloudflare Worker Proxy URL</span>
+                        <input
+                          type="url"
+                          className="text-input mono"
+                          placeholder={
+                            strava.proxyUrl
+                              ? `${strava.proxyUrl} (auto)`
+                              : 'https://velovista.<you>.workers.dev'
+                          }
+                          value={settings.stravaProxyUrl ?? ''}
+                          onChange={(e) =>
+                            onUpdateSettings({
+                              ...settings,
+                              stravaProxyUrl: e.target.value,
+                            })
+                          }
+                        />
+                      </label>
+                    </div>
+
+                    <div className="inline-row" style={{ flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        className="btn btn-strava"
+                        disabled={!strava.configured || strava.connecting}
+                        onClick={strava.onConnect}
+                      >
+                        {strava.connecting ? (
+                          <Loader2 size={15} className="strava-spin" />
+                        ) : (
+                          <Link2 size={15} />
+                        )}
+                        Connect with Strava
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        disabled={!strava.proxyUrl || strava.testingProxy}
+                        onClick={strava.onTestProxy}
+                      >
+                        {strava.testingProxy ? 'Testing…' : 'Test Proxy'}
+                      </button>
+                      <a
+                        className="strava-helper-link"
+                        href={STRAVA_API_SETTINGS_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Strava API Settings <ExternalLink size={12} />
+                      </a>
+                    </div>
+
+                    {strava.proxyHealth && (
+                      <p
+                        className={`strava-health-note ${
+                          strava.proxyHealth.ok && strava.proxyHealth.configured ? 'ok' : 'warn'
+                        }`}
+                      >
+                        {strava.proxyHealth.ok && strava.proxyHealth.configured
+                          ? 'Proxy online and configured with Strava secrets.'
+                          : strava.proxyHealth.ok
+                            ? 'Proxy is reachable, but STRAVA_CLIENT_ID / STRAVA_CLIENT_SECRET are missing on the Worker.'
+                            : strava.proxyHealth.error ?? 'Proxy health check failed.'}
+                      </p>
+                    )}
+
+                    <p className="strava-manual-note">
+                      No Worker deployed yet? You can still export &amp; upload any ride manually via
+                      the <strong>Upload .FIT to Strava</strong> button in Ride Summary or History.
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -284,37 +525,84 @@ export function SettingsSummaryModal({
               </p>
             ) : (
               <div className="history-list">
-                {history.map((item) => (
-                  <div key={item.id} className="history-row">
-                    <div>
-                      <div className="device-name">{item.routeName}</div>
-                      <div className="device-status mono">
-                        {item.startedAtIso.slice(0, 10)} · {formatClock(item.durationSec)} ·{' '}
-                        {formatDistance(item.distanceM, unitSystem, 2)} · Avg {item.avgPowerW}W
+                {history.map((item) => {
+                  const uploadState = strava?.uploadStateByRideId[item.id];
+                  const activityId = item.stravaActivityId ?? uploadState?.activityId ?? null;
+                  const busy =
+                    uploadState?.phase === 'exporting' ||
+                    uploadState?.phase === 'uploading' ||
+                    uploadState?.phase === 'processing';
+                  return (
+                    <div key={item.id} className="history-row">
+                      <div>
+                        <div className="device-name">{item.routeName}</div>
+                        <div className="device-status mono">
+                          {item.startedAtIso.slice(0, 10)} · {formatClock(item.durationSec)} ·{' '}
+                          {formatDistance(item.distanceM, unitSystem, 2)} · Avg {item.avgPowerW}W
+                        </div>
+                        {uploadState?.phase === 'error' && uploadState.error && (
+                          <div className="strava-error-text">{uploadState.error}</div>
+                        )}
+                      </div>
+                      <div className="ctrl-btns">
+                        {strava &&
+                          (activityId ? (
+                            <a
+                              className="btn btn-strava btn-sm"
+                              href={getStravaActivityUrl(activityId)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              <CheckCircle2 size={13} /> Strava <ExternalLink size={12} />
+                            </a>
+                          ) : strava.session ? (
+                            <button
+                              className="btn btn-strava btn-sm"
+                              disabled={busy}
+                              onClick={() => strava.onUploadRide(item)}
+                            >
+                              {busy ? (
+                                <Loader2 size={13} className="strava-spin" />
+                              ) : (
+                                <Upload size={13} />
+                              )}
+                              {busy
+                                ? 'Syncing…'
+                                : uploadState?.phase === 'error'
+                                  ? 'Retry'
+                                  : 'Strava'}
+                            </button>
+                          ) : (
+                            <button
+                              className="btn btn-strava-outline btn-sm"
+                              onClick={() => strava.onManualUpload(item)}
+                              title="Download .FIT and open Strava manual upload"
+                            >
+                              <Upload size={13} /> Strava
+                            </button>
+                          ))}
+                        {ACTIVITY_EXPORTERS.map((exp, idx) => (
+                          <button
+                            key={exp.id}
+                            className={`btn ${idx === 0 ? 'btn-primary' : 'btn-outline'} btn-sm`}
+                            onClick={() => downloadActivityExport(exp.id, item, routes)}
+                          >
+                            {idx === 0 && <Download size={14} />} .{exp.extension.toUpperCase()}
+                          </button>
+                        ))}
+                        {onDeleteRide && (
+                          <button
+                            className="btn btn-outline btn-sm"
+                            onClick={() => onDeleteRide(item.id)}
+                            aria-label={`Delete ride ${item.routeName}`}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
                       </div>
                     </div>
-                    <div className="ctrl-btns">
-                      {ACTIVITY_EXPORTERS.map((exp, idx) => (
-                        <button
-                          key={exp.id}
-                          className={`btn ${idx === 0 ? 'btn-primary' : 'btn-outline'} btn-sm`}
-                          onClick={() => downloadActivityExport(exp.id, item, routes)}
-                        >
-                          {idx === 0 && <Download size={14} />} .{exp.extension.toUpperCase()}
-                        </button>
-                      ))}
-                      {onDeleteRide && (
-                        <button
-                          className="btn btn-outline btn-sm"
-                          onClick={() => onDeleteRide(item.id)}
-                          aria-label={`Delete ride ${item.routeName}`}
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
 

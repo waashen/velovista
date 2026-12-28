@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "dev:cf": "wrangler dev",
+    "deploy:cf": "node scripts/check-git-clean-pushed.mjs && npm run build && wrangler deploy"
   },
   "dependencies": {
     "lucide-react": "^0.469.0",
@@ -22,6 +24,7 @@
     "@vitejs/plugin-react": "^4.3.4",
     "typescript": "^5.7.2",
     "vite": "^6.0.7",
-    "vitest": "^2.1.8"
+    "vitest": "^2.1.8",
+    "wrangler": "^4.177.0"
   }
 }

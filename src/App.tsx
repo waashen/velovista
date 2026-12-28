@@ -12,6 +12,7 @@ import { useTrainerBluetooth } from './hooks/useTrainerBluetooth';
 import { useViewportControls } from './hooks/useViewportControls';
 import { useRideSimulation } from './hooks/useRideSimulation';
 import { useCockpitShortcuts } from './hooks/useCockpitShortcuts';
+import { useStravaSync } from './hooks/useStravaSync';
 import { VideoStage } from './components/VideoStage';
 import { TopHeaderBar } from './components/Cockpit/TopHeaderBar';
 import { WelcomeHeroOverlay } from './components/Cockpit/WelcomeHeroOverlay';
@@ -193,6 +194,29 @@ export default function App() {
     setFinishPromptOpen(true);
   }, [sim.setIsPaused]);
 
+  const handleStravaRideSynced = useCallback(
+    (rideId: string, activityId: number) => {
+      persisted.updateRideSummary(rideId, { stravaActivityId: activityId });
+      setLatestSummary((prev) =>
+        prev && prev.id === rideId ? { ...prev, stravaActivityId: activityId } : prev,
+      );
+    },
+    [persisted.updateRideSummary],
+  );
+
+  const handleStravaConnected = useCallback(() => {
+    setSettingsTab('settings');
+    setActiveModal('settings');
+  }, []);
+
+  const strava = useStravaSync({
+    settings: persisted.settings,
+    routes: media.routes,
+    onRideSynced: handleStravaRideSynced,
+    onNotify: showToast,
+    onOAuthConnected: handleStravaConnected,
+  });
+
   const handleSaveFinishedRide = useCallback(() => {
     setFinishPromptOpen(false);
     const summary = sim.finishRide();
@@ -200,7 +224,16 @@ export default function App() {
     persisted.appendRideSummary(summary);
     setSettingsTab('summary');
     setActiveModal('settings');
-  }, [sim.finishRide, persisted.appendRideSummary]);
+    if (strava.session && persisted.settings.stravaAutoUpload) {
+      void strava.uploadRide(summary);
+    }
+  }, [
+    sim.finishRide,
+    persisted.appendRideSummary,
+    persisted.settings.stravaAutoUpload,
+    strava.session,
+    strava.uploadRide,
+  ]);
 
   const handleDiscardRide = useCallback(() => {
     setFinishPromptOpen(false);
@@ -563,6 +596,22 @@ export default function App() {
             onExportBackup={persisted.exportHistoryBackupJson}
             onImportBackup={persisted.importHistoryBackupJson}
             onStartNewRide={handleResetRide}
+            strava={{
+              configured: strava.isConfigured,
+              clientId: strava.config.clientId,
+              proxyUrl: strava.config.proxyUrl,
+              session: strava.session,
+              connecting: strava.connecting,
+              proxyHealth: strava.proxyHealth,
+              testingProxy: strava.testingProxy,
+              authError: strava.authError,
+              uploadStateByRideId: strava.uploadStateByRideId,
+              onConnect: strava.connect,
+              onDisconnect: () => void strava.disconnect(),
+              onTestProxy: () => void strava.testProxy(),
+              onUploadRide: (ride) => void strava.uploadRide(ride),
+              onManualUpload: strava.manualUpload,
+            }}
           />
         )}
 

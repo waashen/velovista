@@ -50,7 +50,7 @@ flowchart LR
 | Phase | Focus | Status |
 | --- | --- | --- |
 | **Baseline (`v1.1.0`)** | Prototype foundation, Garage, virtual `.FIT`/`.TCX`, separated procedural anatomy | Done |
-| **Phase 1** | Core Trust, Physics Fixes, Metric/Imperial & Domain Architecture | Phase 1A Done (Phase 1B Strava Upload postponed) |
+| **Phase 1** | Core Trust, Physics Fixes, Metric/Imperial & Domain Architecture | Done (Phase 1A + Phase 1B Strava Integration) |
 | **Phase 2** | Enhanced Biomechanics & Realistic Avatars *(Highlight #2)* | In Progress (Pro study, `RiderPose` & `RiderStyleProfile` complete) |
 | **Phase 3** | "Watch & Train" YouTube Workouts & Analytics *(Highlight #1)* | Not Started |
 
@@ -96,11 +96,11 @@ flowchart LR
 ### Units (Metric / Imperial)
 - [x] Add **Metric (`km / m / kg`) ↔ Imperial (`mi / ft / lb`)** unit switching (`src/utils/units.ts`, `SettingsSummaryModal.tsx`) across cockpit, HUD, route map, route modal, Garage bike weights, and ride summary/history while keeping physics/exports in SI metric.
 
-### Direct Strava Activity Upload *(Phase 1B — Postponed)*
-- [ ] Deploy a lightweight serverless OAuth token-exchange/refresh proxy (e.g., Cloudflare Worker or Vercel Edge Function) to keep Strava `client_secret` off the static GitHub Pages bundle (`activity:write` scope).
-- [ ] Implement Strava OAuth2 connect/disconnect & automatic token refresh flow in Settings (`src/services/exporters/stravaClient.ts` + `SettingsSummaryModal.tsx`).
-- [ ] Upload binary VirtualRide `.FIT` files directly to Strava via `POST /api/v3/uploads` (`data_type=fit`, preserving `sport=2` / `sub_sport=58` VirtualRide + custom activity title/description) and poll `GET /api/v3/uploads/{id}` until processed, returning the clickable Strava activity link.
-- [ ] Support both one-click **"Upload to Strava"** (with optional auto-upload toggle on ride save) and retry/status badges per ride in History (`local` / `uploading` / `synced` with `stravaActivityId`).
+### Direct Strava Activity Upload *(Phase 1B — Implemented)*
+- [x] Deploy-ready stateless Cloudflare Worker OAuth token-exchange/refresh/deauthorize proxy (`workers/strava-oauth/`) keeping Strava `client_secret` off the static GitHub Pages bundle (`activity:write` scope).
+- [x] Implement Strava OAuth2 connect/disconnect, CSRF state validation & automatic token refresh flow in Settings (`src/services/exporters/stravaClient.ts`, `src/hooks/useStravaSync.ts`, `SettingsSummaryModal.tsx`).
+- [x] Upload binary VirtualRide `.FIT` files directly to Strava via `POST /api/v3/uploads` (`data_type=fit`, preserving `sport=2` / `sub_sport=58` VirtualRide + custom activity title/description) and poll `GET /api/v3/uploads/{id}` until processed, returning the clickable Strava activity link.
+- [x] Support one-click **"Upload to Strava"** (with optional auto-upload toggle on ride save), zero-OAuth manual `.FIT` upload shortcut, and retry/status badges per ride in History (`uploading` / `synced` with `stravaActivityId`).
 
 ### ERG & Shifting Responsiveness
 - [x] Add ERG "spiral-of-death" cadence safety relief (temporarily relax target when cadence drops below 45 RPM during hard intervals, restoring at ≥60 RPM).

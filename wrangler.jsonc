@@ -1,0 +1,20 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "velovista",
+  "main": "./workers/strava-oauth/src/index.js",
+  "compatibility_date": "2026-12-27",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/health", "/strava/*"]
+  },
+  "vars": {
+    "ALLOWED_ORIGINS": "https://waashen.github.io,http://localhost:5173,http://127.0.0.1:5173"
+  }
+}

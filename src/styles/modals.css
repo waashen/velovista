@@ -808,3 +808,165 @@
   background: rgba(255, 255, 255, 0.06);
   color: #cbd5e1;
 }
+
+/* Strava Integration */
+.strava-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(252, 76, 2, 0.07);
+  border: 1px solid rgba(252, 76, 2, 0.28);
+}
+
+.strava-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.strava-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--text-main);
+}
+
+.strava-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: #fc4c02;
+  box-shadow: 0 0 8px rgba(252, 76, 2, 0.7);
+}
+
+.strava-card-sub {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.strava-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+
+.strava-badge.connected {
+  background: rgba(16, 185, 129, 0.2);
+  color: #6ee7b7;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+}
+
+.strava-connected-body,
+.strava-setup-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.strava-config-grid {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: 10px;
+}
+
+.strava-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+.btn-strava {
+  background: #fc4c02;
+  border: 1px solid #ff6b2c;
+  color: #fff;
+  text-decoration: none;
+}
+
+.btn-strava:hover:not(:disabled) {
+  background: #e34402;
+}
+
+.btn-strava:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+
+.btn-strava-outline {
+  background: rgba(252, 76, 2, 0.14);
+  border: 1px solid rgba(252, 76, 2, 0.48);
+  color: #ffb194;
+  text-decoration: none;
+}
+
+.btn-strava-outline:hover:not(:disabled) {
+  background: rgba(252, 76, 2, 0.24);
+  color: #fff;
+}
+
+.strava-helper-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: #ffb194;
+  text-decoration: none;
+}
+
+.strava-helper-link:hover {
+  text-decoration: underline;
+}
+
+.strava-health-note {
+  margin: 0;
+  font-size: 12px;
+}
+
+.strava-health-note.ok {
+  color: #6ee7b7;
+}
+
+.strava-health-note.warn {
+  color: #fbbf24;
+}
+
+.strava-manual-note {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.strava-error-text {
+  font-size: 11.5px;
+  color: #fca5a5;
+}
+
+.strava-spin {
+  animation: strava-rotate 0.9s linear infinite;
+}
+
+@keyframes strava-rotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 640px) {
+  .strava-config-grid {
+    grid-template-columns: 1fr;
+  }
+}

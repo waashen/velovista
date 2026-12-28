@@ -27,6 +27,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname === '/health' || url.pathname.startsWith('/strava/')) return;
 
   // Navigation requests: network-first with cached index.html offline fallback
   if (req.mode === 'navigate') {

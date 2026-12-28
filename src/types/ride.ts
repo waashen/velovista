@@ -219,6 +219,9 @@ export interface RiderSettings {
   unlinkVideoSpeedFromPower?: boolean;
   autoPauseEnabled?: boolean;
   unitSystem?: UnitSystem;
+  stravaAutoUpload?: boolean;
+  stravaClientId?: string;
+  stravaProxyUrl?: string;
 }
 
 export interface SegmentBestRecord {
