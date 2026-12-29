@@ -32,15 +32,15 @@ export const REGIONAL_FLORA_SPECIES = {
 export type RegionalSpeciesId = (typeof REGIONAL_FLORA_SPECIES)[ScenicTheme][number];
 
 const GRASS_PALETTES: Record<ScenicTheme, readonly number[]> = {
-  alpine: [0x4d8c3a, 0x649e42, 0x3d7534, 0x8ea342, 0x56913d],
-  coastal: [0xc4a259, 0xb09052, 0x7a947c, 0x6f854b, 0xd1b36b],
-  kyoto: [0x2f6939, 0x438745, 0x35733e, 0x579448, 0x285c34],
+  alpine: [0x6f8f54, 0x7b985b, 0x5c7c48, 0x8d9b58, 0x67854d],
+  coastal: [0xbda56c, 0xa8925c, 0x859474, 0x7d8a58, 0xc7b17a],
+  kyoto: [0x467349, 0x568251, 0x3b6741, 0x648c55, 0x3f6b44],
 };
 
 const ACCENT_PALETTES: Record<ScenicTheme, readonly number[]> = {
-  alpine: [0xe14b86, 0x3b82f6, 0xfacc15, 0xf8fafc],
-  coastal: [0xf97316, 0xfb923c, 0xeab308, 0xc084fc],
-  kyoto: [0x3a7d44, 0x4d8f4f, 0xdc2626, 0xea580c],
+  alpine: [0xf5f2ea, 0xe8edd8, 0xf2e8e2, 0xe6ecf2],
+  coastal: [0xf7f1e3, 0xefe5d2, 0xf4ead8, 0xe6e8da],
+  kyoto: [0xeef3e8, 0xe3ecdc, 0xf2e9e2, 0xdde8d6],
 };
 
 export function getRegionalGrassPalette(theme: ScenicTheme): readonly number[] {
@@ -51,200 +51,765 @@ export function getRegionalAccentPalette(theme: ScenicTheme): readonly number[] 
   return ACCENT_PALETTES[theme];
 }
 
-/**
- * Pure Three.js 9-blade arched 3D grass clump geometry with dark-root to bright-tip
- * vertex shading so `InstancedMesh` + `instanceColor` renders lush depth in 1 draw call.
- */
-export function createGrassClumpGeometry(): THREE.BufferGeometry {
-  const positions: number[] = [];
-  const colors: number[] = [];
-  const indices: number[] = [];
-  const bladeCount = 9;
-
-  for (let b = 0; b < bladeCount; b++) {
-    const angle = (b / bladeCount) * Math.PI * 2 + (b % 3) * 0.27;
-    const radialOffset = 0.04 + (b % 3) * 0.055;
-    const ox = Math.cos(angle) * radialOffset;
-    const oz = Math.sin(angle) * radialOffset;
-    const nx = Math.cos(angle);
-    const nz = Math.sin(angle);
-    // Tangent perpendicular to radial direction for blade width
-    const tx = -nz;
-    const tz = nx;
-
-    const h = 0.34 + ((b * 37) % 10) * 0.028;
-    const splay = 0.14 + ((b * 53) % 7) * 0.028;
-    const w0 = 0.036 + (b % 2) * 0.008;
-    const w1 = w0 * 0.62;
-
-    const vBase = b * 5;
-    // Base pair (root shade 0.42)
-    positions.push(ox - tx * w0, 0, oz - tz * w0);
-    colors.push(0.42, 0.42, 0.42);
-    positions.push(ox + tx * w0, 0, oz + tz * w0);
-    colors.push(0.42, 0.42, 0.42);
-
-    // Mid pair (mid shade 0.78)
-    const mx = ox + nx * splay * 0.45;
-    const mz = oz + nz * splay * 0.45;
-    const my = h * 0.56;
-    positions.push(mx - tx * w1, my, mz - tz * w1);
-    colors.push(0.78, 0.78, 0.78);
-    positions.push(mx + tx * w1, my, mz + tz * w1);
-    colors.push(0.78, 0.78, 0.78);
-
-    // Sunlit tapered tip (1.12)
-    const tipX = ox + nx * splay * 1.18;
-    const tipZ = oz + nz * splay * 1.18;
-    const tipY = h * 0.96;
-    positions.push(tipX, tipY, tipZ);
-    colors.push(1.12, 1.12, 1.12);
-
-    indices.push(vBase, vBase + 1, vBase + 2);
-    indices.push(vBase + 1, vBase + 3, vBase + 2);
-    indices.push(vBase + 2, vBase + 3, vBase + 4);
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
-  return geo;
+function makeBotanicalRng(seed: number): () => number {
+  let state = (Math.imul(seed + 1, 0x9e3779b1) ^ 0x5f3759df) >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 }
 
-/**
- * Pure Three.js verge accent geometry (`alpine`/`coastal` wildflower clusters,
- * `kyoto` radiating fern-frond / maple-leaf rosettes) with vertex shading so
- * `instanceColor` tints cleanly without double-darkening.
- */
-export function createVergeAccentGeometry(theme: ScenicTheme): THREE.BufferGeometry {
-  const positions: number[] = [];
-  const colors: number[] = [];
-  const indices: number[] = [];
-  let vOffset = 0;
+function clampByte(v: number): number {
+  return Math.max(0, Math.min(255, Math.round(v)));
+}
 
-  const pushTri = (
-    ax: number,
-    ay: number,
-    az: number,
-    ac: number,
-    bx: number,
-    by: number,
-    bz: number,
-    bc: number,
-    cx: number,
-    cy: number,
-    cz: number,
-    cc: number,
-  ) => {
-    positions.push(ax, ay, az, bx, by, bz, cx, cy, cz);
-    colors.push(ac, ac, ac, bc, bc, bc, cc, cc, cc);
-    indices.push(vOffset, vOffset + 1, vOffset + 2);
-    vOffset += 3;
-  };
+function blendPixelOver(
+  data: Uint8Array,
+  size: number,
+  px: number,
+  py: number,
+  r: number,
+  g: number,
+  b: number,
+  a: number,
+): void {
+  if (px < 0 || py < 0 || px >= size || py >= size || a <= 0.001) return;
+  const idx = (py * size + px) * 4;
+  const srcA = Math.min(1, a);
+  const dstA = data[idx + 3] / 255;
+  const outA = srcA + dstA * (1 - srcA);
+  if (outA <= 0.001) return;
+  if (dstA <= 0.001) {
+    data[idx] = clampByte(r);
+    data[idx + 1] = clampByte(g);
+    data[idx + 2] = clampByte(b);
+    data[idx + 3] = clampByte(srcA * 255);
+  } else {
+    data[idx] = clampByte((r * srcA + data[idx] * dstA * (1 - srcA)) / outA);
+    data[idx + 1] = clampByte((g * srcA + data[idx + 1] * dstA * (1 - srcA)) / outA);
+    data[idx + 2] = clampByte((b * srcA + data[idx + 2] * dstA * (1 - srcA)) / outA);
+    data[idx + 3] = clampByte(outA * 255);
+  }
+}
 
-  if (theme === 'kyoto') {
-    // 7 radiating arched fern fronds / autumn leaf sprays
-    const frondCount = 7;
-    for (let f = 0; f < frondCount; f++) {
-      const ang = (f / frondCount) * Math.PI * 2 + (f % 2) * 0.22;
-      const nx = Math.cos(ang);
-      const nz = Math.sin(ang);
-      const tx = -nz;
-      const tz = nx;
-      const len = 0.38 + (f % 3) * 0.08;
-      const lift = 0.16 + (f % 2) * 0.09;
-      const halfW = 0.085;
+function paintDot(
+  data: Uint8Array,
+  size: number,
+  cx: number,
+  cy: number,
+  radius: number,
+  r: number,
+  g: number,
+  b: number,
+  alpha = 1,
+): void {
+  const pad = Math.ceil(radius + 1.2);
+  const x0 = Math.max(0, Math.floor(cx - pad));
+  const x1 = Math.min(size - 1, Math.ceil(cx + pad));
+  const y0 = Math.max(0, Math.floor(cy - pad));
+  const y1 = Math.min(size - 1, Math.ceil(cy + pad));
+  for (let py = y0; py <= y1; py++) {
+    for (let px = x0; px <= x1; px++) {
+      const dist = Math.hypot(px - cx, py - cy);
+      if (dist <= radius + 0.85) {
+        const cov = Math.max(0, Math.min(1, radius + 0.65 - dist));
+        blendPixelOver(data, size, px, py, r, g, b, cov * alpha);
+      }
+    }
+  }
+}
 
-      const mx = nx * len * 0.55;
-      const mz = nz * len * 0.55;
-      const tipX = nx * len;
-      const tipZ = nz * len;
+function paintQuadraticBlade(
+  data: Uint8Array,
+  size: number,
+  x0: number,
+  y0: number,
+  cx: number,
+  cy: number,
+  x1: number,
+  y1: number,
+  wBase: number,
+  wTip: number,
+  r0: number,
+  g0: number,
+  b0: number,
+  r1: number,
+  g1: number,
+  b1: number,
+  alpha = 1,
+): void {
+  const approxLen = Math.hypot(cx - x0, cy - y0) + Math.hypot(x1 - cx, y1 - cy);
+  const steps = Math.max(18, Math.ceil(approxLen * 1.6));
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const mt = 1 - t;
+    const px = mt * mt * x0 + 2 * mt * t * cx + t * t * x1;
+    const py = mt * mt * y0 + 2 * mt * t * cy + t * t * y1;
+    const rad = wBase * (1 - t) + wTip * t;
+    const r = r0 + (r1 - r0) * t;
+    const g = g0 + (g1 - g0) * t;
+    const b = b0 + (b1 - b0) * t;
+    paintDot(data, size, px, py, rad, r, g, b, alpha);
+  }
+}
 
-      // Base to mid left/right
-      pushTri(
-        0,
-        0.02,
-        0,
+function paintTinyFlower(
+  data: Uint8Array,
+  size: number,
+  cx: number,
+  cy: number,
+  petalRadius: number,
+  petalCount: number,
+  rot: number,
+  pr: number,
+  pg: number,
+  pb: number,
+  cr: number,
+  cg: number,
+  cb: number,
+  cupHighlight = 0.14,
+): void {
+  for (let p = 0; p < petalCount; p++) {
+    const ang = rot + (p / petalCount) * Math.PI * 2;
+    const ox = Math.cos(ang) * petalRadius * 0.58;
+    const oy = Math.sin(ang) * petalRadius * 0.58;
+    const px = cx + ox;
+    const py = cy + oy;
+    const prOuter = petalRadius * 0.54;
+    paintDot(
+      data,
+      size,
+      px,
+      py,
+      prOuter,
+      pr * (1 + cupHighlight),
+      pg * (1 + cupHighlight),
+      pb * (1 + cupHighlight),
+      1,
+    );
+    paintDot(
+      data,
+      size,
+      cx + ox * 0.55,
+      cy + oy * 0.55,
+      prOuter * 0.72,
+      pr * 0.88,
+      pg * 0.88,
+      pb * 0.88,
+      1,
+    );
+  }
+  paintDot(data, size, cx, cy, Math.max(1.1, petalRadius * 0.3), cr, cg, cb, 1);
+}
+
+function paintFernFrond(
+  data: Uint8Array,
+  size: number,
+  x0: number,
+  y0: number,
+  cx: number,
+  cy: number,
+  x1: number,
+  y1: number,
+  pairs: number,
+  maxPinnaLen: number,
+  rBase: number,
+  gBase: number,
+  bBase: number,
+): void {
+  // Curved rachis (central stem)
+  paintQuadraticBlade(
+    data,
+    size,
+    x0,
+    y0,
+    cx,
+    cy,
+    x1,
+    y1,
+    2.1,
+    0.55,
+    rBase * 0.72,
+    gBase * 0.78,
+    bBase * 0.68,
+    rBase * 1.1,
+    gBase * 1.15,
+    bBase * 0.96,
+    1,
+  );
+  // Pairs of tapered serrated pinnae leaflets
+  for (let i = 1; i <= pairs; i++) {
+    const t = 0.14 + (i / (pairs + 0.6)) * 0.82;
+    const mt = 1 - t;
+    const px = mt * mt * x0 + 2 * mt * t * cx + t * t * x1;
+    const py = mt * mt * y0 + 2 * mt * t * cy + t * t * y1;
+    const tx = 2 * mt * (cx - x0) + 2 * t * (x1 - cx);
+    const ty = 2 * mt * (cy - y0) + 2 * t * (y1 - cy);
+    const tLen = Math.max(1e-4, Math.hypot(tx, ty));
+    const dx = tx / tLen;
+    const dy = ty / tLen;
+    const nx = -dy;
+    const ny = dx;
+
+    const env = Math.sin(Math.min(1, t) * Math.PI) * 0.75 + 0.25 * (1 - t);
+    const len = maxPinnaLen * env;
+    const bright = 0.82 + t * 0.36;
+
+    for (const side of [-1, 1]) {
+      const ex = px + (nx * side * 0.86 + dx * 0.5) * len;
+      const ey = py + (ny * side * 0.86 + dy * 0.5) * len;
+      const mx = (px + ex) * 0.5 + dx * len * 0.12;
+      const my = (py + ey) * 0.5 + dy * len * 0.12;
+      paintQuadraticBlade(
+        data,
+        size,
+        px,
+        py,
+        mx,
+        my,
+        ex,
+        ey,
+        Math.max(1.2, 3.2 * env),
         0.55,
-        mx - tx * halfW,
-        lift,
-        mz - tz * halfW,
-        0.92,
-        mx + tx * halfW,
-        lift,
-        mz + tz * halfW,
-        0.92,
-      );
-      // Mid to drooping tip
-      pushTri(
-        mx - tx * halfW,
-        lift,
-        mz - tz * halfW,
-        0.92,
-        tipX,
-        lift * 0.45,
-        tipZ,
-        1.1,
-        mx + tx * halfW,
-        lift,
-        mz + tz * halfW,
-        0.92,
+        rBase * bright * 0.84,
+        gBase * bright * 0.88,
+        bBase * bright * 0.82,
+        rBase * bright * 1.15,
+        gBase * bright * 1.18,
+        bBase * bright * 1.0,
+        1,
       );
     }
-  } else {
-    // 4 low stemmed wildflower / California poppy cup tufts
-    const blooms = [
-      { ox: 0, oz: 0, h: 0.34, r: 0.11 },
-      { ox: 0.16, oz: 0.11, h: 0.28, r: 0.095 },
-      { ox: -0.15, oz: 0.1, h: 0.31, r: 0.1 },
-      { ox: 0.03, oz: -0.16, h: 0.26, r: 0.09 },
-    ];
-    for (const b of blooms) {
-      // Narrow supporting stem strip (darkened base)
-      pushTri(
-        b.ox - 0.015,
-        0,
-        b.oz,
-        0.48,
-        b.ox + 0.015,
-        0,
-        b.oz,
-        0.48,
-        b.ox,
-        b.h,
-        b.oz,
-        0.72,
-      );
-      // 5-petal cupped blossom ring
-      const petals = 5;
-      for (let p = 0; p < petals; p++) {
-        const a1 = (p / petals) * Math.PI * 2;
-        const a2 = ((p + 0.72) / petals) * Math.PI * 2;
-        pushTri(
-          b.ox,
-          b.h - 0.01,
-          b.oz,
-          0.76,
-          b.ox + Math.cos(a1) * b.r,
-          b.h + 0.045,
-          b.oz + Math.sin(a1) * b.r,
-          1.12,
-          b.ox + Math.cos(a2) * b.r,
-          b.h + 0.045,
-          b.oz + Math.sin(a2) * b.r,
-          1.12,
-        );
+  }
+}
+
+function paintMapleLeaf(
+  data: Uint8Array,
+  size: number,
+  cx: number,
+  cy: number,
+  radius: number,
+  rot: number,
+  r: number,
+  g: number,
+  b: number,
+): void {
+  const lobes = 5;
+  for (let i = 0; i < lobes; i++) {
+    const spread = ((i - 2) / 2) * 1.05;
+    const ang = rot + spread;
+    const lobeLen = i === 2 ? radius * 1.12 : i === 1 || i === 3 ? radius * 0.92 : radius * 0.62;
+    const ex = cx + Math.cos(ang) * lobeLen;
+    const ey = cy + Math.sin(ang) * lobeLen;
+    const mx = cx + Math.cos(ang) * lobeLen * 0.55;
+    const my = cy + Math.sin(ang) * lobeLen * 0.55;
+    paintQuadraticBlade(
+      data,
+      size,
+      cx,
+      cy,
+      mx,
+      my,
+      ex,
+      ey,
+      radius * 0.24,
+      0.7,
+      r * 0.78,
+      g * 0.76,
+      b * 0.74,
+      r * 1.14,
+      g * 1.08,
+      b * 1.02,
+      1,
+    );
+  }
+  paintDot(data, size, cx, cy, radius * 0.26, r * 0.82, g * 0.78, b * 0.75, 1);
+}
+
+function configureBotanicalTexture(data: Uint8Array, size: number): THREE.DataTexture {
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = true;
+  tex.flipY = false;
+  tex.needsUpdate = true;
+  tex.userData.shared = true;
+  return tex;
+}
+
+const grassTextureCache = new Map<ScenicTheme, THREE.DataTexture>();
+const accentTextureCache = new Map<ScenicTheme, THREE.DataTexture>();
+
+/**
+ * Cached zero-DOM 256×256 RGBA botanical texture for alpha-tested grass clump cards.
+ * With `flipY = false`, row `0` is UV `v = 0` (ground root) and row `255` is `v = 1` (tip).
+ * Pre-filled with average foliage RGB at `alpha = 0` to eliminate dark mipmap edge bleeding.
+ */
+export function getRegionalGrassTexture(theme: ScenicTheme): THREE.DataTexture {
+  const cached = grassTextureCache.get(theme);
+  if (cached) return cached;
+
+  const size = 256;
+  const data = new Uint8Array(size * size * 4);
+  const prefill =
+    theme === 'coastal' ? [224, 214, 178] : theme === 'kyoto' ? [198, 218, 186] : [208, 222, 184];
+  for (let i = 0; i < size * size; i++) {
+    data[i * 4] = prefill[0];
+    data[i * 4 + 1] = prefill[1];
+    data[i * 4 + 2] = prefill[2];
+    data[i * 4 + 3] = 0;
+  }
+
+  const rng = makeBotanicalRng(
+    theme === 'alpine' ? 1103 : theme === 'coastal' ? 2207 : 3313,
+  );
+  const bladeCount = theme === 'alpine' ? 38 : theme === 'coastal' ? 32 : 28;
+
+  for (let i = 0; i < bladeCount; i++) {
+    const spread = (i / Math.max(1, bladeCount - 1) - 0.5) * 2;
+    const x0 = size * 0.5 + spread * size * 0.34 + (rng() - 0.5) * 14;
+    const y0 = rng() * 10;
+    const h =
+      theme === 'coastal'
+        ? 118 + rng() * 124
+        : theme === 'kyoto'
+          ? 96 + rng() * 126
+          : 92 + rng() * 138;
+    const sway = spread * (24 + rng() * 44) + (rng() - 0.5) * 28;
+    const x1 = Math.max(8, Math.min(size - 8, x0 + sway));
+    const y1 = Math.min(size - 8, y0 + h);
+    const cx = x0 + sway * 0.36;
+    const cy = y0 + h * 0.56;
+
+    const isStraw = rng() < (theme === 'coastal' ? 0.24 : 0.16);
+    const shade = 0.94 + rng() * 0.12;
+    const r0 = isStraw ? 214 * shade : 192 * shade;
+    const g0 = isStraw ? 204 * shade : 208 * shade;
+    const b0 = isStraw ? 168 * shade : 176 * shade;
+    const r1 = isStraw ? 255 : Math.min(255, 246 * shade);
+    const g1 = isStraw ? 248 : Math.min(255, 252 * shade);
+    const b1 = isStraw ? 212 : Math.min(255, 222 * shade);
+
+    const wBase =
+      theme === 'kyoto' ? 3.2 + rng() * 2.1 : 2.3 + rng() * 1.9;
+    paintQuadraticBlade(data, size, x0, y0, cx, cy, x1, y1, wBase, 0.72, r0, g0, b0, r1, g1, b1, 1);
+
+    // Feathery seed panicles on select tall stalks
+    const wantsSeed =
+      (theme === 'coastal' && i % 4 === 0) || (theme === 'alpine' && i % 8 === 0);
+    if (wantsSeed && h > 155) {
+      for (let s = 0; s < 5; s++) {
+        const st = 0.78 + s * 0.048;
+        const smt = 1 - st;
+        const sx = smt * smt * x0 + 2 * smt * st * cx + st * st * x1;
+        const sy = smt * smt * y0 + 2 * smt * st * cy + st * st * y1;
+        const ox = (s % 2 === 0 ? -1 : 1) * (3 + rng() * 4);
+        paintDot(data, size, sx + ox, sy + 2, 1.5 + rng() * 1.2, 246, 232, 190, 0.92);
       }
     }
   }
 
+  // Fine mossy root shoots for Kyoto sasa grass
+  if (theme === 'kyoto') {
+    for (let i = 0; i < 12; i++) {
+      const x0 = 26 + rng() * (size - 52);
+      const y0 = rng() * 8;
+      const x1 = x0 + (rng() - 0.5) * 32;
+      const y1 = 26 + rng() * 46;
+      paintQuadraticBlade(data, size, x0, y0, (x0 + x1) * 0.5, y1 * 0.55, x1, y1, 2.2, 0.65, 178, 200, 166, 224, 238, 198, 0.95);
+    }
+  }
+
+  const tex = configureBotanicalTexture(data, size);
+  grassTextureCache.set(theme, tex);
+  return tex;
+}
+
+/**
+ * Cached zero-DOM 256×256 RGBA botanical texture for alpha-tested wildflower sprigs
+ * (Alpine & Coastal) and serrated Japanese fern + fallen maple leaf cards (Kyoto).
+ * True-color stems stay green regardless of subtle near-white `instanceColor` variation.
+ */
+export function getRegionalAccentTexture(theme: ScenicTheme): THREE.DataTexture {
+  const cached = accentTextureCache.get(theme);
+  if (cached) return cached;
+
+  const size = 256;
+  const data = new Uint8Array(size * size * 4);
+  const prefill =
+    theme === 'coastal' ? [132, 140, 96] : theme === 'kyoto' ? [68, 114, 68] : [98, 130, 76];
+  for (let i = 0; i < size * size; i++) {
+    data[i * 4] = prefill[0];
+    data[i * 4 + 1] = prefill[1];
+    data[i * 4 + 2] = prefill[2];
+    data[i * 4 + 3] = 0;
+  }
+
+  const rng = makeBotanicalRng(
+    theme === 'alpine' ? 4409 : theme === 'coastal' ? 5501 : 6607,
+  );
+
+  if (theme === 'kyoto') {
+    // 3 overlapping arched serrated Japanese fern fronds
+    paintFernFrond(data, size, 122, 4, 92, 118, 56, 224, 12, 26, 56, 114, 64);
+    paintFernFrond(data, size, 134, 4, 168, 112, 206, 214, 11, 24, 66, 128, 72);
+    paintFernFrond(data, size, 128, 6, 134, 126, 122, 240, 13, 28, 76, 138, 78);
+
+    // 5 small resting fallen crimson/amber maple leaves near the base
+    const mapleColors: ReadonlyArray<readonly [number, number, number]> = [
+      [182, 59, 42],
+      [202, 94, 44],
+      [168, 48, 38],
+      [196, 82, 36],
+      [176, 62, 46],
+    ];
+    for (let m = 0; m < 5; m++) {
+      const mx = 46 + m * 39 + (rng() - 0.5) * 18;
+      const my = 18 + rng() * 54;
+      const col = mapleColors[m % mapleColors.length];
+      paintMapleLeaf(data, size, mx, my, 9 + rng() * 5, rng() * Math.PI * 2, col[0], col[1], col[2]);
+    }
+  } else if (theme === 'alpine') {
+    const tips: Array<{ x: number; y: number }> = [];
+    // 24 fine muted-green alpine stems & clover leaves
+    for (let i = 0; i < 24; i++) {
+      const spread = (i / 23 - 0.5) * 2;
+      const x0 = size * 0.5 + spread * size * 0.3 + (rng() - 0.5) * 12;
+      const y0 = rng() * 8;
+      const h = 84 + rng() * 134;
+      const sway = spread * (20 + rng() * 34) + (rng() - 0.5) * 22;
+      const x1 = Math.max(16, Math.min(size - 16, x0 + sway));
+      const y1 = Math.min(size - 20, y0 + h);
+      const cx = x0 + sway * 0.35;
+      const cy = y0 + h * 0.55;
+      const gVar = 0.88 + rng() * 0.24;
+      paintQuadraticBlade(
+        data,
+        size,
+        x0,
+        y0,
+        cx,
+        cy,
+        x1,
+        y1,
+        2.1 + rng() * 1.1,
+        0.7,
+        78 * gVar,
+        114 * gVar,
+        62 * gVar,
+        112 * gVar,
+        150 * gVar,
+        84 * gVar,
+        1,
+      );
+      if (i % 2 === 0 && h > 95) {
+        // Small clover leaf pair mid-stem
+        const mx = 0.25 * x0 + 0.5 * cx + 0.25 * x1;
+        const my = 0.25 * y0 + 0.5 * cy + 0.25 * y1;
+        paintDot(data, size, mx - 4.5, my + 2, 3.2, 86, 128, 70, 0.96);
+        paintDot(data, size, mx + 4.5, my + 3, 3.0, 94, 134, 74, 0.96);
+      }
+      if (h > 118) {
+        tips.push({ x: x1, y: y1 });
+      }
+    }
+
+    // 12–16 tiny delicate alpine wildflowers (buttercup, edelweiss cream, gentian blue, clover rose)
+    const blooms: ReadonlyArray<{
+      p: readonly [number, number, number];
+      c: readonly [number, number, number];
+      petals: number;
+    }> = [
+      { p: [232, 200, 74], c: [164, 118, 30], petals: 5 },
+      { p: [240, 238, 228], c: [212, 184, 92], petals: 5 },
+      { p: [86, 123, 184], c: [228, 214, 126], petals: 5 },
+      { p: [201, 123, 142], c: [224, 186, 102], petals: 4 },
+    ];
+    const bloomCount = Math.min(15, tips.length);
+    for (let i = 0; i < bloomCount; i++) {
+      const tip = tips[i];
+      const spec = blooms[i % blooms.length];
+      paintTinyFlower(
+        data,
+        size,
+        tip.x,
+        tip.y,
+        3.2 + rng() * 2.8,
+        spec.petals,
+        rng() * Math.PI * 2,
+        spec.p[0],
+        spec.p[1],
+        spec.p[2],
+        spec.c[0],
+        spec.c[1],
+        spec.c[2],
+      );
+    }
+  } else {
+    // Coastal Big Sur: 22 sun-dried sage/straw stems & small coastal scrub leaves
+    const tips: Array<{ x: number; y: number }> = [];
+    for (let i = 0; i < 22; i++) {
+      const spread = (i / 21 - 0.5) * 2;
+      const x0 = size * 0.5 + spread * size * 0.3 + (rng() - 0.5) * 14;
+      const y0 = rng() * 8;
+      const h = 88 + rng() * 134;
+      const sway = spread * (24 + rng() * 34) + (rng() - 0.5) * 24;
+      const x1 = Math.max(18, Math.min(size - 18, x0 + sway));
+      const y1 = Math.min(size - 22, y0 + h);
+      const cx = x0 + sway * 0.38;
+      const cy = y0 + h * 0.55;
+      const isSage = rng() < 0.58;
+      const gVar = 0.9 + rng() * 0.2;
+      paintQuadraticBlade(
+        data,
+        size,
+        x0,
+        y0,
+        cx,
+        cy,
+        x1,
+        y1,
+        2.0 + rng() * 1.1,
+        0.72,
+        (isSage ? 104 : 146) * gVar,
+        (isSage ? 118 : 128) * gVar,
+        (isSage ? 78 : 82) * gVar,
+        (isSage ? 132 : 178) * gVar,
+        (isSage ? 148 : 156) * gVar,
+        (isSage ? 102 : 100) * gVar,
+        1,
+      );
+      if (i % 3 === 0) {
+        const mx = 0.25 * x0 + 0.5 * cx + 0.25 * x1;
+        const my = 0.25 * y0 + 0.5 * cy + 0.25 * y1;
+        paintDot(data, size, mx - 4, my + 2, 2.8, 128, 144, 108, 0.95);
+        paintDot(data, size, mx + 4, my + 1, 2.6, 134, 148, 112, 0.95);
+      }
+      if (h > 128) {
+        tips.push({ x: x1, y: y1 });
+      }
+    }
+
+    // 7–9 small California poppies + 2–3 pale buckwheat cream clusters
+    const poppyCount = Math.min(9, tips.length);
+    for (let i = 0; i < poppyCount; i++) {
+      const tip = tips[i];
+      if (i >= poppyCount - 2) {
+        // Pale coastal buckwheat cream cluster
+        for (let b = 0; b < 4; b++) {
+          paintDot(
+            data,
+            size,
+            tip.x + (rng() - 0.5) * 9,
+            tip.y + (rng() - 0.5) * 6,
+            2.2 + rng() * 1.1,
+            230,
+            220,
+            196,
+            0.96,
+          );
+        }
+      } else {
+        // Cupped California poppy (#de7426 -> golden edge #eba934 + dark center)
+        paintTinyFlower(
+          data,
+          size,
+          tip.x,
+          tip.y,
+          4.2 + rng() * 2.8,
+          4,
+          rng() * Math.PI * 2,
+          228,
+          132,
+          44,
+          72,
+          46,
+          26,
+          0.18,
+        );
+        paintDot(data, size, tip.x, tip.y + 0.5, 2.1, 235, 169, 52, 0.48);
+        paintDot(data, size, tip.x, tip.y, 1.4, 62, 40, 22, 1);
+      }
+    }
+  }
+
+  const tex = configureBotanicalTexture(data, size);
+  accentTextureCache.set(theme, tex);
+  return tex;
+}
+
+/**
+ * Alpha-tested 3-plane crossed botanical grass card geometry (6 triangles total)
+ * with upward-blended vertex normals so turf shades smoothly with the ground
+ * instead of showing hard faceted creases.
+ */
+export function createGrassClumpGeometry(): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+
+  const planeCount = 3;
+  const halfW = 0.34;
+  const height = 0.44;
+
+  for (let p = 0; p < planeCount; p++) {
+    const yaw = (p / planeCount) * Math.PI;
+    const tx = Math.cos(yaw);
+    const tz = Math.sin(yaw);
+    const nx = -tz;
+    const nz = tx;
+    const latOffset = (p - 1) * 0.038;
+    const lean = 0.04;
+
+    const vBase = p * 4;
+    const corners = [
+      { s: -1, y: 0, u: 0, v: 0, shade: 0.7 },
+      { s: 1, y: 0, u: 1, v: 0, shade: 0.7 },
+      { s: -1, y: height, u: 0, v: 1, shade: 1.08 },
+      { s: 1, y: height, u: 1, v: 1, shade: 1.08 },
+    ];
+
+    for (const c of corners) {
+      const topBias = c.v;
+      const ox = nx * latOffset + tx * c.s * halfW + nx * lean * topBias * (p % 2 === 0 ? 1 : -1);
+      const oz = nz * latOffset + tz * c.s * halfW + nz * lean * topBias * (p % 2 === 0 ? 1 : -1);
+      positions.push(ox, c.y, oz);
+      uvs.push(c.u, c.v);
+      colors.push(c.shade, c.shade, c.shade);
+
+      const outLen = Math.max(1e-4, Math.hypot(ox, oz));
+      const odx = ox / outLen;
+      const odz = oz / outLen;
+      const rawNx = 0.18 * odx;
+      const rawNy = 0.82;
+      const rawNz = 0.18 * odz;
+      const nLen = Math.hypot(rawNx, rawNy, rawNz);
+      normals.push(rawNx / nLen, rawNy / nLen, rawNz / nLen);
+    }
+
+    indices.push(vBase, vBase + 1, vBase + 2);
+    indices.push(vBase + 1, vBase + 3, vBase + 2);
+  }
+
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geo.setIndex(indices);
-  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Alpha-tested botanical verge accent geometry (`alpine`/`coastal`: 3 intersecting
+ * 2-segment slightly arching wildflower sprig cards; `kyoto`: 4 radiating low-arching
+ * fern rosette cards) with upward-blended vertex normals and soft root-to-tip AO.
+ */
+export function createVergeAccentGeometry(theme: ScenicTheme): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+  let vBase = 0;
+
+  const pushUpNormal = (ox: number, oz: number, upWeight: number) => {
+    const outWeight = 1 - upWeight;
+    const outLen = Math.max(1e-4, Math.hypot(ox, oz));
+    const rx = outWeight * (ox / outLen);
+    const ry = upWeight;
+    const rz = outWeight * (oz / outLen);
+    const len = Math.hypot(rx, ry, rz);
+    normals.push(rx / len, ry / len, rz / len);
+  };
+
+  if (theme === 'kyoto') {
+    // 4 radiating low-arching fern/foliage rosette cards (~30-36° pitch + slight droop)
+    const frondCount = 4;
+    const halfW = 0.26;
+    const length = 0.42;
+    for (let f = 0; f < frondCount; f++) {
+      const ang = (f / frondCount) * Math.PI * 2 + (f % 2) * 0.24;
+      const dx = Math.cos(ang);
+      const dz = Math.sin(ang);
+      const tx = -dz;
+      const tz = dx;
+      const pitch = 0.56 + (f % 2) * 0.06; // ~32–36°
+      const cosP = Math.cos(pitch);
+      const sinP = Math.sin(pitch);
+
+      const rows = [
+        { r: 0.03, y: 0.015, v: 0, shade: 0.72 },
+        { r: 0.03 + length * 0.52 * cosP, y: 0.015 + length * 0.56 * sinP, v: 0.5, shade: 0.94 },
+        { r: 0.03 + length * cosP, y: 0.015 + length * 0.84 * sinP, v: 1, shade: 1.08 },
+      ];
+      for (const row of rows) {
+        for (const s of [-1, 1]) {
+          const px = dx * row.r + tx * s * halfW;
+          const pz = dz * row.r + tz * s * halfW;
+          positions.push(px, row.y, pz);
+          uvs.push(s < 0 ? 0 : 1, row.v);
+          colors.push(row.shade, row.shade, row.shade);
+          pushUpNormal(px, pz, 0.9);
+        }
+      }
+
+      indices.push(vBase, vBase + 1, vBase + 2);
+      indices.push(vBase + 1, vBase + 3, vBase + 2);
+      indices.push(vBase + 2, vBase + 3, vBase + 4);
+      indices.push(vBase + 3, vBase + 5, vBase + 4);
+      vBase += 6;
+    }
+  } else {
+    // 3 intersecting 2-segment slightly arching wildflower sprig cards
+    const planeCount = 3;
+    const halfW = 0.29;
+    const height = 0.4;
+    for (let p = 0; p < planeCount; p++) {
+      const yaw = (p / planeCount) * Math.PI;
+      const tx = Math.cos(yaw);
+      const tz = Math.sin(yaw);
+      const nx = -tz;
+      const nz = tx;
+      const archSign = p % 2 === 0 ? 1 : -1;
+
+      const rows = [
+        { y: 0, arch: 0, v: 0, shade: 0.72 },
+        { y: height * 0.5, arch: 0.025 * archSign, v: 0.5, shade: 0.94 },
+        { y: height, arch: 0.068 * archSign, v: 1, shade: 1.08 },
+      ];
+      for (const row of rows) {
+        for (const s of [-1, 1]) {
+          const px = tx * s * halfW + nx * row.arch;
+          const pz = tz * s * halfW + nz * row.arch;
+          positions.push(px, row.y, pz);
+          uvs.push(s < 0 ? 0 : 1, row.v);
+          colors.push(row.shade, row.shade, row.shade);
+          pushUpNormal(px, pz, 0.84);
+        }
+      }
+
+      indices.push(vBase, vBase + 1, vBase + 2);
+      indices.push(vBase + 1, vBase + 3, vBase + 2);
+      indices.push(vBase + 2, vBase + 3, vBase + 4);
+      indices.push(vBase + 3, vBase + 5, vBase + 4);
+      vBase += 6;
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
   return geo;
 }
 
@@ -2003,6 +2568,82 @@ function buildFarFloraProxy(
   return proxy;
 }
 
+interface ContactShadowAssets {
+  geo: THREE.BufferGeometry;
+  tex: THREE.DataTexture;
+  matsByOpacity: Map<number, THREE.MeshBasicMaterial>;
+}
+
+let cachedContactShadow: ContactShadowAssets | null = null;
+
+function getContactShadowAssets(): ContactShadowAssets {
+  if (cachedContactShadow) return cachedContactShadow;
+  const size = 64;
+  const data = new Uint8Array(size * size * 4);
+  const half = (size - 1) / 2;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const r = Math.min(1, Math.hypot((x - half) / half, (y - half) / half));
+      const ss = r * r * (3 - 2 * r);
+      const alpha = Math.round(Math.pow(1 - ss, 1.8) * 140);
+      const idx = (y * size + x) * 4;
+      data[idx] = 8;
+      data[idx + 1] = 14;
+      data[idx + 2] = 18;
+      data[idx + 3] = alpha;
+    }
+  }
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  tex.userData.shared = true;
+
+  const geo = new THREE.PlaneGeometry(1, 1);
+  geo.rotateX(-Math.PI / 2);
+  geo.userData.shared = true;
+
+  cachedContactShadow = {
+    geo,
+    tex,
+    matsByOpacity: new Map(),
+  };
+  return cachedContactShadow;
+}
+
+/**
+ * Returns a soft baked ground contact-shadow blob sharing a single radial
+ * `DataTexture` and `PlaneGeometry` so trees and cyclists look grounded even
+ * when real-time shadows are disabled.
+ */
+export function createGroundContactShadow(
+  widthM: number,
+  lengthM: number,
+  opacity = 0.68,
+): THREE.Mesh {
+  const assets = getContactShadowAssets();
+  const key = Math.round(Math.max(0.05, Math.min(1, opacity)) * 100);
+  let mat = assets.matsByOpacity.get(key);
+  if (!mat) {
+    mat = new THREE.MeshBasicMaterial({
+      map: assets.tex,
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+      opacity: key / 100,
+    });
+    mat.userData.shared = true;
+    assets.matsByOpacity.set(key, mat);
+  }
+  const mesh = new THREE.Mesh(assets.geo, mat);
+  mesh.scale.set(widthM, 1, lengthM);
+  mesh.castShadow = false;
+  mesh.receiveShadow = false;
+  mesh.userData.isContactShadow = true;
+  return mesh;
+}
+
 /**
  * Wraps a roadside scenery prop in a camera-distance `THREE.LOD`:
  * - Level 0 (`0 m`): `highDetail` (full `ez-tree` or detailed procedural prop)
@@ -2028,14 +2669,38 @@ export function wrapPropWithLod(
     return lod;
   }
 
-  if (midFallback) {
-    const highBox = new THREE.Box3().setFromObject(highDetail);
-    const midBox = new THREE.Box3().setFromObject(midFallback);
-    if (!highBox.isEmpty() && !midBox.isEmpty()) {
-      const highH = Math.max(0.5, highBox.max.y - highBox.min.y);
-      const midH = Math.max(0.5, midBox.max.y - midBox.min.y);
-      midFallback.scale.multiplyScalar(highH / midH);
+  // Attach soft baked ground contact shadow under tall trees so canopies stay grounded at zero shadow-map cost
+  const highBox = new THREE.Box3().setFromObject(highDetail);
+  if (!highBox.isEmpty()) {
+    const widthM = Math.max(
+      2.2,
+      Math.min(6.8, Math.max(highBox.max.x - highBox.min.x, highBox.max.z - highBox.min.z) * 0.9),
+    );
+    const highShadow = createGroundContactShadow(widthM, widthM, 0.62);
+    highShadow.position.y = 0.08;
+    highDetail.add(highShadow);
+
+    if (midFallback) {
+      const midBox = new THREE.Box3().setFromObject(midFallback);
+      if (!midBox.isEmpty()) {
+        const highH = Math.max(0.5, highBox.max.y - highBox.min.y);
+        const midH = Math.max(0.5, midBox.max.y - midBox.min.y);
+        midFallback.scale.multiplyScalar(highH / midH);
+      }
+      midFallback.traverse((child) => {
+        if (child instanceof THREE.Mesh) {
+          child.castShadow = false;
+          child.receiveShadow = false;
+        }
+      });
+      const midShadow = createGroundContactShadow(widthM, widthM, 0.52);
+      midShadow.position.y = 0.08 / Math.max(0.1, midFallback.scale.y);
+      midFallback.add(midShadow);
+      lod.addLevel(midFallback, nearDistM);
+      lod.addLevel(buildFarFloraProxy(highDetail, species, false), farDistM);
+      return lod;
     }
+  } else if (midFallback) {
     midFallback.traverse((child) => {
       if (child instanceof THREE.Mesh) {
         child.castShadow = false;

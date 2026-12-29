@@ -8,6 +8,7 @@ import type {
   RiderLoadout,
   RouteDefinition,
   ScenicTheme,
+  ShadowSoftness,
 } from '../types/ride';
 import { resolveLoadout } from '../data/garageCatalog';
 import { clamp } from '../utils/math';
@@ -24,12 +25,16 @@ import {
   COASTAL_WATER_Y,
   GRAPHICS_QUALITY_PRESETS,
   LOD_DISTANCE_PRESETS,
+  RIDER_SHADOW_LAYER,
+  SHADOW_SOFTNESS_PRESETS,
+  WORLD_SHADOW_LAYER,
   ROAD_PATTERN_TILES,
   ROAD_TILE_LENGTH_M,
   TERRAIN_COLS_PER_SIDE,
   TERRAIN_LAT_OFFSETS,
   THEME_VISUALS,
   WHEEL_OUTER_RADIUS_M,
+  applyDualCrispRiderShadowShader,
   applyTerrainAntiTilingShader,
   buildArchGantry,
   buildBackgroundTreeProp,
@@ -38,22 +43,27 @@ import {
   buildRoadSurfaceDecal,
   buildRoadsideDelineator,
   buildSceneryProp,
+  buildVolumetricSunRig,
   computeCameraWindowStartM,
   createCameraRigState,
   createConfiguredRenderer,
   createCyclistRig3D,
   createEzTreeTemplateCache,
   createGrassClumpGeometry,
+  createGroundContactShadow,
+  createOutdoorEnvironment,
   createRoadBumpTexture,
   createRoadTexture,
   createSkyDome,
-  createStudioEnvironment,
   createVergeAccentGeometry,
   disposeEzTreeTemplateCache,
   disposeObject3D,
   evaluateRoadsideFloraVisibility,
+  fbm2D,
   getRegionalAccentPalette,
+  getRegionalAccentTexture,
   getRegionalGrassPalette,
+  getRegionalGrassTexture,
   getTerrainDetailTexture,
   getThemeFloraDensityConfig,
   loadCustomGlbRig,
@@ -84,6 +94,7 @@ interface ThreeRoadStageProps {
   cameraMode: CameraViewMode;
   graphicsQuality?: GraphicsQuality;
   lodAggressiveness?: LodAggressiveness;
+  shadowSoftness?: ShadowSoftness;
   customModelUrl: string | null;
   loadout: RiderLoadout;
   isPaused: boolean;
@@ -112,6 +123,7 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
     isDrafting,
     graphicsQuality = 'balanced',
     lodAggressiveness = 'average',
+    shadowSoftness = 'soft',
   } = props;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const tagRef = useRef<HTMLDivElement | null>(null);
@@ -126,18 +138,31 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
 
     const quality = GRAPHICS_QUALITY_PRESETS[graphicsQuality];
     const lodPreset = LOD_DISTANCE_PRESETS[lodAggressiveness];
+    const shadowPreset = SHADOW_SOFTNESS_PRESETS[shadowSoftness];
 
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = createConfiguredRenderer({
         antialias: quality.antialias,
         shadowMapSize: quality.shadowMapSize,
+        shadowEnabled: shadowPreset.enabled,
+        shadowMapType: shadowPreset.shadowMapType,
         maxDpr: quality.maxDpr,
         toneMappingExposure: 1.08,
       });
     } catch {
       setWebglError('WebGL is unavailable in this browser.');
       return;
+    }
+
+    let resolvedShadowRadius = shadowPreset.radius;
+    if (
+      shadowPreset.enabled &&
+      shadowPreset.shadowMapType === THREE.VSMShadowMap &&
+      !renderer.capabilities.isWebGL2
+    ) {
+      renderer.shadowMap.type = THREE.PCFShadowMap;
+      resolvedShadowRadius = shadowPreset.radius * 1.35;
     }
 
     const initW = container.clientWidth || window.innerWidth;
@@ -151,19 +176,23 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
     scene.fog = new THREE.FogExp2(visuals.fogColor, visuals.fogDensity);
     scene.add(createSkyDome(visuals));
 
-    // Subtle PMREM environment map for crisp helmet, lens, carbon & alloy specular highlights
-    const studioEnv = createStudioEnvironment(renderer, 0.05);
-    scene.environment = studioEnv.envMap;
-    scene.environmentIntensity = 0.32;
+    // Theme-matched outdoor sky/ground PMREM environment map for realistic reflections at zero runtime cost
+    const outdoorEnv = createOutdoorEnvironment(renderer, visuals, theme);
+    scene.environment = outdoorEnv.envMap;
+    scene.environmentIntensity = 0.42;
+
+    // Atmospheric sun disc, corona halo, and additive fake volumetric god rays
+    const volumetricSun = buildVolumetricSunRig(theme);
+    scene.add(volumetricSun.root);
 
     const camera = new THREE.PerspectiveCamera(58, initW / initH, 0.2, 460);
 
-    // Lighting rig (hemisphere dialed back to balance IBL + warm golden-hour sun tracking rider)
-    scene.add(new THREE.HemisphereLight(visuals.hemiSky, visuals.hemiGround, 0.72));
+    // Lighting rig (hemisphere dialed up slightly + warm sun for softer natural daylight shadows)
+    scene.add(new THREE.HemisphereLight(visuals.hemiSky, visuals.hemiGround, 0.82));
 
-    const sun = new THREE.DirectionalLight(visuals.sunColor, 2.15);
+    const sun = new THREE.DirectionalLight(visuals.sunColor, 2.05);
     sun.position.set(18, 28, 12);
-    sun.castShadow = true;
+    sun.castShadow = shadowPreset.enabled;
     sun.shadow.mapSize.set(quality.shadowMapSize, quality.shadowMapSize);
     sun.shadow.camera.near = 4;
     sun.shadow.camera.far = 90;
@@ -172,9 +201,56 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
     sun.shadow.camera.right = shadowBound;
     sun.shadow.camera.top = shadowBound;
     sun.shadow.camera.bottom = -shadowBound;
-    sun.shadow.bias = -0.0006;
+    sun.shadow.radius = resolvedShadowRadius;
+    sun.shadow.blurSamples = shadowPreset.blurSamples;
+    sun.shadow.bias = shadowPreset.bias;
+    sun.shadow.normalBias = shadowPreset.normalBias;
+    sun.shadow.intensity = shadowPreset.intensity;
+    sun.shadow.camera.layers.set(WORLD_SHADOW_LAYER);
     scene.add(sun);
     scene.add(sun.target);
+
+    // Shadow-only crisp directional light locked tightly on the main cyclist (zero extra illumination)
+    const riderShadowSun = new THREE.DirectionalLight(0x000000, 0);
+    riderShadowSun.position.set(18, 28, 12);
+    riderShadowSun.castShadow = shadowPreset.enabled;
+    riderShadowSun.shadow.mapSize.set(quality.shadowMapSize, quality.shadowMapSize);
+    const riderShadowBound = 4.2;
+    riderShadowSun.shadow.camera.near = 4;
+    riderShadowSun.shadow.camera.far = 52;
+    riderShadowSun.shadow.camera.left = -riderShadowBound;
+    riderShadowSun.shadow.camera.right = riderShadowBound;
+    riderShadowSun.shadow.camera.top = riderShadowBound;
+    riderShadowSun.shadow.camera.bottom = -riderShadowBound;
+    const isVsmShadow =
+      shadowPreset.enabled && renderer.shadowMap.type === THREE.VSMShadowMap;
+    riderShadowSun.shadow.radius = isVsmShadow ? 0.55 : 1.0;
+    riderShadowSun.shadow.blurSamples = shadowPreset.blurSamples;
+    riderShadowSun.shadow.bias = -0.0003;
+    riderShadowSun.shadow.normalBias = 0.012;
+    riderShadowSun.shadow.intensity = 0.88;
+    riderShadowSun.shadow.camera.layers.set(RIDER_SHADOW_LAYER);
+    scene.add(riderShadowSun);
+    scene.add(riderShadowSun.target);
+
+    const enableLayerRecursive = (obj: THREE.Object3D, layer: number) => {
+      obj.traverse((child) => {
+        child.layers.enable(layer);
+      });
+    };
+
+    const prepareMainRiderShadows = (root: THREE.Object3D) => {
+      enableLayerRecursive(root, RIDER_SHADOW_LAYER);
+      root.traverse((child) => {
+        if (!(child instanceof THREE.Mesh)) return;
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        for (const m of mats) {
+          if (m instanceof THREE.MeshStandardMaterial) {
+            applyDualCrispRiderShadowShader(m);
+          }
+        }
+      });
+    };
 
     // Pre-allocated dynamic road ribbon (-16m .. +245m) with 48 m macro pattern & bump relief
     const roadTex = createRoadTexture(theme);
@@ -202,6 +278,9 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
     );
     roadMesh.receiveShadow = true;
     roadMesh.frustumCulled = false;
+    roadMesh.layers.enable(RIDER_SHADOW_LAYER);
+    roadMesh.layers.enable(WORLD_SHADOW_LAYER);
+    applyDualCrispRiderShadowShader(roadMesh.material as THREE.MeshStandardMaterial);
     scene.add(roadMesh);
 
     // Sculpted multi-column FBM / ridged-noise roadside terrain with cached randomized anti-tiled biome splatting
@@ -252,10 +331,13 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
     if (quality.terrainAntiTile) {
       applyTerrainAntiTilingShader(terrainMat, lodPreset.terrainShaderLod);
     }
+    applyDualCrispRiderShadowShader(terrainMat);
 
     const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
     terrainMesh.receiveShadow = true;
     terrainMesh.frustumCulled = false;
+    terrainMesh.layers.enable(RIDER_SHADOW_LAYER);
+    terrainMesh.layers.enable(WORLD_SHADOW_LAYER);
     scene.add(terrainMesh);
     const terrColorScratch = new THREE.Color();
 
@@ -355,38 +437,58 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
         shader.uniforms.uFadeStart = { value: fadeStartM };
         shader.uniforms.uFadeEnd = { value: fadeEndM };
         shader.vertexShader =
-          `uniform float uWindTime;\nuniform float uFadeStart;\nuniform float uFadeEnd;\n${shader.vertexShader}`.replace(
+          `uniform float uWindTime;\nuniform float uFadeStart;\nuniform float uFadeEnd;\nvarying float vFloraTip;\n${shader.vertexShader}`.replace(
             '#include <begin_vertex>',
             `vec3 transformed = vec3( position );
+vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
 #ifdef USE_INSTANCING
   vec4 instViewPos = modelViewMatrix * instanceMatrix * vec4( 0.0, 0.0, 0.0, 1.0 );
   float instCamDist = length( instViewPos.xyz );
   float distScale = 1.0 - smoothstep( uFadeStart, uFadeEnd, instCamDist );
   float windPhase = instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.29;
-  float tipMask = clamp( position.y * 1.4, 0.0, 1.0 );
-  transformed.x += sin( uWindTime * 2.1 + windPhase ) * 0.075 * tipMask;
+  float tipMask = clamp( position.y * 1.65, 0.0, 1.0 );
+  transformed.x += sin( uWindTime * 2.1 + windPhase ) * 0.068 * tipMask;
   transformed *= distScale;
 #endif`,
           );
+        shader.fragmentShader =
+          `varying float vFloraTip;\n${shader.fragmentShader}`
+            .replace(
+              '#include <normal_fragment_begin>',
+              `#include <normal_fragment_begin>
+#ifndef FLAT_SHADED
+	normal = normalize( vNormal );
+	nonPerturbedNormal = normal;
+#endif`,
+            )
+            .replace(
+              '#include <dithering_fragment>',
+              `gl_FragColor.rgb += diffuseColor.rgb * vec3( 0.14, 0.13, 0.07 ) * vFloraTip;
+#include <dithering_fragment>`,
+            );
       };
     };
 
+    const grassTex = getRegionalGrassTexture(theme);
     const grassGeo = createGrassClumpGeometry();
     const grassMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
+      map: grassTex,
+      alphaTest: 0.42,
       vertexColors: true,
-      roughness: 0.9,
+      roughness: 0.92,
+      metalness: 0.0,
       side: THREE.DoubleSide,
     });
     applyFloraWindShader(
       grassMat,
-      'velovista-flora-wind-lod-v2',
+      'velovista-flora-wind-lod-v4',
       lodPreset.grassFadeStartM,
       lodPreset.grassFadeEndM,
     );
     const grassMesh = new THREE.InstancedMesh(grassGeo, grassMat, grassCount);
     grassMesh.frustumCulled = false;
-    grassMesh.receiveShadow = quality.grassReceiveShadow;
+    grassMesh.receiveShadow = false;
     const grassPalette = getRegionalGrassPalette(theme);
     const tmpColor = new THREE.Color();
     for (let i = 0; i < grassCount; i++) {
@@ -396,16 +498,20 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
     if (grassMesh.instanceColor) grassMesh.instanceColor.needsUpdate = true;
     scene.add(grassMesh);
 
+    const accentTex = getRegionalAccentTexture(theme);
     const accentGeo = createVergeAccentGeometry(theme);
     const accentMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
+      map: accentTex,
+      alphaTest: 0.42,
       vertexColors: true,
-      roughness: 0.82,
+      roughness: 0.92,
+      metalness: 0.0,
       side: THREE.DoubleSide,
     });
     applyFloraWindShader(
       accentMat,
-      'velovista-accent-wind-lod-v2',
+      'velovista-accent-wind-lod-v4',
       lodPreset.grassFadeStartM + 12,
       lodPreset.grassFadeEndM + 18,
     );
@@ -420,6 +526,7 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
     scene.add(accentMesh);
 
     const floraDummy = new THREE.Object3D();
+    floraDummy.rotation.order = 'XZY';
 
     // World-slot-locked roadside delineator posts & road surface decals
     const delinLeftPool: THREE.Group[] = [];
@@ -431,6 +538,8 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
       delinRightPool.push(dr);
       delinGroup.add(dl, dr);
     }
+    enableLayerRecursive(propGroup, WORLD_SHADOW_LAYER);
+    enableLayerRecursive(delinGroup, WORLD_SHADOW_LAYER);
 
     const decalVariants: ReadonlyArray<'chevrons' | 'patch' | 'km-bar'> = [
       'chevrons',
@@ -527,6 +636,9 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
               farDistM,
               midFallback,
             });
+            if (!isBackground) {
+              enableLayerRecursive(nextLod, WORLD_SHADOW_LAYER);
+            }
             nextLod.position.copy(oldLod.position);
             nextLod.rotation.copy(oldLod.rotation);
             nextLod.visible = oldLod.visible;
@@ -552,6 +664,8 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
     if (isOpenRoute) {
       const startTurnArch = buildArchGantry('START · U-TURN', 0x10b981);
       const finishTurnArch = buildArchGantry('FINISH · U-TURN', 0x38bdf8);
+      enableLayerRecursive(startTurnArch, WORLD_SHADOW_LAYER);
+      enableLayerRecursive(finishTurnArch, WORLD_SHADOW_LAYER);
       scene.add(startTurnArch, finishTurnArch);
       archItems.push({ worldDist: 0, mesh: startTurnArch });
       archItems.push({ worldDist: Math.max(1, route.distanceM), mesh: finishTurnArch });
@@ -565,6 +679,8 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
         seg.type === 'kom' ? 'KOM FINISH' : 'SPRINT FINISH',
         0xf8fafc,
       );
+      enableLayerRecursive(startArch, WORLD_SHADOW_LAYER);
+      enableLayerRecursive(endArch, WORLD_SHADOW_LAYER);
       scene.add(startArch, endArch);
       archItems.push({ worldDist: seg.startM, mesh: startArch });
       archItems.push({ worldDist: seg.endM, mesh: endArch });
@@ -604,13 +720,21 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
       if (playerRig.body) playerRig.body.visible = false;
       if (playerRig.apparel) playerRig.apparel.root.visible = false;
     }
+    prepareMainRiderShadows(playerRig.root);
     scene.add(playerRig.root);
+    const playerContactShadow = createGroundContactShadow(
+      1.25,
+      2.35,
+      shadowPreset.enabled ? 0.32 : 0.56,
+    );
+    scene.add(playerContactShadow);
 
     const ghostRig: CyclistRig3D = createCyclistRig3D({ role: 'ghost', ghostStyle });
     let ghostShadowOn = quality.otherRiderShadows;
     if (!ghostShadowOn) {
       setMeshShadowFlags(ghostRig.root, false, false);
     }
+    enableLayerRecursive(ghostRig.root, WORLD_SHADOW_LAYER);
     scene.add(ghostRig.root);
 
     const ambientConfigs = [
@@ -638,7 +762,10 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
         pendingDt: 0,
       };
     });
-    ambientRiders.forEach((a) => scene.add(a.rig.root));
+    ambientRiders.forEach((a) => {
+      enableLayerRecursive(a.rig.root, WORLD_SHADOW_LAYER);
+      scene.add(a.rig.root);
+    });
     let frameCount = 0;
 
     // Hot-swap custom .GLB or Garage loadout safely with unmount & race guard
@@ -665,6 +792,7 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
           style: resolved.style,
           bodyFit: currentLoadout.bodyFit,
         });
+        prepareMainRiderShadows(playerRig.root);
         scene.add(playerRig.root);
         return;
       }
@@ -687,6 +815,7 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
           scene.remove(playerRig.root);
           playerRig.dispose();
           playerRig = loaded;
+          prepareMainRiderShadows(playerRig.root);
           scene.add(playerRig.root);
         })
         .catch((err) => {
@@ -1169,24 +1298,74 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
             isLeft ? worldRoadX - ROAD_HALF_W - lat : worldRoadX + ROAD_HALF_W + lat,
           );
           const offY = sampleTerrainOffsetY(worldX, canonS, lat, canonSide, theme);
+          const slopeEps = 0.65;
+          const offLatP = sampleTerrainOffsetY(
+            toCanonWorldX(
+              isLeft
+                ? worldRoadX - ROAD_HALF_W - (lat + slopeEps)
+                : worldRoadX + ROAD_HALF_W + (lat + slopeEps),
+            ),
+            canonS,
+            lat + slopeEps,
+            canonSide,
+            theme,
+          );
+          const offLatM = sampleTerrainOffsetY(
+            toCanonWorldX(
+              isLeft
+                ? worldRoadX - ROAD_HALF_W - Math.max(0, lat - slopeEps)
+                : worldRoadX + ROAD_HALF_W + Math.max(0, lat - slopeEps),
+            ),
+            canonS,
+            Math.max(0, lat - slopeEps),
+            canonSide,
+            theme,
+          );
+          const offZP = sampleTerrainOffsetY(worldX, canonS + slopeEps, lat, canonSide, theme);
+          const offZM = sampleTerrainOffsetY(worldX, canonS - slopeEps, lat, canonSide, theme);
+          const dYlat = offLatP - offLatM;
+          const dYz = offZP - offZM;
+          const slope = Math.min(1, Math.hypot(dYlat, dYz) / (slopeEps * 2));
+          const meadowNoise = fbm2D(worldX * 0.085, canonS * 0.085, 2);
+          const barePatch =
+            (theme === 'alpine' || theme === 'coastal') && meadowNoise < -0.26;
+          const meadowBoost = 0.82 + Math.max(0, meadowNoise + 0.25) * 0.56;
           const scale =
-            theme === 'coastal' && canonSide === 'left' && offY < -6.5
+            (theme === 'coastal' && canonSide === 'left' && offY < -6.5) ||
+            slope > 0.65 ||
+            barePatch
               ? 0
-              : isShoulderBand
-                ? 0.78 + h1 * 0.55
-                : 1.15 + (h1 - 0.62) * 2.1;
+              : (isShoulderBand ? 0.78 + h1 * 0.48 : 1.0 + (h1 - 0.62) * 1.45) * meadowBoost;
 
+          const dYworldX = isLeft ? -dYlat : dYlat;
+          const tiltZ = Math.atan2(dYworldX, slopeEps * 2) * 0.45;
+          const tiltX = -Math.atan2(dYz, slopeEps * 2) * 0.45;
           floraDummy.position.set(
             rx + (isLeft ? -(ROAD_HALF_W + lat) : ROAD_HALF_W + lat),
-            ry + offY - 0.04,
+            ry + offY - 0.035,
             relZ,
           );
-          floraDummy.rotation.set(0, h2 * Math.PI * 2, 0);
-          floraDummy.scale.set(scale, scale * (0.85 + h2 * 0.45), scale);
+          floraDummy.rotation.set(tiltX, h2 * Math.PI * 2, tiltZ);
+          floraDummy.scale.set(scale, scale * (0.85 + h2 * 0.42), scale);
           floraDummy.updateMatrix();
           grassMesh.setMatrixAt(idx, floraDummy.matrix);
+
+          sampleTerrainColor(offY, slope, lat, worldX, canonS, theme, terrColorScratch);
+          tmpColor
+            .setHex(grassPalette[idx % grassPalette.length])
+            .lerp(terrColorScratch, 0.42)
+            .multiplyScalar(1.22);
+          const lum = tmpColor.r * 0.299 + tmpColor.g * 0.587 + tmpColor.b * 0.114;
+          if (lum > 1e-4 && lum < 0.26) {
+            tmpColor.multiplyScalar(0.26 / lum);
+          }
+          tmpColor.r = Math.min(1.0, tmpColor.r);
+          tmpColor.g = Math.min(1.0, tmpColor.g);
+          tmpColor.b = Math.min(1.0, tmpColor.b);
+          grassMesh.setColorAt(idx, tmpColor);
         }
         grassMesh.instanceMatrix.needsUpdate = true;
+        if (grassMesh.instanceColor) grassMesh.instanceColor.needsUpdate = true;
       }
       grassMesh.position.set(
         grassAnchorX - baseRoadX,
@@ -1221,15 +1400,51 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
             isLeft ? worldRoadX - ROAD_HALF_W - lat : worldRoadX + ROAD_HALF_W + lat,
           );
           const offY = sampleTerrainOffsetY(worldX, canonS, lat, canonSide, theme);
+          const slopeEps = 0.65;
+          const offLatP = sampleTerrainOffsetY(
+            toCanonWorldX(
+              isLeft
+                ? worldRoadX - ROAD_HALF_W - (lat + slopeEps)
+                : worldRoadX + ROAD_HALF_W + (lat + slopeEps),
+            ),
+            canonS,
+            lat + slopeEps,
+            canonSide,
+            theme,
+          );
+          const offLatM = sampleTerrainOffsetY(
+            toCanonWorldX(
+              isLeft
+                ? worldRoadX - ROAD_HALF_W - Math.max(0, lat - slopeEps)
+                : worldRoadX + ROAD_HALF_W + Math.max(0, lat - slopeEps),
+            ),
+            canonS,
+            Math.max(0, lat - slopeEps),
+            canonSide,
+            theme,
+          );
+          const offZP = sampleTerrainOffsetY(worldX, canonS + slopeEps, lat, canonSide, theme);
+          const offZM = sampleTerrainOffsetY(worldX, canonS - slopeEps, lat, canonSide, theme);
+          const dYlat = offLatP - offLatM;
+          const dYz = offZP - offZM;
+          const slope = Math.min(1, Math.hypot(dYlat, dYz) / (slopeEps * 2));
+          const driftNoise = fbm2D(worldX * 0.06 + 13.7, canonS * 0.06 - 8.3, 2);
           const scale =
-            theme === 'coastal' && canonSide === 'left' && offY < -6.5 ? 0 : 0.85 + h2 * 0.65;
+            (theme === 'coastal' && canonSide === 'left' && offY < -6.5) ||
+            slope > 0.62 ||
+            driftNoise < -0.18
+              ? 0
+              : 0.68 + h2 * 0.46;
 
+          const dYworldX = isLeft ? -dYlat : dYlat;
+          const tiltZ = Math.atan2(dYworldX, slopeEps * 2) * 0.4;
+          const tiltX = -Math.atan2(dYz, slopeEps * 2) * 0.4;
           floraDummy.position.set(
             rx + (isLeft ? -(ROAD_HALF_W + lat) : ROAD_HALF_W + lat),
             ry + offY - 0.02,
             relZ,
           );
-          floraDummy.rotation.set(0, h1 * Math.PI * 2, 0);
+          floraDummy.rotation.set(tiltX, h1 * Math.PI * 2, tiltZ);
           floraDummy.scale.setScalar(scale);
           floraDummy.updateMatrix();
           accentMesh.setMatrixAt(idx, floraDummy.matrix);
@@ -1370,6 +1585,7 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
         : clamp(-curveNow * 0.55, -0.22, 0.22);
 
       playerRig.root.visible = p.cameraMode !== 'pov';
+      playerContactShadow.visible = playerRig.root.visible;
       placeRiderOnRoad(
         playerRig.root,
         0,
@@ -1383,6 +1599,12 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
       if (uTurnActive) {
         playerRig.root.rotation.y += uTurnYaw;
       }
+      playerContactShadow.position.set(
+        playerRig.root.position.x,
+        playerRig.root.position.y + 0.015,
+        playerRig.root.position.z,
+      );
+      playerContactShadow.rotation.y = playerRig.root.rotation.y;
       playerRig.update(dt, {
         crankAngle: playerCrank,
         wheelAngle: playerWheel,
@@ -1528,8 +1750,29 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
         }
       }
 
-      sun.position.set(PLAYER_LANE_X + 18, 28, 12);
+      const sSign = visualReversing ? -1 : 1;
+      sun.position.set(
+        PLAYER_LANE_X + sSign * volumetricSun.sunDirection.x * 34,
+        Math.max(14, volumetricSun.sunDirection.y * 42),
+        sSign * volumetricSun.sunDirection.z * 34,
+      );
       sun.target.position.set(PLAYER_LANE_X, 0, 8);
+      const sunDx = sun.position.x - sun.target.position.x;
+      const sunDy = sun.position.y - sun.target.position.y;
+      const sunDz = sun.position.z - sun.target.position.z;
+      const sunLen = Math.max(1e-4, Math.hypot(sunDx, sunDy, sunDz));
+      const riderTargetX = playerRig.root.position.x;
+      const riderTargetY = playerRig.root.position.y + 0.5;
+      const riderTargetZ = playerRig.root.position.z;
+      riderShadowSun.target.position.set(riderTargetX, riderTargetY, riderTargetZ);
+      riderShadowSun.position.set(
+        riderTargetX + (sunDx / sunLen) * 24,
+        riderTargetY + (sunDy / sunLen) * 24,
+        riderTargetZ + (sunDz / sunLen) * 24,
+      );
+      volumetricSun.root.position.set(0, 0, 0);
+      volumetricSun.root.rotation.y = visualReversing ? Math.PI : 0;
+      volumetricSun.update(elapsed);
       mountainHorizon.position.set(0, 0, 0);
       mountainHorizon.rotation.y = visualReversing ? Math.PI : 0;
       if (coastalOcean) {
@@ -1587,10 +1830,10 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
       ambientRiders.forEach((a) => a.rig.dispose());
       disposeObject3D(scene);
       disposeEzTreeTemplateCache(ezTreeCache);
-      studioEnv.dispose();
+      outdoorEnv.dispose();
       teardownRenderer(renderer);
     };
-  }, [route, theme, ghostStyle, graphicsQuality, lodAggressiveness]);
+  }, [route, theme, ghostStyle, graphicsQuality, lodAggressiveness, shadowSoftness]);
 
   return (
     <div className="three-stage-wrap">

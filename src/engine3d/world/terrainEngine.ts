@@ -157,6 +157,21 @@ const C_TMP_B = new THREE.Color();
 const C_TMP_C = new THREE.Color();
 const C_TMP_D = new THREE.Color();
 
+function applyBakedTerrainLighting(
+  out: THREE.Color,
+  n: number,
+  slope: number,
+  offsetY: number,
+): void {
+  // Zero-runtime-cost baked crevice ambient occlusion + subtle warm ridge bounce
+  const ao = 0.88 + 0.12 * smoothstep(0.15, 0.75, n * (1 - slope * 0.35));
+  out.multiplyScalar(ao);
+  if (offsetY > 6) {
+    C_TMP_D.setHex(0xfff3dc);
+    out.lerp(C_TMP_D, smoothstep(6, 36, offsetY) * 0.08);
+  }
+}
+
 /**
  * Deterministic biome color splatting based on road shoulder proximity, local
  * terrain slope, relative altitude, and multi-scale FBM micro-variation.
@@ -198,6 +213,7 @@ export function sampleTerrainColor(
     const snowSlope = 1 - smoothstep(0.55, 0.82, slope);
     C_TMP_D.setHex(0xe6eff6);
     out.lerp(C_TMP_D, snowAlt * snowSlope);
+    applyBakedTerrainLighting(out, n, slope, offsetY);
     return;
   }
 
@@ -226,6 +242,7 @@ export function sampleTerrainColor(
     const wetFactor = 1 - smoothstep(-13.0, -8.5, offsetY);
     C_TMP_D.setHex(0x2f3136);
     out.lerp(C_TMP_D, wetFactor * 0.85);
+    applyBakedTerrainLighting(out, n, slope, offsetY);
     return;
   }
 
@@ -245,6 +262,7 @@ export function sampleTerrainColor(
   C_TMP_D.setHex(0x5b6762);
   C_TMP_C.lerp(C_TMP_D, n * 0.65 + n2 * 0.35);
   out.lerp(C_TMP_C, rockFactor);
+  applyBakedTerrainLighting(out, n, slope, offsetY);
 }
 
 // ---------------------------------------------------------------------------

@@ -386,6 +386,7 @@ export default function App() {
         cameraMode={viewport.cameraMode}
         graphicsQuality={persisted.settings.graphicsQuality ?? 'balanced'}
         lodAggressiveness={persisted.settings.lodAggressiveness ?? 'average'}
+        shadowSoftness={persisted.settings.shadowSoftness ?? 'soft'}
         customModelUrl={media.customModel?.url ?? null}
         loadout={persisted.loadout}
         isPaused={sim.isPaused}

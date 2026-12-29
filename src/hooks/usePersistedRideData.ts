@@ -31,6 +31,7 @@ export const DEFAULT_SETTINGS: RiderSettings = {
   unitSystem: 'metric',
   graphicsQuality: 'balanced',
   lodAggressiveness: 'average',
+  shadowSoftness: 'soft',
 };
 
 function loadJson<T>(key: string, fallback: T): T {

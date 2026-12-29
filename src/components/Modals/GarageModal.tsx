@@ -177,6 +177,9 @@ export function GarageModal({
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(1024, 1024);
     keyLight.shadow.bias = -0.0005;
+    keyLight.shadow.radius = 3.5;
+    keyLight.shadow.normalBias = 0.015;
+    keyLight.shadow.intensity = 0.72;
     keyLight.shadow.camera.near = 1;
     keyLight.shadow.camera.far = 16;
     keyLight.shadow.camera.left = -1.6;

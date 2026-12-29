@@ -80,6 +80,8 @@ export type GraphicsQuality = 'eco' | 'balanced' | 'ultra';
 
 export type LodAggressiveness = 'off' | 'mild' | 'average' | 'aggressive';
 
+export type ShadowSoftness = 'off' | 'crisp' | 'soft' | 'ultra-soft';
+
 export interface RidePauseInterval {
   pausedAtMs: number;
   resumedAtMs: number;
@@ -250,6 +252,7 @@ export interface RiderSettings {
   unitSystem?: UnitSystem;
   graphicsQuality?: GraphicsQuality;
   lodAggressiveness?: LodAggressiveness;
+  shadowSoftness?: ShadowSoftness;
   stravaAutoUpload?: boolean;
   stravaClientId?: string;
   stravaProxyUrl?: string;

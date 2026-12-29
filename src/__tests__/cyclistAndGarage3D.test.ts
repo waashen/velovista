@@ -6,18 +6,24 @@ import {
   GRAPHICS_QUALITY_PRESETS,
   LOD_DISTANCE_PRESETS,
   REGIONAL_FLORA_SPECIES,
+  RIDER_SHADOW_LAYER,
   ROAD_PATTERN_TILES,
   ROAD_TILE_LENGTH_M,
+  SHADOW_SOFTNESS_PRESETS,
+  WORLD_SHADOW_LAYER,
   WHEEL_OUTER_RADIUS_M,
+  applyDualCrispRiderShadowShader,
   buildCoastalOceanMesh,
   buildMountainHorizon,
   buildRoadSurfaceDecal,
   buildRoadsideDelineator,
   buildSceneryProp,
+  buildVolumetricSunRig,
   computeCameraWindowStartM,
   createCyclistRig3D,
   createEzTreeTemplateCache,
   createGrassClumpGeometry,
+  createGroundContactShadow,
   createRoadBumpTexture,
   createRoadTexture,
   createTerrainDetailTexture,
@@ -26,7 +32,9 @@ import {
   disposeObject3D,
   evaluateRoadsideFloraVisibility,
   getRegionalAccentPalette,
+  getRegionalAccentTexture,
   getRegionalGrassPalette,
+  getRegionalGrassTexture,
   getTerrainDetailTexture,
   getThemeFloraDensityConfig,
   sampleTerrainColor,
@@ -1079,22 +1087,59 @@ describe('3D cyclist engine, kinematics & disposal', () => {
 
       const accentGeo = createVergeAccentGeometry(theme);
       const aPos = accentGeo.getAttribute('position');
+      const aUv = accentGeo.getAttribute('uv');
+      const aNorm = accentGeo.getAttribute('normal');
       const aCol = accentGeo.getAttribute('color');
       expect(aPos.count).toBeGreaterThan(0);
+      expect(aUv.count).toBe(aPos.count);
+      expect(aNorm.count).toBe(aPos.count);
       expect(aCol.count).toBe(aPos.count);
+      let aNormYSum = 0;
+      for (let i = 0; i < aNorm.count; i++) aNormYSum += aNorm.getY(i);
+      expect(aNormYSum / aNorm.count).toBeGreaterThan(0.5);
       accentGeo.dispose();
+
+      // Alpha-tested botanical DataTextures: 256×256 RGBA, shared, opaque + transparent pixels, non-black bleed prefill
+      for (const tex of [getRegionalGrassTexture(theme), getRegionalAccentTexture(theme)]) {
+        expect(tex).toBeInstanceOf(THREE.DataTexture);
+        expect(tex.userData.shared).toBe(true);
+        expect(tex.image.width).toBe(256);
+        expect(tex.image.height).toBe(256);
+        const raw = tex.image.data as Uint8Array;
+        let opaqueCount = 0;
+        let transparentCount = 0;
+        let transparentRgbSum = 0;
+        for (let p = 0; p < 256 * 256; p++) {
+          const a = raw[p * 4 + 3];
+          if (a > 128) opaqueCount++;
+          if (a === 0) {
+            transparentCount++;
+            transparentRgbSum += raw[p * 4] + raw[p * 4 + 1] + raw[p * 4 + 2];
+          }
+        }
+        expect(opaqueCount).toBeGreaterThan(1000);
+        expect(transparentCount).toBeGreaterThan(1000);
+        expect(transparentRgbSum / transparentCount).toBeGreaterThan(120);
+      }
     }
 
     const grassGeo = createGrassClumpGeometry();
     const gPos = grassGeo.getAttribute('position');
+    const gUv = grassGeo.getAttribute('uv');
+    const gNorm = grassGeo.getAttribute('normal');
     const gCol = grassGeo.getAttribute('color');
     expect(gPos.count).toBeGreaterThan(0);
+    expect(gUv.count).toBe(gPos.count);
+    expect(gNorm.count).toBe(gPos.count);
     expect(gCol.count).toBe(gPos.count);
+    let gNormYSum = 0;
     for (let i = 0; i < gPos.count; i++) {
       expect(Number.isFinite(gPos.getX(i))).toBe(true);
       expect(Number.isFinite(gPos.getY(i))).toBe(true);
       expect(Number.isFinite(gPos.getZ(i))).toBe(true);
+      gNormYSum += gNorm.getY(i);
     }
+    expect(gNormYSum / gNorm.count).toBeGreaterThan(0.5);
     grassGeo.dispose();
   });
 
@@ -1397,6 +1442,73 @@ describe('3D cyclist engine, kinematics & disposal', () => {
     expect(LOD_DISTANCE_PRESETS.average.grassFadeEndM).toBeLessThan(
       LOD_DISTANCE_PRESETS.mild.grassFadeEndM,
     );
+
+    // Shadow softness presets cover all 4 modes with strictly increasing penumbra radius
+    expect(SHADOW_SOFTNESS_PRESETS.off.enabled).toBe(false);
+    expect(SHADOW_SOFTNESS_PRESETS.crisp.enabled).toBe(true);
+    expect(SHADOW_SOFTNESS_PRESETS.soft.enabled).toBe(true);
+    expect(SHADOW_SOFTNESS_PRESETS['ultra-soft'].enabled).toBe(true);
+    expect(SHADOW_SOFTNESS_PRESETS.crisp.radius).toBeLessThan(
+      SHADOW_SOFTNESS_PRESETS.soft.radius,
+    );
+    expect(SHADOW_SOFTNESS_PRESETS.soft.radius).toBeLessThan(
+      SHADOW_SOFTNESS_PRESETS['ultra-soft'].radius,
+    );
+    expect(SHADOW_SOFTNESS_PRESETS.soft.intensity).toBeLessThan(
+      SHADOW_SOFTNESS_PRESETS.crisp.intensity,
+    );
+
+    // Dual-layer crisp main-rider shadow isolation & idempotent shader chaining
+    expect(RIDER_SHADOW_LAYER).toBeGreaterThanOrEqual(1);
+    expect(WORLD_SHADOW_LAYER).toBeGreaterThanOrEqual(1);
+    expect(RIDER_SHADOW_LAYER).not.toBe(WORLD_SHADOW_LAYER);
+
+    const testMat = new THREE.MeshStandardMaterial();
+    let prevCompiled = false;
+    testMat.customProgramCacheKey = () => 'existing-key';
+    testMat.onBeforeCompile = () => {
+      prevCompiled = true;
+    };
+    applyDualCrispRiderShadowShader(testMat);
+    const cacheKey = testMat.customProgramCacheKey();
+    expect(cacheKey).toContain('existing-key');
+    expect(cacheKey).toContain('vv-dual-crisp-rider-shadow-v2');
+    const mockShader = {
+      fragmentShader: 'void main() { #include <lights_fragment_begin> }',
+      vertexShader: '',
+      uniforms: {},
+    } as unknown as THREE.WebGLProgramParametersWithUniforms;
+    testMat.onBeforeCompile(mockShader, {} as THREE.WebGLRenderer);
+    expect(prevCompiled).toBe(true);
+    expect(mockShader.fragmentShader).toContain('directionalShadowMap[ 1 ]');
+    expect(mockShader.fragmentShader).toContain('min( vvWorldShadow, vvRiderShadow )');
+
+    // Verify block scoping + preprocessor guard prevent GLSL redefinition across unrolled loop iterations
+    const unrollRe =
+      /#pragma unroll_loop_start\s+for\s*\(\s*int\s+i\s*=\s*(\d+)\s*;\s*i\s*<\s*(\d+)\s*;\s*i\s*\+\+\s*\)\s*{([\s\S]+?)}\s+#pragma unroll_loop_end/g;
+    const unrolled = mockShader.fragmentShader
+      .replace(/NUM_DIR_LIGHTS/g, '2')
+      .replace(unrollRe, (_m, start, end, body) => {
+        let out = '';
+        for (let i = parseInt(start, 10); i < parseInt(end, 10); i++) {
+          out += body
+            .replace(/\[\s*i\s*\]/g, `[ ${i} ]`)
+            .replace(/UNROLLED_LOOP_INDEX/g, String(i));
+        }
+        return out;
+      });
+    expect(unrolled).toContain('#if ( 0 == 0 ) && ( NUM_DIR_LIGHT_SHADOWS > 1 )');
+    expect(unrolled).toContain('#if ( 1 == 0 ) && ( NUM_DIR_LIGHT_SHADOWS > 1 )');
+    const blockScopedMatches = unrolled.match(/\{\s*float vvWorldShadow\b/g) ?? [];
+    expect(blockScopedMatches.length).toBe(
+      (unrolled.match(/float vvWorldShadow\b/g) ?? []).length,
+    );
+    expect(blockScopedMatches.length).toBe(2);
+
+    // Calling twice must be idempotent (no duplicate key suffix)
+    applyDualCrispRiderShadowShader(testMat);
+    expect(testMat.customProgramCacheKey()).toBe(cacheKey);
+    testMat.dispose();
     expect(LOD_DISTANCE_PRESETS.mild.grassFadeEndM).toBeLessThan(
       LOD_DISTANCE_PRESETS.off.grassFadeEndM,
     );
@@ -1483,5 +1595,46 @@ describe('3D cyclist engine, kinematics & disposal', () => {
     disposeObject3D(lod);
     expect(disposeSpy).not.toHaveBeenCalled();
     disposeSpy.mockRestore();
+
+    // Tall tree LOD 0 includes a soft baked ground contact shadow
+    let foundContactShadow = false;
+    highDetail.traverse((child) => {
+      if (child.userData?.isContactShadow) foundContactShadow = true;
+    });
+    expect(foundContactShadow).toBe(true);
+  });
+
+  it('builds additive volumetric sun rigs and shared baked ground contact shadows', () => {
+    for (const theme of ['alpine', 'coastal', 'kyoto'] as const) {
+      const rig = buildVolumetricSunRig(theme);
+      expect(rig.sunDirection.length()).toBeCloseTo(1, 5);
+      let spriteCount = 0;
+      let rayMeshCount = 0;
+      rig.root.traverse((obj) => {
+        if (obj instanceof THREE.Sprite) {
+          spriteCount += 1;
+          expect(obj.material.blending).toBe(THREE.AdditiveBlending);
+          expect(obj.material.depthWrite).toBe(false);
+        } else if (obj instanceof THREE.Mesh) {
+          rayMeshCount += 1;
+          const mat = obj.material as THREE.MeshBasicMaterial;
+          expect(mat.blending).toBe(THREE.AdditiveBlending);
+          expect(mat.depthWrite).toBe(false);
+        }
+      });
+      expect(spriteCount).toBe(2);
+      expect(rayMeshCount).toBeGreaterThanOrEqual(10);
+      rig.update(1.5);
+      disposeObject3D(rig.root);
+    }
+
+    const shadow = createGroundContactShadow(1.25, 2.35, 0.56);
+    expect(shadow.castShadow).toBe(false);
+    expect(shadow.receiveShadow).toBe(false);
+    expect(shadow.geometry.userData.shared).toBe(true);
+    const sMat = shadow.material as THREE.MeshBasicMaterial;
+    expect(sMat.depthWrite).toBe(false);
+    expect(sMat.userData.shared).toBe(true);
+    expect(sMat.map?.userData.shared).toBe(true);
   });
 });

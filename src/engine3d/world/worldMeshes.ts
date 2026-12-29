@@ -497,12 +497,15 @@ export function createSkyDome(t: ThemeVisuals): THREE.Mesh {
 export {
   buildSceneryProp,
   buildBackgroundTreeProp,
+  createGroundContactShadow,
   wrapPropWithLod,
   REGIONAL_FLORA_SPECIES,
   createGrassClumpGeometry,
   getRegionalGrassPalette,
+  getRegionalGrassTexture,
   createVergeAccentGeometry,
   getRegionalAccentPalette,
+  getRegionalAccentTexture,
   getThemeFloraDensityConfig,
   evaluateRoadsideFloraVisibility,
   type FloraLodOptions,
@@ -519,6 +522,7 @@ export {
   TERRAIN_LAT_OFFSETS,
   TERRAIN_COLS_PER_SIDE,
   COASTAL_WATER_Y,
+  fbm2D,
   sampleTerrainOffsetY,
   sampleTerrainColor,
   createTerrainDetailTexture,
@@ -576,4 +580,173 @@ export function buildArchGantry(label: string, colorHex: number): THREE.Group {
   banner.position.set(0, 5.85, 0);
   g.add(banner);
   return g;
+}
+
+export interface VolumetricSunRig {
+  root: THREE.Group;
+  sunDirection: THREE.Vector3;
+  update: (elapsedSec: number) => void;
+}
+
+/**
+ * Builds a zero-DOM atmospheric sun disc, soft corona halo, and additive-blended
+ * fake volumetric god-ray shafts tuned per scenic world.
+ */
+export function buildVolumetricSunRig(theme: ScenicTheme): VolumetricSunRig {
+  const root = new THREE.Group();
+  root.name = 'volumetricSunRig';
+
+  const cfg =
+    theme === 'coastal'
+      ? {
+          dir: new THREE.Vector3(-0.74, 0.22, 0.63).normalize(),
+          coreHex: 0xffe5ad,
+          haloHex: 0xff8c4c,
+          rayHex: 0xffb878,
+          rayOpacity: 0.125,
+          rayCount: 5,
+          rayWidth: 16,
+          rayLen: 105,
+        }
+      : theme === 'kyoto'
+        ? {
+            dir: new THREE.Vector3(0.5, 0.56, 0.66).normalize(),
+            coreHex: 0xfff5d8,
+            haloHex: 0xe8e0bd,
+            rayHex: 0xf5efc8,
+            rayOpacity: 0.105,
+            rayCount: 6,
+            rayWidth: 8.5,
+            rayLen: 88,
+          }
+        : {
+            dir: new THREE.Vector3(0.52, 0.62, 0.59).normalize(),
+            coreHex: 0xfff8e6,
+            haloHex: 0xffd9a0,
+            rayHex: 0xfff2d6,
+            rayOpacity: 0.085,
+            rayCount: 5,
+            rayWidth: 11,
+            rayLen: 92,
+          };
+
+  // 1. Radial soft glow DataTexture for sun core & atmospheric corona
+  const glowSize = 64;
+  const glowData = new Uint8Array(glowSize * glowSize * 4);
+  const gHalf = (glowSize - 1) / 2;
+  for (let y = 0; y < glowSize; y++) {
+    for (let x = 0; x < glowSize; x++) {
+      const r = Math.min(1, Math.hypot((x - gHalf) / gHalf, (y - gHalf) / gHalf));
+      const a = Math.round(Math.pow(1 - r, 2.4) * 255);
+      const idx = (y * glowSize + x) * 4;
+      glowData[idx] = 255;
+      glowData[idx + 1] = 255;
+      glowData[idx + 2] = 255;
+      glowData[idx + 3] = a;
+    }
+  }
+  const glowTex = new THREE.DataTexture(glowData, glowSize, glowSize, THREE.RGBAFormat);
+  glowTex.colorSpace = THREE.SRGBColorSpace;
+  glowTex.needsUpdate = true;
+
+  const coreSprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: glowTex,
+      color: cfg.coreHex,
+      transparent: true,
+      opacity: 0.96,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    }),
+  );
+  coreSprite.position.copy(cfg.dir).multiplyScalar(290);
+  coreSprite.scale.set(34, 34, 1);
+  root.add(coreSprite);
+
+  const haloSprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: glowTex,
+      color: cfg.haloHex,
+      transparent: true,
+      opacity: 0.52,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    }),
+  );
+  haloSprite.position.copy(cfg.dir).multiplyScalar(292);
+  haloSprite.scale.set(128, 128, 1);
+  root.add(haloSprite);
+
+  // 2. Soft streaked beam DataTexture for additive volumetric light shafts
+  const bw = 64;
+  const bh = 128;
+  const beamData = new Uint8Array(bw * bh * 4);
+  for (let y = 0; y < bh; y++) {
+    const v = y / (bh - 1);
+    const vFade = Math.sin(v * Math.PI) * (0.45 + 0.55 * v);
+    for (let x = 0; x < bw; x++) {
+      const u = x / (bw - 1);
+      const cx = (u - 0.5) * 2;
+      const hBell = Math.exp(-cx * cx * 3.8);
+      const striation = 0.78 + 0.22 * Math.sin(u * Math.PI * 10 + v * 0.6);
+      const a = Math.round(Math.max(0, Math.min(1, hBell * vFade * striation)) * 255);
+      const idx = (y * bw + x) * 4;
+      beamData[idx] = 255;
+      beamData[idx + 1] = 255;
+      beamData[idx + 2] = 255;
+      beamData[idx + 3] = a;
+    }
+  }
+  const beamTex = new THREE.DataTexture(beamData, bw, bh, THREE.RGBAFormat);
+  beamTex.colorSpace = THREE.SRGBColorSpace;
+  beamTex.needsUpdate = true;
+
+  const upVec = new THREE.Vector3(0, 1, 0);
+  const rayQuat = new THREE.Quaternion().setFromUnitVectors(upVec, cfg.dir);
+  const rayMats: THREE.MeshBasicMaterial[] = [];
+
+  for (let i = 0; i < cfg.rayCount; i++) {
+    const t = cfg.rayCount > 1 ? i / (cfg.rayCount - 1) : 0.5;
+    const zDist = 26 + t * 106;
+    const xSide =
+      theme === 'coastal'
+        ? -24 - (i % 3) * 14
+        : (i % 2 === 0 ? 1 : -1) * (8 + (i % 3) * 6);
+    const yBase = theme === 'coastal' ? 8 + (i % 2) * 8 : 20 + (i % 3) * 5;
+
+    const rayMat = new THREE.MeshBasicMaterial({
+      map: beamTex,
+      color: cfg.rayHex,
+      transparent: true,
+      opacity: cfg.rayOpacity,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      fog: false,
+    });
+    rayMats.push(rayMat);
+
+    const rayGeo = new THREE.PlaneGeometry(cfg.rayWidth * (0.85 + (i % 3) * 0.2), cfg.rayLen);
+    const shaftGroup = new THREE.Group();
+    shaftGroup.position.set(xSide, yBase, zDist);
+    shaftGroup.quaternion.copy(rayQuat);
+
+    const p1 = new THREE.Mesh(rayGeo, rayMat);
+    const p2 = new THREE.Mesh(rayGeo, rayMat);
+    p2.rotation.y = Math.PI / 2;
+    shaftGroup.add(p1, p2);
+    root.add(shaftGroup);
+  }
+
+  return {
+    root,
+    sunDirection: cfg.dir,
+    update(elapsedSec: number) {
+      for (let i = 0; i < rayMats.length; i++) {
+        rayMats[i].opacity = cfg.rayOpacity * (0.84 + 0.16 * Math.sin(elapsedSec * 0.45 + i * 1.3));
+      }
+    },
+  };
 }

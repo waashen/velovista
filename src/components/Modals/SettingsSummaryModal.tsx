@@ -22,6 +22,7 @@ import type {
   RideVideoClip,
   RiderSettings,
   RouteDefinition,
+  ShadowSoftness,
   UnitSystem,
 } from '../../types/ride';
 import type { SettingsModalTab } from '../../types/ui';
@@ -831,6 +832,48 @@ export function SettingsSummaryModal({
                 return (
                   <p className="muted-tip" style={{ marginTop: 4, fontSize: 11.5 }}>
                     {lodDescriptions[lKey]}
+                  </p>
+                );
+              })()}
+            </div>
+
+            <div className="slider-row">
+              <div className="slider-labels">
+                <span>Shadows</span>
+                <div className="mini-pill-group">
+                  {(
+                    [
+                      ['off', 'Off'],
+                      ['crisp', 'Crisp'],
+                      ['soft', 'Soft'],
+                      ['ultra-soft', 'Ultra Soft'],
+                    ] as ReadonlyArray<readonly [ShadowSoftness, string]>
+                  ).map(([val, label]) => {
+                    const active = (settings.shadowSoftness ?? 'soft') === val;
+                    return (
+                      <button
+                        key={val}
+                        type="button"
+                        className={`mini-pill ${active ? 'active' : ''}`}
+                        onClick={() => onUpdateSettings({ ...settings, shadowSoftness: val })}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              {(() => {
+                const sKey: ShadowSoftness = settings.shadowSoftness ?? 'soft';
+                const shadowDescriptions: Record<ShadowSoftness, string> = {
+                  off: 'Off: All real-time shadows disabled · baked ground contact shadows only (best FPS)',
+                  crisp: 'Crisp: Crisp shadows for both main cyclist and world scenery',
+                  soft: 'Soft: Crisp main cyclist shadow · soft diffused world shadows (recommended)',
+                  'ultra-soft': 'Ultra Soft: Crisp main cyclist shadow · wide silky-soft world shadows',
+                };
+                return (
+                  <p className="muted-tip" style={{ marginTop: 4, fontSize: 11.5 }}>
+                    {shadowDescriptions[sKey]}
                   </p>
                 );
               })()}

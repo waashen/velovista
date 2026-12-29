@@ -6,6 +6,7 @@ import type {
   LodAggressiveness,
   RiderLoadout,
   RouteDefinition,
+  ShadowSoftness,
   VideoSourceConfig,
 } from '../types/ride';
 import { quantizeYouTubeRate } from '../services/videoSync';
@@ -63,6 +64,7 @@ interface VideoStageProps {
   cameraMode: CameraViewMode;
   graphicsQuality?: GraphicsQuality;
   lodAggressiveness?: LodAggressiveness;
+  shadowSoftness?: ShadowSoftness;
   customModelUrl: string | null;
   loadout: RiderLoadout;
   isPaused: boolean;
@@ -93,6 +95,7 @@ export function VideoStage({
   cameraMode,
   graphicsQuality,
   lodAggressiveness,
+  shadowSoftness,
   customModelUrl,
   loadout,
   isPaused,
@@ -393,6 +396,7 @@ export function VideoStage({
             cameraMode={cameraMode}
             graphicsQuality={graphicsQuality}
             lodAggressiveness={lodAggressiveness}
+            shadowSoftness={shadowSoftness}
             customModelUrl={customModelUrl}
             loadout={loadout}
             isPaused={isPaused}

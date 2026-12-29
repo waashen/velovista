@@ -2,12 +2,18 @@ export { disposeObject3D } from './core/disposeObject3D';
 export {
   GRAPHICS_QUALITY_PRESETS,
   LOD_DISTANCE_PRESETS,
+  RIDER_SHADOW_LAYER,
+  SHADOW_SOFTNESS_PRESETS,
+  WORLD_SHADOW_LAYER,
+  applyDualCrispRiderShadowShader,
   createConfiguredRenderer,
+  createOutdoorEnvironment,
   createStudioEnvironment,
   teardownRenderer,
   type ConfiguredRendererOptions,
   type GraphicsQualityPreset,
   type LodDistancePreset,
+  type ShadowSoftnessPreset,
 } from './core/webGlUtils';
 
 export { solveLegIK, solveArmIK } from './kinematics/ikSolver';
@@ -119,6 +125,7 @@ export {
   createSkyDome,
   buildSceneryProp,
   buildBackgroundTreeProp,
+  createGroundContactShadow,
   wrapPropWithLod,
   getThemeFloraDensityConfig,
   evaluateRoadsideFloraVisibility,
@@ -127,8 +134,11 @@ export {
   disposeEzTreeTemplateCache,
   createGrassClumpGeometry,
   getRegionalGrassPalette,
+  getRegionalGrassTexture,
   createVergeAccentGeometry,
   getRegionalAccentPalette,
+  getRegionalAccentTexture,
+  fbm2D,
   sampleTerrainOffsetY,
   sampleTerrainColor,
   createTerrainDetailTexture,
@@ -139,10 +149,12 @@ export {
   buildRoadsideDelineator,
   buildRoadSurfaceDecal,
   buildArchGantry,
+  buildVolumetricSunRig,
   type EzTreeTemplateCache,
   type FloraLodOptions,
   type TerrainDetailTextures,
   type ThemeFloraDensityConfig,
+  type VolumetricSunRig,
 } from './world/worldMeshes';
 export {
   computeCameraWindowStartM,
