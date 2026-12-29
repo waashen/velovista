@@ -1,4 +1,5 @@
 import type { RouteDefinition } from '../types/ride';
+import { GRADE_COLOR_BUCKETS } from './powerZones';
 import { isClosedRouteLoop, sampleRouteAtDistance } from './routeEngine';
 
 export interface ProjectedPoint {
@@ -35,18 +36,11 @@ export interface RouteMapProjection {
   };
 }
 
-const GRADE_BUCKETS = [
-  { max: 2.5, color: '#64748b' }, // Flat / Descent
-  { max: 5.5, color: '#38bdf8' }, // Rolling
-  { max: 8.5, color: '#f59e0b' }, // Climb
-  { max: Number.POSITIVE_INFINITY, color: '#f43f5e' }, // Steep
-];
-
 function gradeToColor(gradePct: number): string {
-  for (const bucket of GRADE_BUCKETS) {
+  for (const bucket of GRADE_COLOR_BUCKETS) {
     if (gradePct < bucket.max) return bucket.color;
   }
-  return GRADE_BUCKETS[GRADE_BUCKETS.length - 1].color;
+  return GRADE_COLOR_BUCKETS[GRADE_COLOR_BUCKETS.length - 1].color;
 }
 
 function buildPolylinePath(coords: Array<{ x: number; y: number }>): string {
@@ -181,7 +175,7 @@ export function buildRouteMapProjection(
 
   // Group consecutive edges by slope color bucket for minimal SVG DOM nodes
   const bucketCmds = new Map<string, string[]>();
-  for (const b of GRADE_BUCKETS) bucketCmds.set(b.color, []);
+  for (const b of GRADE_COLOR_BUCKETS) bucketCmds.set(b.color, []);
 
   for (let i = 1; i < points.length; i++) {
     const prev = points[i - 1];
@@ -191,7 +185,7 @@ export function buildRouteMapProjection(
     cmds.push(`M ${prev.x.toFixed(1)} ${prev.y.toFixed(1)} L ${curr.x.toFixed(1)} ${curr.y.toFixed(1)}`);
   }
 
-  const gradeBuckets = GRADE_BUCKETS.map((b) => ({
+  const gradeBuckets = GRADE_COLOR_BUCKETS.map((b) => ({
     color: b.color,
     pathD: (bucketCmds.get(b.color) ?? []).join(' '),
   })).filter((b) => b.pathD.length > 0);

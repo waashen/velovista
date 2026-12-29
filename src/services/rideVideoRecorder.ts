@@ -1,6 +1,6 @@
 import type { RideVideoClip } from '../types/ride';
 
-export const MAX_RIDE_CLIP_SEC = 30;
+export const MAX_RIDE_CLIP_SEC = 15;
 export const MAX_RIDE_CLIPS = 2;
 
 export const RIDE_CLIP_WIDTH = 1280;
@@ -163,6 +163,8 @@ export interface WebCodecsMp4Session {
   finalize: (encodedFrames: number) => Promise<WebCodecsMp4Result | null>;
   abort: () => void;
   getLastError: () => string | null;
+  hasFatalError: () => boolean;
+  getMuxedFrames: () => number;
 }
 
 export function computeCfrFrameTimestampUs(
@@ -204,6 +206,7 @@ export async function pickWebCodecsVideoConfig(options?: {
         height,
         bitrate,
         framerate,
+        latencyMode: 'realtime',
         avc: { format: 'avc' },
         hardwareAcceleration,
       };
@@ -460,6 +463,8 @@ export async function createWebCodecsMp4Session(opts?: {
   let fatalError: unknown = null;
   let fatalErrorMessage: string | null = null;
   let closed = false;
+  let muxedVideoChunks = 0;
+  let lastChunkTimestampUs = -1;
   let muxer: InstanceType<typeof Muxer<InstanceType<typeof ArrayBufferTarget>>> | null = null;
 
   const recordError = (stage: string, err: unknown) => {
@@ -494,7 +499,13 @@ export async function createWebCodecsMp4Session(opts?: {
   const videoEncoder = new VideoEncoder({
     output: (chunk, meta) => {
       try {
+        // Guard against occasional non-monotonic timestamps from platform encoders
+        if (chunk.timestamp <= lastChunkTimestampUs) {
+          return;
+        }
+        lastChunkTimestampUs = chunk.timestamp;
         muxer?.addVideoChunk(chunk, normalizeVideoChunkMetadata(meta));
+        muxedVideoChunks += 1;
         audioInterleaver.advanceToUs(chunk.timestamp + (chunk.duration ?? frameDurationUs));
       } catch (err) {
         recordError('muxVideo', err);
@@ -533,7 +544,7 @@ export async function createWebCodecsMp4Session(opts?: {
         closed ||
         fatalError ||
         videoEncoder.state !== 'configured' ||
-        videoEncoder.encodeQueueSize > 4
+        videoEncoder.encodeQueueSize > 12
       ) {
         return false;
       }
@@ -555,37 +566,44 @@ export async function createWebCodecsMp4Session(opts?: {
       }
     },
     async finalize(encodedFrames: number): Promise<WebCodecsMp4Result | null> {
-      if (closed || fatalError || encodedFrames <= 0) {
-        if (encodedFrames <= 0 && !fatalErrorMessage) {
-          fatalErrorMessage = 'no frames captured';
-        }
-        console.error(
-          '[VeloVista Video] finalize aborted',
-          JSON.stringify({
-            closed,
-            fatalError: fatalErrorMessage ?? (fatalError ? String(fatalError) : null),
-            encodedFrames,
-          }),
-        );
-        safeCloseEncoders();
+      if (closed) {
         return null;
       }
       closed = true;
 
       try {
-        if (videoEncoder.state === 'configured') {
+        if (!fatalError && videoEncoder.state === 'configured') {
           await videoEncoder.flush();
         }
-        if (videoEncoder.state !== 'closed') {
-          videoEncoder.close();
+      } catch (err) {
+        recordError('flush', err);
+      } finally {
+        try {
+          if (videoEncoder.state !== 'closed') {
+            videoEncoder.close();
+          }
+        } catch {
+          // ignore close errors
         }
+      }
 
-        if (fatalError || !muxer) {
-          console.error('[VeloVista Video] finalize skipped mux', {
-            fatalError: fatalErrorMessage ?? fatalError,
-          });
-          return null;
+      // Salvage valid already-muxed frames even if a late encoder/flush hiccup occurred
+      if (!muxer || (muxedVideoChunks === 0 && encodedFrames <= 0) || muxedVideoChunks === 0) {
+        if (muxedVideoChunks === 0 && !fatalErrorMessage) {
+          fatalErrorMessage = 'no frames captured';
         }
+        console.error(
+          '[VeloVista Video] finalize aborted',
+          JSON.stringify({
+            fatalError: fatalErrorMessage ?? (fatalError ? String(fatalError) : null),
+            encodedFrames,
+            muxedVideoChunks,
+          }),
+        );
+        return null;
+      }
+
+      try {
         if (audioInterleaver.getWrittenFrames() === 0) {
           audioInterleaver.writeOneFrame();
         }
@@ -597,12 +615,13 @@ export async function createWebCodecsMp4Session(opts?: {
         };
       } catch (err) {
         recordError('finalize', err);
-        safeCloseEncoders();
         return null;
       }
     },
     abort: safeCloseEncoders,
     getLastError: () => fatalErrorMessage,
+    hasFatalError: () => fatalError !== null,
+    getMuxedFrames: () => muxedVideoChunks,
   };
 }
 

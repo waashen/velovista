@@ -12,11 +12,15 @@
 /* Responsive adjustments */
 @media (max-width: 1100px) {
   .bottom-cockpit {
-    grid-template-columns: 240px 1fr 240px;
+    grid-template-columns: minmax(310px, 1.2fr) minmax(260px, 1fr) auto;
   }
 
   .metric-num {
-    font-size: 42px;
+    font-size: 36px;
+  }
+
+  .sec-metric-num {
+    font-size: 24px;
   }
 
   .route-grid,

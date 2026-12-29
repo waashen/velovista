@@ -55,11 +55,12 @@ export function RouteVideoModal({
 }: RouteVideoModalProps) {
   const [ytInput, setYtInput] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const videoFileRef = useRef<HTMLInputElement | null>(null);
   const gpxFileRef = useRef<HTMLInputElement | null>(null);
   const glbFileRef = useRef<HTMLInputElement | null>(null);
 
   if (!open) return null;
+
+  const selectedRoute = routes.find((r) => r.id === selectedRouteId) ?? routes[0];
 
   const handleLoadGlb = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -67,15 +68,6 @@ export function RouteVideoModal({
     setErrorMsg(null);
     const url = URL.createObjectURL(file);
     onImportCustomModel(url, file.name);
-  };
-
-  const handleLoadLocalVideo = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setErrorMsg(null);
-    const url = URL.createObjectURL(file);
-    onSelectVideoSource({ kind: 'local', objectUrl: url, fileName: file.name });
-    onClose();
   };
 
   const handleLoadGpx = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -102,11 +94,12 @@ export function RouteVideoModal({
     onClose();
   };
 
-  const themes: Array<{ id: ScenicTheme; label: string; desc: string }> = [
-    { id: 'alpine', label: 'Alpine Sunrise', desc: 'Snow peaks & pines' },
-    { id: 'coastal', label: 'Pacific Sunset', desc: 'Ocean cliffs & palms' },
-    { id: 'kyoto', label: 'Kyoto Bamboo', desc: 'Lanterns & cedar hills' },
-  ];
+  const themeMeta: Record<ScenicTheme, { label: string; desc: string }> = {
+    alpine: { label: 'Alpine Sunrise', desc: 'Snow peaks, spruce & larch' },
+    coastal: { label: 'Pacific Sunset', desc: 'Monterey cypress, cliffs & sage' },
+    kyoto: { label: 'Kyoto Bamboo', desc: 'Moso bamboo, maples & cedar' },
+  };
+  const linkedTheme = selectedRoute ? themeMeta[selectedRoute.theme] : themeMeta.alpine;
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -115,7 +108,7 @@ export function RouteVideoModal({
           <div>
             <h2>Routes & POV Video Source</h2>
             <p className="modal-sub">
-              Pair any elevation route with our 3D road world, your own MP4/MOV video, or a YouTube cycling POV.
+              Ride each elevation route inside its linked 3D world or pair it with a YouTube cycling POV.
             </p>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="Close modal">
@@ -168,27 +161,29 @@ export function RouteVideoModal({
 
         <div className="modal-section">
           <h3>
-            <Film size={16} /> Video Playback Source
+            <Film size={16} /> Playback Source
           </h3>
 
           <div className="source-block">
             <div className="source-block-title">
-              <Globe size={15} /> Built-In 3D Scenic Worlds (Three.js WebGL · real shadows)
+              <Globe size={15} /> Linked 3D Scenic World (Three.js WebGL · real shadows)
             </div>
             <div className="theme-pills">
-              {themes.map((t) => {
-                const active = videoSource.kind === 'procedural' && videoSource.theme === t.id;
-                return (
-                  <button
-                    key={t.id}
-                    className={`theme-pill ${active ? 'active' : ''}`}
-                    onClick={() => onSelectVideoSource({ kind: 'procedural', theme: t.id })}
-                  >
-                    <strong>{t.label}</strong>
-                    <span>{t.desc}</span>
-                  </button>
-                );
-              })}
+              <button
+                type="button"
+                className={`theme-pill ${videoSource.kind === 'procedural' ? 'active' : ''}`}
+                onClick={() =>
+                  selectedRoute &&
+                  onSelectVideoSource({ kind: 'procedural', theme: selectedRoute.theme })
+                }
+              >
+                <strong>{linkedTheme.label}</strong>
+                <span>
+                  {selectedRoute
+                    ? `Linked to ${selectedRoute.name} · ${linkedTheme.desc}`
+                    : linkedTheme.desc}
+                </span>
+              </button>
             </div>
 
             <div className="model-options-row">
@@ -240,29 +235,6 @@ export function RouteVideoModal({
                   <span className="muted-tip">Loaded: {customModelName}</span>
                 )}
               </div>
-            </div>
-          </div>
-
-          <div className="source-block">
-            <div className="source-block-title">
-              <Upload size={15} /> Local Cycling Video (MP4 / WebM / MOV — ultra smooth speed sync)
-            </div>
-            <div className="inline-row">
-              <button className="btn btn-outline" onClick={() => videoFileRef.current?.click()}>
-                <Film size={16} /> Choose Video File
-              </button>
-              <span className="muted-tip">
-                {videoSource.kind === 'local'
-                  ? `Loaded: ${videoSource.fileName}`
-                  : 'Best option for offline laptop rides with silky 0.2x–2.5x playback.'}
-              </span>
-              <input
-                ref={videoFileRef}
-                type="file"
-                accept="video/mp4,video/webm,video/quicktime,video/*"
-                hidden
-                onChange={handleLoadLocalVideo}
-              />
             </div>
           </div>
 

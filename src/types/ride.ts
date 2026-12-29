@@ -76,6 +76,10 @@ export interface RiderStyleProfile {
 
 export type UnitSystem = 'metric' | 'imperial';
 
+export type GraphicsQuality = 'eco' | 'balanced' | 'ultra';
+
+export type LodAggressiveness = 'off' | 'mild' | 'average' | 'aggressive';
+
 export interface RidePauseInterval {
   pausedAtMs: number;
   resumedAtMs: number;
@@ -236,6 +240,7 @@ export interface RideSummary {
 
 export interface RiderSettings {
   ftpWatts: number;
+  maxHrBpm?: number;
   riderWeightKg: number;
   bikeWeightKg: number;
   trainerDifficultyPct: number;
@@ -243,6 +248,8 @@ export interface RiderSettings {
   unlinkVideoSpeedFromPower?: boolean;
   autoPauseEnabled?: boolean;
   unitSystem?: UnitSystem;
+  graphicsQuality?: GraphicsQuality;
+  lodAggressiveness?: LodAggressiveness;
   stravaAutoUpload?: boolean;
   stravaClientId?: string;
   stravaProxyUrl?: string;

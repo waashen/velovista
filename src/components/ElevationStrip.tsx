@@ -1,4 +1,5 @@
 import type { RouteDefinition } from '../types/ride';
+import { getGradeStyle } from '../services/powerZones';
 import { resolveRouteDistance } from '../services/routeEngine';
 
 interface ElevationStripProps {
@@ -6,14 +7,8 @@ interface ElevationStripProps {
   distanceM: number;
   ghostDistanceM: number;
   ghostEnabled: boolean;
-}
-
-function slopeColor(gradePct: number): string {
-  if (gradePct < -0.5) return '#38bdf8';
-  if (gradePct < 2) return '#10b981';
-  if (gradePct < 5) return '#f59e0b';
-  if (gradePct < 8) return '#f97316';
-  return '#ef4444';
+  width?: number;
+  height?: number;
 }
 
 export function ElevationStrip({
@@ -21,9 +16,9 @@ export function ElevationStrip({
   distanceM,
   ghostDistanceM,
   ghostEnabled,
+  width = 460,
+  height = 64,
 }: ElevationStripProps) {
-  const width = 460;
-  const height = 64;
   const padX = 8;
   const padTop = 10;
   const padBottom = 8;
@@ -40,7 +35,11 @@ export function ElevationStrip({
   const toY = (e: number) =>
     padTop + (1 - (e - minEle) / eleSpan) * (height - padTop - padBottom);
 
-  const { effectiveDistanceM: wrappedRider } = resolveRouteDistance(route, distanceM);
+  const {
+    effectiveDistanceM: wrappedRider,
+    reversing,
+    isClosedLoop,
+  } = resolveRouteDistance(route, distanceM);
   const { effectiveDistanceM: wrappedGhost } = resolveRouteDistance(route, ghostDistanceM);
 
   const getEleAt = (d: number) => {
@@ -86,15 +85,17 @@ export function ElevationStrip({
           const y1 = toY(prev.elevationM);
           const x2 = toX(curr.distanceM);
           const y2 = toY(curr.elevationM);
-          const color = slopeColor(curr.gradePct);
+          const style = getGradeStyle(curr.gradePct);
+          const fill = style.isExtreme ? '#090d14' : style.strokeColor;
+          const stroke = style.isExtreme ? '#f8fafc' : style.strokeColor;
           return (
             <g key={i}>
               <polygon
                 points={`${x1},${height} ${x1},${y1} ${x2},${y2} ${x2},${height}`}
-                fill={color}
-                fillOpacity={0.26}
+                fill={fill}
+                fillOpacity={style.isExtreme ? 0.85 : 0.26}
               />
-              <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={color} strokeWidth={2.2} />
+              <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={stroke} strokeWidth={2.2} />
             </g>
           );
         })}
@@ -122,6 +123,16 @@ export function ElevationStrip({
           strokeDasharray="2 3"
         />
         <circle cx={riderX} cy={riderY} r={5.5} fill="#38bdf8" stroke="#ffffff" strokeWidth={2} />
+        {!isClosedLoop && (
+          <polygon
+            points={
+              reversing
+                ? `${riderX - 2.6},${riderY} ${riderX + 1.8},${riderY - 2.8} ${riderX + 1.8},${riderY + 2.8}`
+                : `${riderX + 2.6},${riderY} ${riderX - 1.8},${riderY - 2.8} ${riderX - 1.8},${riderY + 2.8}`
+            }
+            fill="#0f172a"
+          />
+        )}
       </svg>
     </div>
   );

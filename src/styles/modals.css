@@ -11,6 +11,10 @@
   padding: 20px;
 }
 
+.modal-backdrop.modal-backdrop-elevated {
+  z-index: calc(var(--z-modal) + 10);
+}
+
 .modal-panel {
   width: 100%;
   max-width: 560px;

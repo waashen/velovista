@@ -52,7 +52,7 @@ export function useRideScreenshots(opts: UseRideScreenshotsOptions) {
         if (notify) {
           optsRef.current.onNotify?.(
             'Screenshot Unavailable',
-            'Switch to 3D Scenic Road or local video to capture snapshots.',
+            'Switch to the Linked 3D World to capture snapshots.',
             'info',
           );
         }

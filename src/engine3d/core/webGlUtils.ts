@@ -1,15 +1,129 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import type { GraphicsQuality, LodAggressiveness } from '../../types/ride';
+
+export interface LodDistancePreset {
+  lodNearM: number;
+  lodFarM: number;
+  grassFadeStartM: number;
+  grassFadeEndM: number;
+  terrainShaderLod: boolean;
+  riderIkLod: boolean;
+}
+
+export const LOD_DISTANCE_PRESETS: Record<LodAggressiveness, LodDistancePreset> = {
+  off: {
+    lodNearM: 1000,
+    lodFarM: 1200,
+    grassFadeStartM: 400,
+    grassFadeEndM: 450,
+    terrainShaderLod: false,
+    riderIkLod: false,
+  },
+  mild: {
+    lodNearM: 95,
+    lodFarM: 170,
+    grassFadeStartM: 75,
+    grassFadeEndM: 125,
+    terrainShaderLod: true,
+    riderIkLod: true,
+  },
+  average: {
+    lodNearM: 62,
+    lodFarM: 122,
+    grassFadeStartM: 52,
+    grassFadeEndM: 92,
+    terrainShaderLod: true,
+    riderIkLod: true,
+  },
+  aggressive: {
+    lodNearM: 36,
+    lodFarM: 78,
+    grassFadeStartM: 32,
+    grassFadeEndM: 60,
+    terrainShaderLod: true,
+    riderIkLod: true,
+  },
+};
+
+export interface GraphicsQualityPreset {
+  maxDpr: number;
+  shadowMapSize: number;
+  antialias: boolean;
+  floraScale: number;
+  useEzTrees: boolean;
+  treeShadows: boolean;
+  grassReceiveShadow: boolean;
+  otherRiderShadows: boolean;
+  ambientRiderCount: number;
+  terrainAntiTile: boolean;
+  lodNearM: number;
+  lodFarM: number;
+  grassFadeStartM: number;
+  grassFadeEndM: number;
+}
+
+export const GRAPHICS_QUALITY_PRESETS: Record<GraphicsQuality, GraphicsQualityPreset> = {
+  eco: {
+    maxDpr: 2.0,
+    shadowMapSize: 1024,
+    antialias: true,
+    floraScale: 0.45,
+    useEzTrees: false,
+    treeShadows: false,
+    grassReceiveShadow: false,
+    otherRiderShadows: false,
+    ambientRiderCount: 0,
+    terrainAntiTile: false,
+    lodNearM: 38,
+    lodFarM: 82,
+    grassFadeStartM: 34,
+    grassFadeEndM: 64,
+  },
+  balanced: {
+    maxDpr: 2.0,
+    shadowMapSize: 1024,
+    antialias: true,
+    floraScale: 0.8,
+    useEzTrees: true,
+    treeShadows: false,
+    grassReceiveShadow: true,
+    otherRiderShadows: false,
+    ambientRiderCount: 1,
+    terrainAntiTile: true,
+    lodNearM: 62,
+    lodFarM: 122,
+    grassFadeStartM: 52,
+    grassFadeEndM: 92,
+  },
+  ultra: {
+    maxDpr: 2.0,
+    shadowMapSize: 2048,
+    antialias: true,
+    floraScale: 1.0,
+    useEzTrees: true,
+    treeShadows: true,
+    grassReceiveShadow: true,
+    otherRiderShadows: true,
+    ambientRiderCount: 2,
+    terrainAntiTile: true,
+    lodNearM: 92,
+    lodFarM: 165,
+    grassFadeStartM: 72,
+    grassFadeEndM: 120,
+  },
+};
 
 export interface ConfiguredRendererOptions {
   antialias?: boolean;
   alpha?: boolean;
   shadowMapSize?: number;
+  maxDpr?: number;
   toneMappingExposure?: number;
 }
 
 /**
- * Creates a WebGLRenderer configured with clamped DPR (<= 2), soft PCF shadows,
+ * Creates a WebGLRenderer configured with clamped DPR (default <= 2), soft PCF shadows,
  * ACES Filmic tone mapping, and sRGB output color space.
  */
 export function createConfiguredRenderer(
@@ -18,6 +132,7 @@ export function createConfiguredRenderer(
   const {
     antialias = true,
     alpha = false,
+    maxDpr = 2,
     toneMappingExposure = 1.08,
   } = options;
 
@@ -28,7 +143,7 @@ export function createConfiguredRenderer(
   });
 
   const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-  renderer.setPixelRatio(Math.min(dpr, 2));
+  renderer.setPixelRatio(Math.min(dpr, maxDpr));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;

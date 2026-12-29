@@ -35,7 +35,9 @@ export function useRideVideoRecorder(opts: UseRideVideoRecorderOptions) {
   optsRef.current = opts;
   const isRecordingRef = useRef(false);
   const startingRef = useRef(false);
+  const encodingRef = useRef(false);
   const abortRequestedRef = useRef(false);
+  const lastReportedSecRef = useRef(0);
   const clipsRef = useRef<RideVideoClip[]>(clips);
   clipsRef.current = clips;
 
@@ -100,17 +102,28 @@ export function useRideVideoRecorder(opts: UseRideVideoRecorderOptions) {
   );
 
   const pumpCfrFrames = useCallback(() => {
+    if (encodingRef.current) return;
     const session = webCodecsSessionRef.current;
     const canvas = canvasRef.current;
-    if (!isRecordingRef.current || !session || !canvas || !hasDrawnFrameRef.current) return;
+    if (!isRecordingRef.current || !session || !canvas) return;
+
+    const elapsedMs = performance.now() - startPerfMsRef.current;
+    // Wait up to 250ms for first live stage frame; after that encode seeded/last canvas frame
+    if (!hasDrawnFrameRef.current && elapsedMs < 250) return;
+
     const targetFrames = Math.min(
       MAX_CFR_FRAMES,
-      Math.floor(((performance.now() - startPerfMsRef.current) * RIDE_CLIP_FPS) / 1000) + 1,
+      Math.floor((elapsedMs * RIDE_CLIP_FPS) / 1000) + 1,
     );
     if (encodedFrameCountRef.current < targetFrames) {
-      const ok = session.encodeCanvasFrame(canvas, encodedFrameCountRef.current);
-      if (ok) {
-        encodedFrameCountRef.current += 1;
+      encodingRef.current = true;
+      try {
+        const ok = session.encodeCanvasFrame(canvas, encodedFrameCountRef.current);
+        if (ok) {
+          encodedFrameCountRef.current += 1;
+        }
+      } finally {
+        encodingRef.current = false;
       }
     }
   }, []);
@@ -139,7 +152,9 @@ export function useRideVideoRecorder(opts: UseRideVideoRecorderOptions) {
         lastDrawMsRef.current = now;
         if (!hasDrawnFrameRef.current) {
           hasDrawnFrameRef.current = true;
-          startPerfMsRef.current = now;
+          if (encodedFrameCountRef.current === 0) {
+            startPerfMsRef.current = now;
+          }
         }
         pumpCfrFrames();
       }
@@ -169,6 +184,7 @@ export function useRideVideoRecorder(opts: UseRideVideoRecorderOptions) {
         .then((result) => {
           setIsRecording(false);
           setRecordingSec(0);
+          lastReportedSecRef.current = 0;
           if (!result) {
             const detail = wcSession.getLastError();
             optsRef.current.onNotify?.(
@@ -178,9 +194,10 @@ export function useRideVideoRecorder(opts: UseRideVideoRecorderOptions) {
             );
             return null;
           }
+          const finalFrames = Math.max(encodedFrames, wcSession.getMuxedFrames());
           const durSec = Math.max(
             1,
-            Math.min(MAX_RIDE_CLIP_SEC, Math.round(encodedFrames / RIDE_CLIP_FPS)),
+            Math.min(MAX_RIDE_CLIP_SEC, Math.round(finalFrames / RIDE_CLIP_FPS)),
           );
           return appendSavedClip(result.blob, 'video/mp4', 'mp4', durSec);
         })
@@ -228,7 +245,7 @@ export function useRideVideoRecorder(opts: UseRideVideoRecorderOptions) {
     if (live.sourceKind === 'youtube') {
       live.onNotify?.(
         'Recording Unavailable',
-        'Switch to 3D Scenic Road or local video to record ride clips.',
+        'Switch to the Linked 3D World to record ride clips.',
         'info',
       );
       return;
@@ -288,6 +305,7 @@ export function useRideVideoRecorder(opts: UseRideVideoRecorderOptions) {
         encodedFrameCountRef.current = 0;
         hasDrawnFrameRef.current = false;
         lastDrawMsRef.current = 0;
+        lastReportedSecRef.current = 0;
         startPerfMsRef.current = performance.now();
         startWallMsRef.current = Date.now();
         startElapsedSecRef.current = currentLive.elapsedSec;
@@ -297,16 +315,32 @@ export function useRideVideoRecorder(opts: UseRideVideoRecorderOptions) {
 
         currentLive.onNotify?.(
           'Recording Started',
-          `Max ${MAX_RIDE_CLIP_SEC}s clip (Strava limit)`,
+          `Auto-stops at ${MAX_RIDE_CLIP_SEC}s`,
           'info',
         );
 
         clearTimer();
         timerRef.current = setInterval(() => {
+          const activeSession = webCodecsSessionRef.current;
+          if (!activeSession || !isRecordingRef.current) {
+            clearTimer();
+            return;
+          }
+          if (activeSession.hasFatalError()) {
+            void stopRecording();
+            return;
+          }
           pumpCfrFrames();
-          const elapsed = Math.floor((Date.now() - startWallMsRef.current) / 1000);
-          setRecordingSec(Math.min(MAX_RIDE_CLIP_SEC, elapsed));
-          if (encodedFrameCountRef.current >= MAX_CFR_FRAMES || elapsed >= MAX_RIDE_CLIP_SEC) {
+          const elapsedMs = performance.now() - startPerfMsRef.current;
+          const elapsedSec = Math.min(MAX_RIDE_CLIP_SEC, Math.floor(elapsedMs / 1000));
+          if (elapsedSec !== lastReportedSecRef.current) {
+            lastReportedSecRef.current = elapsedSec;
+            setRecordingSec(elapsedSec);
+          }
+          if (
+            encodedFrameCountRef.current >= MAX_CFR_FRAMES ||
+            elapsedMs >= MAX_RIDE_CLIP_SEC * 1000
+          ) {
             void stopRecording();
           }
         }, 33);
@@ -355,6 +389,8 @@ export function useRideVideoRecorder(opts: UseRideVideoRecorderOptions) {
       streamRef.current = stream;
       recorderRef.current = recorder;
       lastDrawMsRef.current = 0;
+      lastReportedSecRef.current = 0;
+      startPerfMsRef.current = performance.now();
       startWallMsRef.current = Date.now();
       startElapsedSecRef.current = currentLive.elapsedSec;
       isRecordingRef.current = true;
@@ -367,6 +403,10 @@ export function useRideVideoRecorder(opts: UseRideVideoRecorderOptions) {
         }
       };
 
+      recorder.onerror = () => {
+        void stopRecording();
+      };
+
       recorder.onstop = () => {
         isRecordingRef.current = false;
         clearTimer();
@@ -376,13 +416,17 @@ export function useRideVideoRecorder(opts: UseRideVideoRecorderOptions) {
 
         const durSec = Math.max(
           1,
-          Math.min(MAX_RIDE_CLIP_SEC, Math.round((Date.now() - startWallMsRef.current) / 1000)),
+          Math.min(
+            MAX_RIDE_CLIP_SEC,
+            Math.round((performance.now() - startPerfMsRef.current) / 1000),
+          ),
         );
         const fmt = chosenFormatRef.current ?? format;
         const blob = new Blob(chunksRef.current, { type: fmt.mimeType });
         chunksRef.current = [];
         setIsRecording(false);
         setRecordingSec(0);
+        lastReportedSecRef.current = 0;
 
         const savedClip = appendSavedClip(blob, fmt.mimeType, fmt.extension, durSec);
         const resolve = resolveStopRef.current;
@@ -391,18 +435,22 @@ export function useRideVideoRecorder(opts: UseRideVideoRecorderOptions) {
         resolve?.(savedClip);
       };
 
-      recorder.start();
+      recorder.start(500);
       currentLive.onNotify?.(
         'Recording Started',
-        `Max ${MAX_RIDE_CLIP_SEC}s clip (Strava limit)`,
+        `Auto-stops at ${MAX_RIDE_CLIP_SEC}s`,
         'info',
       );
 
       clearTimer();
       timerRef.current = setInterval(() => {
-        const elapsed = Math.floor((Date.now() - startWallMsRef.current) / 1000);
-        setRecordingSec(Math.min(MAX_RIDE_CLIP_SEC, elapsed));
-        if (elapsed >= MAX_RIDE_CLIP_SEC) {
+        const elapsedMs = performance.now() - startPerfMsRef.current;
+        const elapsedSec = Math.min(MAX_RIDE_CLIP_SEC, Math.floor(elapsedMs / 1000));
+        if (elapsedSec !== lastReportedSecRef.current) {
+          lastReportedSecRef.current = elapsedSec;
+          setRecordingSec(elapsedSec);
+        }
+        if (elapsedMs >= MAX_RIDE_CLIP_SEC * 1000) {
           void stopRecording();
         }
       }, 250);
@@ -410,7 +458,9 @@ export function useRideVideoRecorder(opts: UseRideVideoRecorderOptions) {
   }, [appendSavedClip, pumpCfrFrames, stopRecording]);
 
   const toggleRecording = useCallback(() => {
-    if (isRecordingRef.current || startingRef.current) {
+    // Ignore duplicate clicks while WebCodecs encoder is initializing so startup is never aborted
+    if (startingRef.current) return;
+    if (isRecordingRef.current) {
       void stopRecording();
     } else {
       startRecording();

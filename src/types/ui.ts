@@ -1,6 +1,6 @@
 export type RouteOverlayMode = 'mini' | 'expanded' | 'hidden';
 
-export type SettingsModalTab = 'settings' | 'history' | 'summary';
+export type SettingsModalTab = 'settings' | 'graphics' | 'history' | 'summary';
 
 export type ActiveModal =
   | 'trainer'

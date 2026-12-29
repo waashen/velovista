@@ -7,6 +7,7 @@ import {
   History,
   Link2,
   Loader2,
+  Monitor,
   RotateCcw,
   Settings,
   Trash2,
@@ -15,6 +16,8 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  GraphicsQuality,
+  LodAggressiveness,
   RideSummary,
   RideVideoClip,
   RiderSettings,
@@ -267,6 +270,12 @@ export function SettingsSummaryModal({
               <Settings size={14} /> Rider Settings
             </button>
             <button
+              className={`tab-btn ${tab === 'graphics' ? 'active' : ''}`}
+              onClick={() => onTabChange('graphics')}
+            >
+              <Monitor size={14} /> Graphics
+            </button>
+            <button
               className={`tab-btn ${tab === 'history' ? 'active' : ''}`}
               onClick={() => onTabChange('history')}
             >
@@ -468,7 +477,7 @@ export function SettingsSummaryModal({
                   <p className="muted-tip">
                     Strava&apos;s public API does not allow automatic photo or video uploads —
                     select the media you want, download it above, and drop it onto the Strava
-                    activity edit page (clips are capped at <strong>30s</strong>).
+                    activity edit page (clips are capped at <strong>15s</strong>).
                   </p>
                 </div>
               );
@@ -517,6 +526,23 @@ export function SettingsSummaryModal({
                 value={settings.ftpWatts}
                 onChange={(e) =>
                   onUpdateSettings({ ...settings, ftpWatts: Number(e.target.value) })
+                }
+              />
+            </label>
+
+            <label className="slider-row">
+              <div className="slider-labels">
+                <span>Max Heart Rate (Max HR)</span>
+                <strong className="mono">{settings.maxHrBpm ?? 190} bpm</strong>
+              </div>
+              <input
+                type="range"
+                min={130}
+                max={220}
+                step={1}
+                value={settings.maxHrBpm ?? 190}
+                onChange={(e) =>
+                  onUpdateSettings({ ...settings, maxHrBpm: Number(e.target.value) })
                 }
               />
             </label>
@@ -720,6 +746,100 @@ export function SettingsSummaryModal({
                 )}
               </div>
             )}
+          </div>
+        )}
+
+        {tab === 'graphics' && (
+          <div className="modal-section settings-grid">
+            <div className="slider-row">
+              <div className="slider-labels">
+                <span>3D Graphics Quality</span>
+                <div className="mini-pill-group">
+                  {(
+                    [
+                      ['eco', 'Eco'],
+                      ['balanced', 'Balanced'],
+                      ['ultra', 'Ultra'],
+                    ] as ReadonlyArray<readonly [GraphicsQuality, string]>
+                  ).map(([val, label]) => {
+                    const active = (settings.graphicsQuality ?? 'balanced') === val;
+                    return (
+                      <button
+                        key={val}
+                        type="button"
+                        className={`mini-pill ${active ? 'active' : ''}`}
+                        onClick={() => onUpdateSettings({ ...settings, graphicsQuality: val })}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              {(() => {
+                const qKey: GraphicsQuality = settings.graphicsQuality ?? 'balanced';
+                const descriptions: Record<GraphicsQuality, string> = {
+                  eco: 'Eco: Full rider quality · 45% lightweight flora · fast terrain · no ambient riders',
+                  balanced:
+                    'Balanced: Full rider quality · 80% detailed trees · 3-tap terrain · 1 peloton rider',
+                  ultra:
+                    'Ultra: Full rider quality · 100% detailed trees · 2048px full shadows · 2 peloton riders',
+                };
+                return (
+                  <p className="muted-tip" style={{ marginTop: 4, fontSize: 11.5 }}>
+                    {descriptions[qKey]}
+                  </p>
+                );
+              })()}
+            </div>
+
+            <div className="slider-row">
+              <div className="slider-labels">
+                <span>Distance LOD (Far-Object Optimization)</span>
+                <div className="mini-pill-group">
+                  {(
+                    [
+                      ['off', 'Off'],
+                      ['mild', 'Mild'],
+                      ['average', 'Average'],
+                      ['aggressive', 'Aggressive'],
+                    ] as ReadonlyArray<readonly [LodAggressiveness, string]>
+                  ).map(([val, label]) => {
+                    const active = (settings.lodAggressiveness ?? 'average') === val;
+                    return (
+                      <button
+                        key={val}
+                        type="button"
+                        className={`mini-pill ${active ? 'active' : ''}`}
+                        onClick={() => onUpdateSettings({ ...settings, lodAggressiveness: val })}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              {(() => {
+                const lKey: LodAggressiveness = settings.lodAggressiveness ?? 'average';
+                const lodDescriptions: Record<LodAggressiveness, string> = {
+                  off: 'Off: Full detail at all distances (highest GPU/CPU load)',
+                  mild: 'Mild: High detail to ~95 m · far silhouettes past 170 m',
+                  average: 'Average: High detail to ~62 m · far silhouettes past 122 m (recommended)',
+                  aggressive:
+                    'Aggressive: High detail to ~36 m · early silhouettes & grass culling',
+                };
+                return (
+                  <p className="muted-tip" style={{ marginTop: 4, fontSize: 11.5 }}>
+                    {lodDescriptions[lKey]}
+                  </p>
+                );
+              })()}
+            </div>
+
+            <p className="muted-tip">
+              Your main cyclist always renders at full resolution, anti-aliasing, and shadow quality
+              across all graphics settings.
+            </p>
           </div>
         )}
 

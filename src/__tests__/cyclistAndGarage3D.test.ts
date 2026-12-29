@@ -1,11 +1,38 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import {
+  COASTAL_WATER_Y,
+  EZ_TREE_SPECIES,
+  GRAPHICS_QUALITY_PRESETS,
+  LOD_DISTANCE_PRESETS,
+  REGIONAL_FLORA_SPECIES,
+  ROAD_PATTERN_TILES,
   ROAD_TILE_LENGTH_M,
   WHEEL_OUTER_RADIUS_M,
+  buildCoastalOceanMesh,
+  buildMountainHorizon,
+  buildRoadSurfaceDecal,
+  buildRoadsideDelineator,
+  buildSceneryProp,
+  computeCameraWindowStartM,
   createCyclistRig3D,
+  createEzTreeTemplateCache,
+  createGrassClumpGeometry,
+  createRoadBumpTexture,
+  createRoadTexture,
+  createTerrainDetailTexture,
+  createVergeAccentGeometry,
+  disposeEzTreeTemplateCache,
   disposeObject3D,
+  evaluateRoadsideFloraVisibility,
+  getRegionalAccentPalette,
+  getRegionalGrassPalette,
+  getTerrainDetailTexture,
+  getThemeFloraDensityConfig,
+  sampleTerrainColor,
+  sampleTerrainOffsetY,
   solveLegIK,
+  wrapPropWithLod,
 } from '../engine3d';
 import {
   APPAREL_CATALOG,
@@ -946,5 +973,515 @@ describe('3D cyclist engine, kinematics & disposal', () => {
     expect(front.getObjectByName('revolutionMarkerDecal')).toBeUndefined();
     expect(rear.getObjectByName('revolutionMarkerDecal')).toBeUndefined();
     rig.dispose();
+  });
+
+  it('builds varied 48m road patterns, bump maps, delineators, and decals for every scenic theme', () => {
+    expect(ROAD_TILE_LENGTH_M).toBe(12);
+    expect(ROAD_PATTERN_TILES).toBe(4);
+
+    // Lightweight 2D canvas stub for Node test environment
+    const noop = () => {};
+    const fakeGrad = { addColorStop: noop };
+    const fakeCtx = {
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 1,
+      lineCap: 'butt',
+      lineJoin: 'miter',
+      fillRect: noop,
+      strokeRect: noop,
+      clearRect: noop,
+      beginPath: noop,
+      moveTo: noop,
+      lineTo: noop,
+      arc: noop,
+      stroke: noop,
+      fill: noop,
+      save: noop,
+      restore: noop,
+      translate: noop,
+      createLinearGradient: () => fakeGrad,
+    };
+    const origDoc = (globalThis as { document?: unknown }).document;
+    (globalThis as { document?: unknown }).document = {
+      createElement: () => ({
+        width: 0,
+        height: 0,
+        getContext: () => fakeCtx,
+      }),
+    };
+
+    try {
+      for (const theme of ['alpine', 'coastal', 'kyoto'] as const) {
+        const roadTex = createRoadTexture(theme);
+        expect(roadTex.wrapT).toBe(THREE.RepeatWrapping);
+        expect(roadTex.colorSpace).toBe(THREE.SRGBColorSpace);
+        roadTex.dispose();
+
+        const bumpTex = createRoadBumpTexture(theme);
+        expect(bumpTex.wrapT).toBe(THREE.RepeatWrapping);
+        bumpTex.dispose();
+
+        const delin = buildRoadsideDelineator(theme);
+        expect(delin.children.length).toBe(2);
+        disposeObject3D(delin);
+
+        for (const variant of ['chevrons', 'patch', 'km-bar'] as const) {
+          const decal = buildRoadSurfaceDecal(variant, theme);
+          expect(decal).toBeInstanceOf(THREE.Mesh);
+          const mat = decal.material as THREE.MeshStandardMaterial;
+          expect(mat.polygonOffset).toBe(true);
+          disposeObject3D(decal);
+        }
+      }
+    } finally {
+      if (origDoc === undefined) {
+        delete (globalThis as { document?: unknown }).document;
+      } else {
+        (globalThis as { document?: unknown }).document = origDoc;
+      }
+    }
+  });
+
+  it('builds diverse, deterministic regional flora for alpine, coastal, and kyoto worlds', () => {
+    expect(EZ_TREE_SPECIES.length).toBe(9);
+    for (const theme of ['alpine', 'coastal', 'kyoto'] as const) {
+      const allowed = new Set<string>(REGIONAL_FLORA_SPECIES[theme]);
+      const seen = new Set<string>();
+      const ezCache = createEzTreeTemplateCache(theme);
+
+      for (const side of ['left', 'right'] as const) {
+        for (let seed = 0; seed < 36; seed++) {
+          const prop = buildSceneryProp(theme, seed, side, ezCache);
+          expect(prop).toBeInstanceOf(THREE.Group);
+          expect(prop.children.length).toBeGreaterThan(0);
+          expect(typeof prop.userData.species).toBe('string');
+          expect(allowed.has(prop.userData.species as string)).toBe(true);
+          expect(prop.userData.theme).toBe(theme);
+          expect(typeof prop.userData.isLowFlora).toBe('boolean');
+          seen.add(prop.userData.species as string);
+
+          if (seed === 5) {
+            const repeat = buildSceneryProp(theme, seed, side, ezCache);
+            expect(repeat.userData.species).toBe(prop.userData.species);
+            expect(repeat.children.length).toBe(prop.children.length);
+            disposeObject3D(repeat);
+          }
+
+          disposeObject3D(prop);
+        }
+      }
+
+      disposeEzTreeTemplateCache(ezCache);
+      expect(seen.size).toBeGreaterThanOrEqual(5);
+      expect(getRegionalGrassPalette(theme).length).toBeGreaterThanOrEqual(3);
+      expect(getRegionalAccentPalette(theme).length).toBeGreaterThanOrEqual(3);
+
+      const accentGeo = createVergeAccentGeometry(theme);
+      const aPos = accentGeo.getAttribute('position');
+      const aCol = accentGeo.getAttribute('color');
+      expect(aPos.count).toBeGreaterThan(0);
+      expect(aCol.count).toBe(aPos.count);
+      accentGeo.dispose();
+    }
+
+    const grassGeo = createGrassClumpGeometry();
+    const gPos = grassGeo.getAttribute('position');
+    const gCol = grassGeo.getAttribute('color');
+    expect(gPos.count).toBeGreaterThan(0);
+    expect(gCol.count).toBe(gPos.count);
+    for (let i = 0; i < gPos.count; i++) {
+      expect(Number.isFinite(gPos.getX(i))).toBe(true);
+      expect(Number.isFinite(gPos.getY(i))).toBe(true);
+      expect(Number.isFinite(gPos.getZ(i))).toBe(true);
+    }
+    grassGeo.dispose();
+  });
+
+  it('builds procedural FBM/ridged terrain heightfields, biome splats, horizon ridges, and coastal ocean', () => {
+    for (const theme of ['alpine', 'coastal', 'kyoto'] as const) {
+      expect(sampleTerrainOffsetY(10, 50, 0, 'left', theme)).toBeCloseTo(-0.04, 5);
+      expect(sampleTerrainOffsetY(10, 50, 0, 'right', theme)).toBeCloseTo(-0.04, 5);
+
+      const horizon = buildMountainHorizon(theme);
+      expect(horizon).toBeInstanceOf(THREE.Mesh);
+      const hPos = horizon.geometry.getAttribute('position');
+      const hCol = horizon.geometry.getAttribute('color');
+      expect(hPos.count).toBeGreaterThan(200);
+      expect(hCol.count).toBe(hPos.count);
+      disposeObject3D(horizon);
+    }
+
+    // Alpine rises into valley walls on both sides
+    expect(sampleTerrainOffsetY(100, 120, 100, 'right', 'alpine')).toBeGreaterThan(10);
+    expect(sampleTerrainOffsetY(-100, 120, 100, 'left', 'alpine')).toBeGreaterThan(10);
+
+    // Coastal drops toward ocean on left and rises inland on right
+    expect(sampleTerrainOffsetY(-100, 80, 100, 'left', 'coastal')).toBeLessThan(COASTAL_WATER_Y + 6);
+    expect(sampleTerrainOffsetY(100, 80, 100, 'right', 'coastal')).toBeGreaterThan(10);
+
+    // Biome splat colors differentiate meadow vs snow & flat vs steep cliff
+    const meadow = new THREE.Color();
+    const snow = new THREE.Color();
+    const cliff = new THREE.Color();
+    sampleTerrainColor(1.0, 0.08, 6, 10, 20, 'alpine', meadow);
+    sampleTerrainColor(36.0, 0.25, 110, 10, 20, 'alpine', snow);
+    sampleTerrainColor(8.0, 0.85, 30, 10, 20, 'alpine', cliff);
+    expect(snow.r + snow.g + snow.b).toBeGreaterThan(meadow.r + meadow.g + meadow.b + 0.8);
+    expect(cliff.equals(meadow)).toBe(false);
+
+    const alpineDetail = createTerrainDetailTexture('alpine');
+    const coastalDetail = createTerrainDetailTexture('coastal');
+    const kyotoDetail = createTerrainDetailTexture('kyoto');
+
+    for (const detail of [alpineDetail, coastalDetail, kyotoDetail]) {
+      expect(detail.map.image.width).toBe(256);
+      expect(detail.map.image.height).toBe(256);
+      expect(detail.bumpMap.image.width).toBe(256);
+      expect(detail.roughnessMap.image.width).toBe(256);
+      expect(detail.map.wrapS).toBe(THREE.RepeatWrapping);
+      expect(detail.bumpMap.wrapT).toBe(THREE.RepeatWrapping);
+      expect(detail.roughnessMap.wrapS).toBe(THREE.RepeatWrapping);
+      expect(detail.map.generateMipmaps).toBe(true);
+
+      // Verify non-trivial randomized texture variance
+      const bytes = detail.map.image.data as Uint8Array;
+      let minR = 255;
+      let maxR = 0;
+      for (let i = 0; i < bytes.length; i += 64) {
+        if (bytes[i] < minR) minR = bytes[i];
+        if (bytes[i] > maxR) maxR = bytes[i];
+      }
+      expect(maxR - minR).toBeGreaterThan(25);
+    }
+
+    // Verify each theme produces distinct randomized texture buffers
+    const aBytes = alpineDetail.map.image.data as Uint8Array;
+    const cBytes = coastalDetail.map.image.data as Uint8Array;
+    const kBytes = kyotoDetail.map.image.data as Uint8Array;
+    let diffAC = 0;
+    let diffAK = 0;
+    for (let i = 0; i < 4000; i += 4) {
+      diffAC += Math.abs(aBytes[i] - cBytes[i]);
+      diffAK += Math.abs(aBytes[i] - kBytes[i]);
+    }
+    expect(diffAC).toBeGreaterThan(500);
+    expect(diffAK).toBeGreaterThan(500);
+
+    // Mountain horizon accepts optional detail textures & populates UVs
+    const texturedHorizon = buildMountainHorizon('alpine', alpineDetail);
+    expect(texturedHorizon.geometry.getAttribute('uv').count).toBe(
+      texturedHorizon.geometry.getAttribute('position').count,
+    );
+    texturedHorizon.geometry.dispose();
+    (texturedHorizon.material as THREE.MeshStandardMaterial).dispose();
+
+    for (const detail of [alpineDetail, coastalDetail, kyotoDetail]) {
+      detail.map.dispose();
+      detail.bumpMap.dispose();
+      detail.roughnessMap.dispose();
+    }
+
+    // Cached terrain detail textures return shared singletons across calls
+    const cachedA1 = getTerrainDetailTexture('alpine');
+    const cachedA2 = getTerrainDetailTexture('alpine');
+    expect(cachedA1).toBe(cachedA2);
+    expect(cachedA1.map.userData.shared).toBe(true);
+    expect(cachedA1.bumpMap.userData.shared).toBe(true);
+    expect(cachedA1.roughnessMap.userData.shared).toBe(true);
+
+    const ocean = buildCoastalOceanMesh();
+    expect(ocean.mesh).toBeInstanceOf(THREE.Mesh);
+    expect(ocean.mesh.position.y).toBe(COASTAL_WATER_Y);
+    ocean.update(1.5);
+    disposeObject3D(ocean.mesh);
+    const oceanMat = ocean.mesh.material as THREE.MeshStandardMaterial;
+    oceanMat.normalMap?.dispose();
+  });
+
+  it('matches real-world Google Maps vegetation density profiles across all three worlds', () => {
+    const alpCfg = getThemeFloraDensityConfig('alpine');
+    const cstCfg = getThemeFloraDensityConfig('coastal');
+    const kyoCfg = getThemeFloraDensityConfig('kyoto');
+
+    expect(kyoCfg.propSlotM).toBeLessThan(alpCfg.propSlotM);
+    expect(kyoCfg.propSlotM).toBeLessThan(cstCfg.propSlotM);
+    expect(kyoCfg.propCount).toBeGreaterThan(alpCfg.propCount);
+    expect(kyoCfg.bgCount).toBeGreaterThan(cstCfg.bgCount);
+
+    // Alpine: dense in lower valley, treeless above treeline (0.88) while krummholz stays visible
+    let alpLowTrees = 0;
+    let alpHighTrees = 0;
+    let alpHighLowFlora = 0;
+    for (let s = 0; s < 120; s++) {
+      if (
+        evaluateRoadsideFloraVisibility({
+          theme: 'alpine',
+          worldDistM: s * 6.2,
+          side: 'right',
+          isLowFlora: false,
+          species: 'norway-spruce',
+          layer: 'foreground',
+          elevNorm: 0.15,
+          slot: s,
+        })
+      ) {
+        alpLowTrees += 1;
+      }
+      if (
+        evaluateRoadsideFloraVisibility({
+          theme: 'alpine',
+          worldDistM: s * 6.2,
+          side: 'right',
+          isLowFlora: false,
+          species: 'norway-spruce',
+          layer: 'foreground',
+          elevNorm: 0.88,
+          slot: s,
+        })
+      ) {
+        alpHighTrees += 1;
+      }
+      if (
+        evaluateRoadsideFloraVisibility({
+          theme: 'alpine',
+          worldDistM: s * 6.2,
+          side: 'right',
+          isLowFlora: true,
+          species: 'granite-krummholz',
+          layer: 'foreground',
+          elevNorm: 0.88,
+          slot: s,
+        })
+      ) {
+        alpHighLowFlora += 1;
+      }
+    }
+    expect(alpLowTrees / 120).toBeGreaterThanOrEqual(0.65);
+    expect(alpHighTrees).toBe(0);
+    expect(alpHighLowFlora).toBe(120);
+
+    // Coastal: 0% background trees on ocean side; canyon pockets inland (~25-45%)
+    let cstOceanBg = 0;
+    let cstInlandTrees = 0;
+    for (let s = 0; s < 200; s++) {
+      if (
+        evaluateRoadsideFloraVisibility({
+          theme: 'coastal',
+          worldDistM: s * 6.5,
+          side: 'left',
+          isLowFlora: false,
+          species: 'monterey-cypress',
+          layer: 'background',
+          elevNorm: 0.3,
+          slot: s,
+        })
+      ) {
+        cstOceanBg += 1;
+      }
+      if (
+        evaluateRoadsideFloraVisibility({
+          theme: 'coastal',
+          worldDistM: s * 6.5,
+          side: 'right',
+          isLowFlora: false,
+          species: 'coast-live-oak',
+          layer: 'foreground',
+          elevNorm: 0.3,
+          slot: s,
+        })
+      ) {
+        cstInlandTrees += 1;
+      }
+    }
+    expect(cstOceanBg).toBe(0);
+    expect(cstInlandTrees / 200).toBeGreaterThan(0.2);
+    expect(cstInlandTrees / 200).toBeLessThan(0.5);
+
+    // Kyoto: closed-canopy wall (>= 90% foreground & background tall trees/bamboo)
+    let kyoFg = 0;
+    for (let s = 0; s < 120; s++) {
+      if (
+        evaluateRoadsideFloraVisibility({
+          theme: 'kyoto',
+          worldDistM: s * 4.4,
+          side: 'left',
+          isLowFlora: false,
+          species: 'moso-bamboo',
+          layer: 'foreground',
+          elevNorm: 0.4,
+          slot: s,
+        })
+      ) {
+        kyoFg += 1;
+      }
+    }
+    expect(kyoFg / 120).toBeGreaterThanOrEqual(0.9);
+  });
+
+  it('centers world slicing window around camera view and orders graphics quality presets', () => {
+    const spanM = 264;
+    const chaseStart = computeCameraWindowStartM(-4.55, 0.99, spanM);
+    expect(chaseStart).toBeLessThan(-15);
+    expect(chaseStart).toBeGreaterThan(-35);
+    expect(chaseStart + spanM).toBeGreaterThan(200);
+
+    // Side camera shows far behind the rider (no rear cutoff) while still covering ahead
+    const sideStart = computeCameraWindowStartM(1.2, -0.22, spanM);
+    expect(sideStart).toBeLessThan(-130);
+    expect(sideStart + spanM).toBeGreaterThan(90);
+
+    const droneStart = computeCameraWindowStartM(-9.5, 0.85, spanM);
+    expect(droneStart).toBeLessThan(-35);
+
+    // Main rider stays full sharpness & shadow resolution across every quality preset
+    for (const q of ['eco', 'balanced', 'ultra'] as const) {
+      expect(GRAPHICS_QUALITY_PRESETS[q].maxDpr).toBe(2.0);
+      expect(GRAPHICS_QUALITY_PRESETS[q].antialias).toBe(true);
+      expect(GRAPHICS_QUALITY_PRESETS[q].shadowMapSize).toBeGreaterThanOrEqual(1024);
+    }
+
+    // World scenery & other-rider density/cost scale cleanly across presets
+    expect(GRAPHICS_QUALITY_PRESETS.eco.floraScale).toBeLessThan(
+      GRAPHICS_QUALITY_PRESETS.balanced.floraScale,
+    );
+    expect(GRAPHICS_QUALITY_PRESETS.balanced.floraScale).toBeLessThan(
+      GRAPHICS_QUALITY_PRESETS.ultra.floraScale,
+    );
+    expect(GRAPHICS_QUALITY_PRESETS.eco.ambientRiderCount).toBeLessThan(
+      GRAPHICS_QUALITY_PRESETS.balanced.ambientRiderCount,
+    );
+    expect(GRAPHICS_QUALITY_PRESETS.balanced.ambientRiderCount).toBeLessThan(
+      GRAPHICS_QUALITY_PRESETS.ultra.ambientRiderCount,
+    );
+    expect(GRAPHICS_QUALITY_PRESETS.eco.useEzTrees).toBe(false);
+    expect(GRAPHICS_QUALITY_PRESETS.balanced.useEzTrees).toBe(true);
+    expect(GRAPHICS_QUALITY_PRESETS.eco.terrainAntiTile).toBe(false);
+    expect(GRAPHICS_QUALITY_PRESETS.balanced.terrainAntiTile).toBe(true);
+    expect(GRAPHICS_QUALITY_PRESETS.ultra.otherRiderShadows).toBe(true);
+    expect(GRAPHICS_QUALITY_PRESETS.eco.lodNearM).toBeLessThan(
+      GRAPHICS_QUALITY_PRESETS.balanced.lodNearM,
+    );
+    expect(GRAPHICS_QUALITY_PRESETS.balanced.lodNearM).toBeLessThan(
+      GRAPHICS_QUALITY_PRESETS.ultra.lodNearM,
+    );
+    expect(GRAPHICS_QUALITY_PRESETS.eco.grassFadeEndM).toBeLessThan(
+      GRAPHICS_QUALITY_PRESETS.balanced.grassFadeEndM,
+    );
+    expect(GRAPHICS_QUALITY_PRESETS.balanced.grassFadeEndM).toBeLessThan(
+      GRAPHICS_QUALITY_PRESETS.ultra.grassFadeEndM,
+    );
+
+    // Curated Distance LOD aggressiveness presets scale monotonically
+    expect(LOD_DISTANCE_PRESETS.aggressive.lodNearM).toBeLessThan(
+      LOD_DISTANCE_PRESETS.average.lodNearM,
+    );
+    expect(LOD_DISTANCE_PRESETS.average.lodNearM).toBeLessThan(
+      LOD_DISTANCE_PRESETS.mild.lodNearM,
+    );
+    expect(LOD_DISTANCE_PRESETS.mild.lodNearM).toBeLessThan(
+      LOD_DISTANCE_PRESETS.off.lodNearM,
+    );
+    expect(LOD_DISTANCE_PRESETS.aggressive.lodFarM).toBeLessThan(
+      LOD_DISTANCE_PRESETS.average.lodFarM,
+    );
+    expect(LOD_DISTANCE_PRESETS.average.lodFarM).toBeLessThan(
+      LOD_DISTANCE_PRESETS.mild.lodFarM,
+    );
+    expect(LOD_DISTANCE_PRESETS.mild.lodFarM).toBeLessThan(
+      LOD_DISTANCE_PRESETS.off.lodFarM,
+    );
+    expect(LOD_DISTANCE_PRESETS.aggressive.grassFadeEndM).toBeLessThan(
+      LOD_DISTANCE_PRESETS.average.grassFadeEndM,
+    );
+    expect(LOD_DISTANCE_PRESETS.average.grassFadeEndM).toBeLessThan(
+      LOD_DISTANCE_PRESETS.mild.grassFadeEndM,
+    );
+    expect(LOD_DISTANCE_PRESETS.mild.grassFadeEndM).toBeLessThan(
+      LOD_DISTANCE_PRESETS.off.grassFadeEndM,
+    );
+    expect(LOD_DISTANCE_PRESETS.off.terrainShaderLod).toBe(false);
+    expect(LOD_DISTANCE_PRESETS.off.riderIkLod).toBe(false);
+    expect(LOD_DISTANCE_PRESETS.average.terrainShaderLod).toBe(true);
+  });
+
+  it('wraps flora in 3-tier camera-distance THREE.LOD and protects shared far proxy assets on dispose', () => {
+    const highDetail = buildSceneryProp('alpine', 2, 'right');
+    const midFallback = buildSceneryProp('alpine', 2, 'right');
+    // Force a tall tree species for 3-tier verification
+    highDetail.userData.isLowFlora = false;
+    highDetail.userData.species = 'norway-spruce';
+
+    const countTris = (obj: THREE.Object3D): number => {
+      let tris = 0;
+      obj.traverse((child) => {
+        if (child instanceof THREE.Mesh) {
+          const geo = child.geometry;
+          tris += geo.index ? geo.index.count / 3 : geo.attributes.position.count / 3;
+        }
+      });
+      return tris;
+    };
+
+    const lod = wrapPropWithLod(highDetail, {
+      nearDistM: 50,
+      farDistM: 120,
+      midFallback,
+    });
+    expect(lod).toBeInstanceOf(THREE.LOD);
+    expect(lod.levels).toHaveLength(3);
+    expect(lod.levels[0].distance).toBe(0);
+    expect(lod.levels[1].distance).toBe(50);
+    expect(lod.levels[2].distance).toBe(120);
+    expect(lod.userData.species).toBe('norway-spruce');
+    expect(lod.userData.theme).toBe('alpine');
+
+    const farProxy = lod.levels[2].object;
+    const highTris = countTris(highDetail);
+    const farTris = countTris(farProxy);
+    expect(farTris).toBeGreaterThan(0);
+    expect(farTris).toBeLessThan(highTris * 0.25);
+
+    const sharedGeos: THREE.BufferGeometry[] = [];
+    farProxy.traverse((child) => {
+      if (child instanceof THREE.Mesh) {
+        expect(child.castShadow).toBe(false);
+        expect(child.receiveShadow).toBe(false);
+        expect(child.geometry.userData.shared).toBe(true);
+        sharedGeos.push(child.geometry);
+      }
+    });
+    expect(sharedGeos.length).toBeGreaterThan(0);
+
+    // Distance switching via THREE.LOD.update(camera)
+    const cam = new THREE.PerspectiveCamera(58, 16 / 9, 0.2, 460);
+    lod.updateMatrixWorld(true);
+
+    cam.position.set(0, 2, 15);
+    cam.updateMatrixWorld(true);
+    lod.update(cam);
+    expect(lod.levels[0].object.visible).toBe(true);
+    expect(lod.levels[1].object.visible).toBe(false);
+    expect(lod.levels[2].object.visible).toBe(false);
+
+    cam.position.set(0, 2, 80);
+    cam.updateMatrixWorld(true);
+    lod.update(cam);
+    expect(lod.levels[0].object.visible).toBe(false);
+    expect(lod.levels[1].object.visible).toBe(true);
+    expect(lod.levels[2].object.visible).toBe(false);
+
+    cam.position.set(0, 2, 150);
+    cam.updateMatrixWorld(true);
+    lod.update(cam);
+    expect(lod.levels[0].object.visible).toBe(false);
+    expect(lod.levels[1].object.visible).toBe(false);
+    expect(lod.levels[2].object.visible).toBe(true);
+
+    // Shared proxy geometries must NOT be disposed when the LOD is disposed
+    const disposeSpy = vi.spyOn(sharedGeos[0], 'dispose');
+    disposeObject3D(lod);
+    expect(disposeSpy).not.toHaveBeenCalled();
+    disposeSpy.mockRestore();
   });
 });

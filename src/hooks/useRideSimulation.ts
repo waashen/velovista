@@ -327,9 +327,9 @@ export function useRideSimulation({
     return summary;
   }, []);
 
-  const discardRide = useCallback(() => {
+  const discardRide = useCallback((nextRoute?: RouteDefinition) => {
     const session = sessionRef.current!;
-    const route = liveInputsRef.current.activeRoute;
+    const route = nextRoute ?? liveInputsRef.current.activeRoute;
     session.reset(route, false);
     physRef.current = session.phys;
     liveInputsRef.current.onWorkoutElapsedChange(0);

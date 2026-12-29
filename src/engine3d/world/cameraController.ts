@@ -72,3 +72,17 @@ export function updateStageCamera(
   camera.position.copy(camPos);
   camera.lookAt(camLook);
 }
+
+/**
+ * Computes the Z start offset (relative to the rider at Z = 0) for a sliding
+ * road/terrain/flora window centered around what the active camera can see.
+ * Fixes rear world cutoff in the `side` camera where `camDirZ` is near zero or negative.
+ */
+export function computeCameraWindowStartM(
+  camZ: number,
+  camDirZ: number,
+  spanM: number,
+): number {
+  const fwdFrac = Math.max(0.08, Math.min(0.92, 0.5 + camDirZ * 0.42));
+  return camZ - spanM * (1 - fwdFrac);
+}

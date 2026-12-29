@@ -21,6 +21,7 @@ const LOADOUT_KEY = 'velovista.loadout.v1';
 
 export const DEFAULT_SETTINGS: RiderSettings = {
   ftpWatts: 220,
+  maxHrBpm: 190,
   riderWeightKg: 75,
   bikeWeightKg: 9,
   trainerDifficultyPct: 50,
@@ -28,6 +29,8 @@ export const DEFAULT_SETTINGS: RiderSettings = {
   unlinkVideoSpeedFromPower: false,
   autoPauseEnabled: false,
   unitSystem: 'metric',
+  graphicsQuality: 'balanced',
+  lodAggressiveness: 'average',
 };
 
 function loadJson<T>(key: string, fallback: T): T {

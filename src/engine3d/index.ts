@@ -1,9 +1,13 @@
 export { disposeObject3D } from './core/disposeObject3D';
 export {
+  GRAPHICS_QUALITY_PRESETS,
+  LOD_DISTANCE_PRESETS,
   createConfiguredRenderer,
   createStudioEnvironment,
   teardownRenderer,
   type ConfiguredRendererOptions,
+  type GraphicsQualityPreset,
+  type LodDistancePreset,
 } from './core/webGlUtils';
 
 export { solveLegIK, solveArmIK } from './kinematics/ikSolver';
@@ -104,12 +108,44 @@ export {
 export { THEME_VISUALS, roadCurveX, type ThemeVisuals } from './world/themes';
 export {
   ROAD_TILE_LENGTH_M,
+  ROAD_PATTERN_TILES,
+  REGIONAL_FLORA_SPECIES,
+  EZ_TREE_SPECIES,
+  TERRAIN_LAT_OFFSETS,
+  TERRAIN_COLS_PER_SIDE,
+  COASTAL_WATER_Y,
   createRoadTexture,
+  createRoadBumpTexture,
   createSkyDome,
   buildSceneryProp,
+  buildBackgroundTreeProp,
+  wrapPropWithLod,
+  getThemeFloraDensityConfig,
+  evaluateRoadsideFloraVisibility,
+  createEzTreeTemplateCache,
+  loadEzTreeTemplateCache,
+  disposeEzTreeTemplateCache,
+  createGrassClumpGeometry,
+  getRegionalGrassPalette,
+  createVergeAccentGeometry,
+  getRegionalAccentPalette,
+  sampleTerrainOffsetY,
+  sampleTerrainColor,
+  createTerrainDetailTexture,
+  getTerrainDetailTexture,
+  applyTerrainAntiTilingShader,
+  buildMountainHorizon,
+  buildCoastalOceanMesh,
+  buildRoadsideDelineator,
+  buildRoadSurfaceDecal,
   buildArchGantry,
+  type EzTreeTemplateCache,
+  type FloraLodOptions,
+  type TerrainDetailTextures,
+  type ThemeFloraDensityConfig,
 } from './world/worldMeshes';
 export {
+  computeCameraWindowStartM,
   createCameraRigState,
   updateStageCamera,
   type CameraRigState,

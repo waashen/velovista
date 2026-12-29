@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Compass, Flag, Maximize2, Minimize2, Mountain, X, Zap } from 'lucide-react';
 import type { RouteDefinition, RouteSegment, SegmentBestRecord, UnitSystem } from '../types/ride';
 import type { RouteOverlayMode } from '../types/ui';
+import { getGradeStyle } from '../services/powerZones';
 import { resolveRouteDistance } from '../services/routeEngine';
 import { buildRouteMapProjection } from '../services/routeProjection';
 import {
@@ -10,6 +11,7 @@ import {
   formatElevation,
   formatShortDistance,
 } from '../utils/units';
+import { ElevationStrip } from './ElevationStrip';
 
 export { buildRouteMapProjection };
 export type { RouteOverlayMode };
@@ -41,24 +43,46 @@ export function RouteMapOverlay({
   onChangeMode,
   unitSystem = 'metric',
 }: RouteMapOverlayProps) {
-  const miniProj = useMemo(() => buildRouteMapProjection(route, 200, 136, 15), [route]);
+  const miniProj = useMemo(() => buildRouteMapProjection(route, 200, 124, 14), [route]);
   const fullProj = useMemo(() => buildRouteMapProjection(route, 460, 320, 30), [route]);
 
   if (mode === 'hidden') return null;
 
   const routeLen = Math.max(1, route.distanceM);
-  const { effectiveDistanceM: wrappedRiderM, lapNumber } = resolveRouteDistance(route, distanceM);
+  const {
+    effectiveDistanceM: wrappedRiderM,
+    lapNumber,
+    reversing,
+    isClosedLoop,
+  } = resolveRouteDistance(route, distanceM);
+  const distToTurnaroundM = reversing ? wrappedRiderM : Math.max(0, routeLen - wrappedRiderM);
 
-  // Determine nearest upcoming segment along the lap
+  // Determine nearest upcoming segment along the current leg/direction
   let nextSegment: RouteSegment | null = null;
   let distToNextM = Infinity;
   if (!activeSegment && route.segments.length > 0) {
     for (const seg of route.segments) {
-      let delta = seg.startM - wrappedRiderM;
-      if (delta <= 0) delta += routeLen;
-      if (delta < distToNextM) {
-        distToNextM = delta;
-        nextSegment = seg;
+      if (isClosedLoop) {
+        let delta = seg.startM - wrappedRiderM;
+        if (delta <= 0) delta += routeLen;
+        if (delta < distToNextM) {
+          distToNextM = delta;
+          nextSegment = seg;
+        }
+      } else if (reversing) {
+        if (seg.endM < wrappedRiderM) {
+          const delta = wrappedRiderM - seg.endM;
+          if (delta < distToNextM) {
+            distToNextM = delta;
+            nextSegment = seg;
+          }
+        }
+      } else if (seg.startM > wrappedRiderM) {
+        const delta = seg.startM - wrappedRiderM;
+        if (delta < distToNextM) {
+          distToNextM = delta;
+          nextSegment = seg;
+        }
       }
     }
   }
@@ -67,6 +91,7 @@ export function RouteMapOverlay({
     const rider = miniProj.projectDistance(distanceM);
     const ghost = miniProj.projectDistance(ghostDistanceM);
     const startPt = miniProj.points[0];
+    const endPt = miniProj.points[miniProj.points.length - 1];
 
     return (
       <aside className={`route-map-card glass-card ${rideStarted ? 'with-hud' : 'pre-ride'}`}>
@@ -75,7 +100,9 @@ export function RouteMapOverlay({
             <Compass size={13} className="text-sky" /> ROUTE
           </span>
           <div className="mini-icon-actions">
-            <span className="lap-pill mono">LAP {lapNumber}</span>
+            <span className="lap-pill mono">
+              {isClosedLoop ? `LAP ${lapNumber}` : `${reversing ? 'RET' : 'OUT'} · L${lapNumber}`}
+            </span>
             <button
               className="mini-icon-btn"
               onClick={() => onChangeMode('expanded')}
@@ -96,12 +123,27 @@ export function RouteMapOverlay({
         </div>
 
         <div
+          className="route-profile-upper"
+          onClick={() => onChangeMode('expanded')}
+          title="Click to expand route & profile"
+        >
+          <ElevationStrip
+            route={route}
+            distanceM={distanceM}
+            ghostDistanceM={ghostDistanceM}
+            ghostEnabled={ghostEnabled}
+            width={220}
+            height={54}
+          />
+        </div>
+
+        <div
           className="route-map-svg-wrap"
           onClick={() => onChangeMode('expanded')}
           title="Click to expand map"
         >
           <svg
-            viewBox="0 0 200 136"
+            viewBox="0 0 200 124"
             className="route-map-svg"
             aria-label={`Route map for ${route.name}`}
           >
@@ -155,6 +197,13 @@ export function RouteMapOverlay({
               </g>
             )}
 
+            {!miniProj.isClosedLoop && endPt && (
+              <g transform={`translate(${endPt.x}, ${endPt.y})`}>
+                <circle r={4.2} fill="#0f172a" stroke="#f59e0b" strokeWidth={1.8} />
+                <circle r={1.5} fill="#f59e0b" />
+              </g>
+            )}
+
             {ghostEnabled && (
               <circle
                 cx={ghost.x}
@@ -187,13 +236,18 @@ export function RouteMapOverlay({
               {formatDistanceValue(wrappedRiderM, unitSystem, 1)} /{' '}
               {formatDistance(routeLen, unitSystem, 1)}
             </span>
-            <span
-              className={
-                rider.gradePct >= 5.5 ? 'text-amber' : rider.gradePct >= 2.5 ? 'text-sky' : ''
-              }
-            >
-              {rider.gradePct >= 0 ? `+${rider.gradePct.toFixed(1)}` : rider.gradePct.toFixed(1)}%
-            </span>
+            <span>{formatElevation(rider.elevationM, unitSystem)}</span>
+            {(() => {
+              const gs = getGradeStyle(rider.gradePct);
+              return (
+                <span
+                  className={gs.isExtreme ? 'grade-extreme-pill' : undefined}
+                  style={{ color: gs.color, padding: gs.isExtreme ? '0 4px' : undefined }}
+                >
+                  {rider.gradePct >= 0 ? `+${rider.gradePct.toFixed(1)}` : rider.gradePct.toFixed(1)}%
+                </span>
+              );
+            })()}
           </div>
 
           <div className="route-next-seg">
@@ -207,6 +261,10 @@ export function RouteMapOverlay({
               <span>
                 Next: <strong>{nextSegment.name}</strong> ·{' '}
                 {formatDistance(distToNextM, unitSystem, 1)}
+              </span>
+            ) : !isClosedLoop ? (
+              <span>
+                Turnaround · {formatDistance(distToTurnaroundM, unitSystem, 1)}
               </span>
             ) : (
               <span>
@@ -223,6 +281,7 @@ export function RouteMapOverlay({
   const rider = fullProj.projectDistance(distanceM);
   const ghost = fullProj.projectDistance(ghostDistanceM);
   const startPt = fullProj.points[0];
+  const endPt = fullProj.points[fullProj.points.length - 1];
 
   return (
     <div className="route-overlay-backdrop" onClick={() => onChangeMode('mini')}>
@@ -236,7 +295,11 @@ export function RouteMapOverlay({
           <div>
             <div className="route-expanded-title-row">
               <h2>{route.name}</h2>
-              <span className="lap-pill mono">LAP {lapNumber}</span>
+              <span className="lap-pill mono">
+                {isClosedLoop
+                  ? `LAP ${lapNumber}`
+                  : `${reversing ? 'RETURN LEG' : 'OUTBOUND'} · L${lapNumber}`}
+              </span>
               <span className="route-loop-badge">
                 {fullProj.isClosedLoop ? 'Closed GPS Loop' : 'Out & Back'}
               </span>
@@ -264,7 +327,18 @@ export function RouteMapOverlay({
         </div>
 
         <div className="route-expanded-grid">
-          <div className="route-expanded-map-wrap">
+          <div className="route-expanded-visuals">
+            <div className="route-expanded-profile">
+              <ElevationStrip
+                route={route}
+                distanceM={distanceM}
+                ghostDistanceM={ghostDistanceM}
+                ghostEnabled={ghostEnabled}
+                width={460}
+                height={78}
+              />
+            </div>
+            <div className="route-expanded-map-wrap">
             <svg
               viewBox="0 0 460 320"
               className="route-map-svg"
@@ -328,6 +402,13 @@ export function RouteMapOverlay({
                 </g>
               )}
 
+              {!fullProj.isClosedLoop && endPt && (
+                <g transform={`translate(${endPt.x}, ${endPt.y})`}>
+                  <circle r={6.5} fill="#0f172a" stroke="#f59e0b" strokeWidth={2.2} />
+                  <circle r={2.4} fill="#f59e0b" />
+                </g>
+              )}
+
               {ghostEnabled && (
                 <g transform={`translate(${ghost.x}, ${ghost.y})`}>
                   <circle r={5.5} fill="#22d3ee" stroke="#083344" strokeWidth={1.8} />
@@ -356,22 +437,31 @@ export function RouteMapOverlay({
 
             <div className="route-slope-legend">
               <span>
-                <i style={{ background: '#64748b' }} />
-                &lt;2.5%
-              </span>
-              <span>
                 <i style={{ background: '#38bdf8' }} />
-                2.5–5.5%
+                &lt;0%
               </span>
               <span>
-                <i style={{ background: '#f59e0b' }} />
-                5.5–8.5%
+                <i style={{ background: '#22c55e' }} />
+                0–3%
               </span>
               <span>
-                <i style={{ background: '#f43f5e' }} />
-                8.5%+
+                <i style={{ background: '#facc15' }} />
+                3–7%
+              </span>
+              <span>
+                <i style={{ background: '#fb923c' }} />
+                7–10%
+              </span>
+              <span>
+                <i style={{ background: '#ef4444' }} />
+                10–15%
+              </span>
+              <span>
+                <i style={{ background: '#090d14', border: '1px solid #ef4444' }} />
+                15%+
               </span>
             </div>
+          </div>
           </div>
 
           <div className="route-expanded-side">

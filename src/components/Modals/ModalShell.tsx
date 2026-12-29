@@ -7,6 +7,7 @@ interface ModalShellProps {
   subtitle?: ReactNode;
   onClose: () => void;
   panelClassName?: string;
+  elevated?: boolean;
   children: ReactNode;
 }
 
@@ -16,6 +17,7 @@ export function ModalShell({
   subtitle,
   onClose,
   panelClassName,
+  elevated = false,
   children,
 }: ModalShellProps) {
   if (!open) return null;
@@ -25,7 +27,10 @@ export function ModalShell({
     : 'modal-panel glass-card';
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div
+      className={elevated ? 'modal-backdrop modal-backdrop-elevated' : 'modal-backdrop'}
+      onClick={onClose}
+    >
       <div
         className={panelClass}
         role="dialog"

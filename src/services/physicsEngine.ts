@@ -12,6 +12,7 @@ export const AIR_DENSITY = 1.225;
 export const DEFAULT_CDA = 0.32;
 export const DEFAULT_CRR = 0.004;
 export const DRIVETRAIN_EFFICIENCY = 0.97;
+const MIN_DRIVE_VELOCITY_MPS = 0.5;
 
 /** ISO/ETRTO 700c road rim Bead Seat Diameter (mm). */
 export const WHEEL_700C_BSD_MM = 622;
@@ -69,14 +70,15 @@ export function solveSteadyStateSpeedMps(input: BikePhysicsInput): number {
     return clamp(Math.sqrt(netDownhill / Math.max(1e-6, 0.5 * rho * effectiveCda)), 0, 25);
   }
 
-  const fDriveZero = (DRIVETRAIN_EFFICIENCY * Math.max(0, input.powerW)) / 1.5;
+  const fDriveZero = (DRIVETRAIN_EFFICIENCY * Math.max(0, input.powerW)) / MIN_DRIVE_VELOCITY_MPS;
   if (fDriveZero <= fGravity + fRolling) return 0;
 
   let lo = 0;
   let hi = 25;
   for (let i = 0; i < 24; i++) {
     const mid = (lo + hi) * 0.5;
-    const fDrive = (DRIVETRAIN_EFFICIENCY * Math.max(0, input.powerW)) / Math.max(mid, 1.5);
+    const fDrive =
+      (DRIVETRAIN_EFFICIENCY * Math.max(0, input.powerW)) / Math.max(mid, MIN_DRIVE_VELOCITY_MPS);
     const fResist = fGravity + fRolling + 0.5 * rho * effectiveCda * mid * mid;
     if (fDrive > fResist) {
       lo = mid;
@@ -195,7 +197,8 @@ export function stepBikePhysics(
     };
   }
 
-  const fDrive = (DRIVETRAIN_EFFICIENCY * Math.max(0, input.powerW)) / Math.max(v, 1.5);
+  const fDrive =
+    (DRIVETRAIN_EFFICIENCY * Math.max(0, input.powerW)) / Math.max(v, MIN_DRIVE_VELOCITY_MPS);
   const fNet = fDrive - fGravity - fRolling - fAero;
   const accel = fNet / totalMass;
 

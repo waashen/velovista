@@ -22,7 +22,10 @@ export function disposeObject3D(root: THREE.Object3D): void {
 
   root.traverse((obj) => {
     const withGeo = obj as { geometry?: unknown };
-    if (withGeo.geometry instanceof THREE.BufferGeometry) {
+    if (
+      withGeo.geometry instanceof THREE.BufferGeometry &&
+      withGeo.geometry.userData?.shared !== true
+    ) {
       geometries.add(withGeo.geometry);
     }
 
@@ -34,11 +37,14 @@ export function disposeObject3D(root: THREE.Object3D): void {
     const withMat = obj as { material?: unknown };
     if (Array.isArray(withMat.material)) {
       for (const m of withMat.material) {
-        if (m instanceof THREE.Material) {
+        if (m instanceof THREE.Material && m.userData?.shared !== true) {
           materials.add(m);
         }
       }
-    } else if (withMat.material instanceof THREE.Material) {
+    } else if (
+      withMat.material instanceof THREE.Material &&
+      withMat.material.userData?.shared !== true
+    ) {
       materials.add(withMat.material);
     }
   });

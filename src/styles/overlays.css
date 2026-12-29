@@ -277,10 +277,20 @@
   position: absolute;
   right: 16px;
   z-index: var(--z-map);
-  width: 215px;
-  padding: 10px 12px;
+  width: 236px;
+  padding: 9px 11px;
   border-radius: var(--radius-md);
   transition: top 0.2s ease;
+}
+
+.route-profile-upper {
+  margin-bottom: 6px;
+  cursor: pointer;
+}
+
+.route-profile-upper .elevation-strip {
+  height: 54px;
+  margin-bottom: 0;
 }
 
 .route-map-card.pre-ride {
@@ -288,7 +298,7 @@
 }
 
 .route-map-card.with-hud {
-  top: 204px;
+  top: 84px;
 }
 
 .route-map-header {
@@ -439,6 +449,17 @@
   grid-template-columns: minmax(280px, 1.35fr) 1fr;
   gap: 16px;
   align-items: stretch;
+}
+
+.route-expanded-visuals {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.route-expanded-profile .elevation-strip {
+  height: 78px;
+  margin-bottom: 0;
 }
 
 .route-expanded-map-wrap {

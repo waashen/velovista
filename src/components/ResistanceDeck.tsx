@@ -2,6 +2,8 @@ import { Minus, Plus, SlidersHorizontal, Zap } from 'lucide-react';
 import type { ControlMode, WorkoutDefinition } from '../types/ride';
 import { ZONE_PRESETS, getPowerZone } from '../services/powerZones';
 import { getWorkoutStepAt } from '../services/workoutEngine';
+import { formatClock } from '../utils/format';
+import { formatDistance } from '../utils/units';
 
 interface ResistanceDeckProps {
   mode: ControlMode;
@@ -20,6 +22,13 @@ interface ResistanceDeckProps {
   onAdjustWorkoutBias: (delta: number) => void;
   onStopWorkout: () => void;
   trainerControlReady: boolean;
+  elapsedSec: number;
+  distanceM: number;
+  unitSystem: 'metric' | 'imperial';
+  isVideoMode: boolean;
+  effectivePlaybackRate: number;
+  unlinkVideoSpeedFromPower: boolean;
+  onChangeUnlinkVideoSpeed: (unlinked: boolean) => void;
 }
 
 export function ResistanceDeck({
@@ -27,7 +36,6 @@ export function ResistanceDeck({
   onModeChange,
   virtualGear,
   onShiftGear,
-  routeGradePct,
   effectiveGradePct,
   ergTargetWatts,
   onAdjustErg,
@@ -39,6 +47,13 @@ export function ResistanceDeck({
   onAdjustWorkoutBias,
   onStopWorkout,
   trainerControlReady,
+  elapsedSec,
+  distanceM,
+  unitSystem,
+  isVideoMode,
+  effectivePlaybackRate,
+  unlinkVideoSpeedFromPower,
+  onChangeUnlinkVideoSpeed,
 }: ResistanceDeckProps) {
   const zone = getPowerZone(ergTargetWatts, ftpWatts);
 
@@ -70,21 +85,21 @@ export function ResistanceDeck({
             className={`mode-pill ${mode === 'SIM' ? 'active-sim' : ''}`}
             onClick={() => onModeChange('SIM')}
           >
-            <SlidersHorizontal size={14} />
-            <span>SIM · Virtual Shifting</span>
+            <SlidersHorizontal size={12} />
+            <span>SIM</span>
           </button>
           <button
             className={`mode-pill ${mode === 'ERG' ? 'active-erg' : ''}`}
             onClick={() => onModeChange('ERG')}
           >
-            <Zap size={14} />
-            <span>ERG · Target Power</span>
+            <Zap size={12} />
+            <span>ERG</span>
           </button>
         </div>
 
         <div className="deck-status-hints">
-          <span className="kbd-hint">[M] Mode</span>
-          <span className="kbd-hint">[↑/↓] Shift</span>
+          <span className="kbd-hint">[M]</span>
+          <span className="kbd-hint">[↑↓]</span>
           <span className={`ftms-dot ${trainerControlReady ? 'ready' : ''}`}>
             {trainerControlReady ? 'FTMS LIVE' : 'LOCAL SIM'}
           </span>
@@ -98,13 +113,13 @@ export function ResistanceDeck({
             onClick={() => onShiftGear(-1)}
             aria-label="Shift down one virtual gear"
           >
-            <Minus size={22} />
-            <span className="shift-sub">EASIER</span>
+            <Minus size={16} />
+            <span className="shift-sub">EASY</span>
           </button>
 
           <div className="gear-center">
             <div className="gear-header">
-              <span className="gear-label">VIRTUAL GEAR</span>
+              <span className="gear-label">GEAR</span>
               <span className="gear-number">{virtualGear}</span>
               <span className="gear-max">/ 24</span>
             </div>
@@ -125,17 +140,11 @@ export function ResistanceDeck({
 
             <div className="grade-readouts">
               <span>
-                Slope: <strong>{routeGradePct >= 0 ? `+${routeGradePct.toFixed(1)}` : routeGradePct.toFixed(1)}%</strong>
-              </span>
-              <span className="divider-dot">•</span>
-              <span>
                 Trainer Feel:{' '}
                 <strong className={effectiveGradePct > 3 ? 'text-amber' : effectiveGradePct < -1 ? 'text-sky' : ''}>
                   {effectiveGradePct >= 0 ? `+${effectiveGradePct.toFixed(1)}` : effectiveGradePct.toFixed(1)}%
                 </strong>
               </span>
-              <span className="divider-dot">•</span>
-              <span className="muted-tip">Leave physical chain straight</span>
             </div>
           </div>
 
@@ -144,8 +153,8 @@ export function ResistanceDeck({
             onClick={() => onShiftGear(1)}
             aria-label="Shift up one virtual gear"
           >
-            <Plus size={22} />
-            <span className="shift-sub">HARDER</span>
+            <Plus size={16} />
+            <span className="shift-sub">HARD</span>
           </button>
         </div>
       ) : (
@@ -157,7 +166,7 @@ export function ResistanceDeck({
                   {activeWorkout.name} · <strong>{currentBlockInfo.label}</strong>
                 </span>
                 <span className="workout-meta">
-                  {fmtSec(currentBlockInfo.remainingSec)} left · Next: {currentBlockInfo.nextLabel}
+                  {fmtSec(currentBlockInfo.remainingSec)} · {currentBlockInfo.nextLabel}
                 </span>
                 <div className="bias-controls">
                   <button onClick={() => onAdjustWorkoutBias(-5)} title="Decrease workout intensity 5%">-5%</button>
@@ -189,9 +198,6 @@ export function ResistanceDeck({
                   {zone.label}
                 </span>
               </div>
-              <span className="erg-sub">
-                {Math.round((ergTargetWatts / Math.max(1, ftpWatts)) * 100)}% of {ftpWatts}W FTP · Auto-resistance locks watts at any cadence
-              </span>
             </div>
 
             <div className="erg-btn-group">
@@ -211,7 +217,6 @@ export function ResistanceDeck({
                   style={{ borderColor: isNear ? z.color : undefined }}
                   onClick={() => onSelectZone(z.ftpFactor)}
                 >
-                  <span className="zone-key">[{z.key}]</span>
                   <span className="zone-name" style={{ color: z.color }}>{z.label}</span>
                   <span className="zone-w">{target}W</span>
                 </button>
@@ -220,6 +225,31 @@ export function ResistanceDeck({
           </div>
         </div>
       )}
+
+      <div className="center-ride-meta mono">
+        <div className="meta-pill">
+          <span className="meta-label">TIME</span>
+          <strong>{formatClock(elapsedSec)}</strong>
+        </div>
+        <div className="meta-pill">
+          <span className="meta-label">DIST</span>
+          <strong>{formatDistance(distanceM, unitSystem, 2)}</strong>
+        </div>
+        <div className="meta-pill">
+          <span className="meta-label">VIDEO</span>
+          <strong>{effectivePlaybackRate.toFixed(2)}x</strong>
+          {isVideoMode && (
+            <label className="meta-lock-toggle" title="Lock video playback at 1.0x speed">
+              <input
+                type="checkbox"
+                checked={unlinkVideoSpeedFromPower}
+                onChange={(e) => onChangeUnlinkVideoSpeed(e.target.checked)}
+              />
+              <span>1x</span>
+            </label>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

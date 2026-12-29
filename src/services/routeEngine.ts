@@ -1,4 +1,5 @@
-import type { RouteDefinition, RoutePoint } from '../types/ride';
+import type { RouteDefinition, RoutePoint, ScenicTheme } from '../types/ride';
+import { roadCurveX } from '../engine3d/world/themes';
 import { haversineMeters } from '../utils/geo';
 import { clamp } from '../utils/math';
 
@@ -58,6 +59,15 @@ export function resolveRouteDistance(
   let effectiveDistanceM = 0;
   let reversing = false;
 
+  if (!isClosedLoop && distanceM < 0) {
+    return {
+      effectiveDistanceM: 0,
+      progress: 0,
+      lapNumber: 1,
+      reversing: false,
+      isClosedLoop,
+    };
+  }
   if (!isClosedLoop && distanceM >= 0) {
     const lap = Math.floor(distanceM / totalDist);
     const rem = distanceM % totalDist;
@@ -74,6 +84,17 @@ export function resolveRouteDistance(
     reversing,
     isClosedLoop,
   };
+}
+
+function findSegmentIndex(points: readonly RoutePoint[], distanceM: number): number {
+  let lo = 1;
+  let hi = points.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (points[mid].distanceM < distanceM) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
 }
 
 /**
@@ -115,37 +136,36 @@ export function sampleRouteAtDistance(
     };
   }
 
-  for (let i = 1; i < points.length; i++) {
-    const prev = points[i - 1];
-    const curr = points[i];
-    if (effectiveDistanceM <= curr.distanceM) {
-      const span = Math.max(1, curr.distanceM - prev.distanceM);
-      const t = (effectiveDistanceM - prev.distanceM) / span;
-      const grade = prev.gradePct + (curr.gradePct - prev.gradePct) * t;
-      const hasGps =
-        prev.lat !== undefined &&
-        prev.lon !== undefined &&
-        curr.lat !== undefined &&
-        curr.lon !== undefined;
-      return {
-        elevationM: prev.elevationM + (curr.elevationM - prev.elevationM) * t,
-        gradePct: reversing ? -grade : grade,
-        progress,
-        lat: hasGps ? prev.lat! + (curr.lat! - prev.lat!) * t : undefined,
-        lon: hasGps ? prev.lon! + (curr.lon! - prev.lon!) * t : undefined,
-        reversing,
-        lapNumber,
-      };
-    }
+  if (effectiveDistanceM >= points[points.length - 1].distanceM) {
+    const last = points[points.length - 1];
+    return {
+      elevationM: last.elevationM,
+      gradePct: reversing ? -last.gradePct : last.gradePct,
+      progress,
+      lat: last.lat,
+      lon: last.lon,
+      reversing,
+      lapNumber,
+    };
   }
 
-  const last = points[points.length - 1];
+  const idx = findSegmentIndex(points, effectiveDistanceM);
+  const prev = points[idx - 1];
+  const curr = points[idx];
+  const span = Math.max(1, curr.distanceM - prev.distanceM);
+  const t = (effectiveDistanceM - prev.distanceM) / span;
+  const grade = prev.gradePct + (curr.gradePct - prev.gradePct) * t;
+  const hasGps =
+    prev.lat !== undefined &&
+    prev.lon !== undefined &&
+    curr.lat !== undefined &&
+    curr.lon !== undefined;
   return {
-    elevationM: last.elevationM,
-    gradePct: reversing ? -last.gradePct : last.gradePct,
+    elevationM: prev.elevationM + (curr.elevationM - prev.elevationM) * t,
+    gradePct: reversing ? -grade : grade,
     progress,
-    lat: last.lat,
-    lon: last.lon,
+    lat: hasGps ? prev.lat! + (curr.lat! - prev.lat!) * t : undefined,
+    lon: hasGps ? prev.lon! + (curr.lon! - prev.lon!) * t : undefined,
     reversing,
     lapNumber,
   };
@@ -272,4 +292,206 @@ export function parseGpxToRoute(xmlText: string, fileName: string): RouteDefinit
       },
     ],
   };
+}
+
+// ---------------------------------------------------------------------------
+// Real-GPS 3D road curvature & canonical elevation helpers
+// ---------------------------------------------------------------------------
+
+export interface RouteCurveProfile {
+  totalDistanceM: number;
+  isClosedLoop: boolean;
+  hasGps: boolean;
+  stepM: number;
+  offsetsX: Float32Array;
+}
+
+/**
+ * Derives a smooth bounded lateral road-bend profile directly from a route's
+ * real `(lat, lon)` heading changes so 3D left/right curves match the real map.
+ * Falls back gracefully to `hasGps = false` when GPS points are missing.
+ */
+export function buildRouteCurveProfile(
+  route: RouteDefinition,
+  _theme: ScenicTheme,
+): RouteCurveProfile {
+  const stepM = 10;
+  const points = route.points;
+  const totalDistanceM = Math.max(0, route.distanceM);
+  const isClosedLoop = isClosedRouteLoop(route);
+  const hasGps =
+    points.length >= 2 &&
+    totalDistanceM > 20 &&
+    points.every((p) => hasFiniteCoord(p.lat) && hasFiniteCoord(p.lon));
+
+  if (!hasGps) {
+    return {
+      totalDistanceM,
+      isClosedLoop,
+      hasGps: false,
+      stepM,
+      offsetsX: new Float32Array(0),
+    };
+  }
+
+  let latSum = 0;
+  for (const p of points) latSum += p.lat!;
+  const midLatRad = ((latSum / points.length) * Math.PI) / 180;
+  const mPerDegLat = 111320;
+  const mPerDegLon = 111320 * Math.max(0.15, Math.cos(midLatRad));
+  const originLat = points[0].lat!;
+  const originLon = points[0].lon!;
+
+  const sampleCount = Math.max(3, Math.ceil(totalDistanceM / stepM) + 1);
+  const east = new Float64Array(sampleCount);
+  const north = new Float64Array(sampleCount);
+
+  let segIdx = 1;
+  for (let i = 0; i < sampleCount; i++) {
+    const d = Math.min(totalDistanceM, i * stepM);
+    while (segIdx < points.length - 1 && points[segIdx].distanceM < d) {
+      segIdx += 1;
+    }
+    const prev = points[segIdx - 1];
+    const curr = points[segIdx];
+    const span = Math.max(1e-6, curr.distanceM - prev.distanceM);
+    const t = clamp((d - prev.distanceM) / span, 0, 1);
+    const lat = prev.lat! + (curr.lat! - prev.lat!) * t;
+    const lon = prev.lon! + (curr.lon! - prev.lon!) * t;
+    east[i] = (lon - originLon) * mPerDegLon;
+    north[i] = (lat - originLat) * mPerDegLat;
+  }
+
+  // Segment headings in ENU plane
+  const headings = new Float64Array(sampleCount - 1);
+  for (let i = 0; i < sampleCount - 1; i++) {
+    const de = east[i + 1] - east[i];
+    const dn = north[i + 1] - north[i];
+    headings[i] = Math.atan2(dn, de);
+  }
+
+  // Raw curvature kappa = dTheta / stepM (positive = left turn in +Z forward frame)
+  const rawKappa = new Float64Array(sampleCount);
+  for (let i = 1; i < sampleCount - 1; i++) {
+    const dTheta = Math.atan2(
+      Math.sin(headings[i] - headings[i - 1]),
+      Math.cos(headings[i] - headings[i - 1]),
+    );
+    rawKappa[i] = dTheta / stepM;
+  }
+
+  // 5-point weighted smoothing kernel to remove GPS vertex kinks while keeping real bends
+  const offsetsX = new Float32Array(sampleCount);
+  const headingDecay = Math.exp(-stepM / 95);
+  const xDecay = Math.exp(-stepM / 140);
+  let heading = 0;
+  let x = 0;
+
+  for (let i = 0; i < sampleCount; i++) {
+    const k =
+      0.1 * rawKappa[Math.max(0, i - 2)] +
+      0.2 * rawKappa[Math.max(0, i - 1)] +
+      0.4 * rawKappa[i] +
+      0.2 * rawKappa[Math.min(sampleCount - 1, i + 1)] +
+      0.1 * rawKappa[Math.min(sampleCount - 1, i + 2)];
+
+    const clampedK = clamp(k, -0.045, 0.045);
+    heading = (heading + clampedK * stepM) * headingDecay;
+    const clampedH = clamp(heading, -0.72, 0.72);
+    x = (x + Math.sin(clampedH) * stepM) * xDecay;
+    offsetsX[i] = clamp(x, -28, 28);
+  }
+
+  return {
+    totalDistanceM,
+    isClosedLoop,
+    hasGps: true,
+    stepM,
+    offsetsX,
+  };
+}
+
+/**
+ * Samples bounded lateral road offset X at `canonicalDistM` along the route.
+ * Extrapolates smoothly past endpoints on open routes so the ribbon extends
+ * cleanly behind Start and beyond the Finish turnaround gantry.
+ */
+export function sampleRouteCurveX(
+  profile: RouteCurveProfile,
+  canonicalDistM: number,
+  theme: ScenicTheme,
+): number {
+  if (!profile.hasGps || profile.offsetsX.length < 2 || profile.totalDistanceM <= 0) {
+    return roadCurveX(canonicalDistM, theme);
+  }
+
+  const arr = profile.offsetsX;
+  const maxIdx = arr.length - 1;
+  const totalD = profile.totalDistanceM;
+
+  if (profile.isClosedLoop) {
+    const wrapped = ((canonicalDistM % totalD) + totalD) % totalD;
+    const f = wrapped / profile.stepM;
+    const i0 = Math.min(maxIdx, Math.floor(f));
+    const i1 = (i0 + 1) % arr.length;
+    const t = f - Math.floor(f);
+    return arr[i0] + (arr[i1] - arr[i0]) * t;
+  }
+
+  if (canonicalDistM < 0) {
+    const slope = (arr[1] - arr[0]) / profile.stepM;
+    const ext = Math.tanh(canonicalDistM / 90) * 90;
+    return clamp(arr[0] + slope * ext, -32, 32);
+  }
+
+  if (canonicalDistM > totalD) {
+    const slope = (arr[maxIdx] - arr[maxIdx - 1]) / profile.stepM;
+    const ext = Math.tanh((canonicalDistM - totalD) / 90) * 90;
+    return clamp(arr[maxIdx] + slope * ext, -32, 32);
+  }
+
+  const f = canonicalDistM / profile.stepM;
+  const i0 = Math.min(maxIdx - 1, Math.max(0, Math.floor(f)));
+  const t = clamp(f - i0, 0, 1);
+  return arr[i0] + (arr[i0 + 1] - arr[i0]) * t;
+}
+
+/**
+ * Samples elevation directly at `canonicalDistM` along the route, extending
+ * tangentially past `[0, route.distanceM]` so terrain behind Start and past
+ * the Finish turnaround gantry never folds in a V-shape.
+ */
+export function sampleCanonicalElevation(
+  route: RouteDefinition,
+  canonicalDistM: number,
+): number {
+  const points = route.points;
+  if (points.length === 0) return 0;
+  if (points.length === 1) return points[0].elevationM;
+
+  const first = points[0];
+  const last = points[points.length - 1];
+
+  if (canonicalDistM <= first.distanceM) {
+    const next = points[1];
+    const span = Math.max(1, next.distanceM - first.distanceM);
+    const slope = clamp((next.elevationM - first.elevationM) / span, -0.14, 0.14);
+    const over = first.distanceM - canonicalDistM;
+    return first.elevationM - slope * Math.tanh(over / 160) * 160;
+  }
+
+  if (canonicalDistM >= last.distanceM) {
+    const prev = points[points.length - 2];
+    const span = Math.max(1, last.distanceM - prev.distanceM);
+    const slope = clamp((last.elevationM - prev.elevationM) / span, -0.14, 0.14);
+    const over = canonicalDistM - last.distanceM;
+    return last.elevationM + slope * Math.tanh(over / 160) * 160;
+  }
+
+  const idx = findSegmentIndex(points, canonicalDistM);
+  const prev = points[idx - 1];
+  const curr = points[idx];
+  const span = Math.max(1, curr.distanceM - prev.distanceM);
+  const t = (canonicalDistM - prev.distanceM) / span;
+  return prev.elevationM + (curr.elevationM - prev.elevationM) * t;
 }

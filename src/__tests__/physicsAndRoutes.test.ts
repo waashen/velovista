@@ -27,12 +27,16 @@ import {
 } from '../services/physicsEngine';
 import { computeTargetPlaybackRate, extractYouTubeVideoId } from '../services/videoSync';
 import {
+  buildRouteCurveProfile,
   isClosedRouteLoop,
   parseGpxToRoute,
   resolveRouteDistance,
+  sampleCanonicalElevation,
   sampleRouteAtDistance,
+  sampleRouteCurveX,
 } from '../services/routeEngine';
 import { computeWorkoutTargetWatts, getWorkoutStepAt } from '../services/workoutEngine';
+import { getGradeStyle, getHeartRateZone, getPowerZone } from '../services/powerZones';
 
 describe('Cycling physics & video speed sync', () => {
   it('produces slower climbing speed than flat speed at the same wattage', () => {
@@ -83,11 +87,11 @@ describe('Routes, GPX parser & YouTube URL extraction', () => {
     expect(route.segments.length).toBe(2);
   });
 
-  it('gives every built-in route a closed real-world GPS loop matching its distance', () => {
+  it('gives every built-in route a real-world open point-to-point road matching its distance', () => {
     for (const route of BUILT_IN_ROUTES) {
-      expect(isClosedRouteLoop(route)).toBe(true);
-      expect(route.points.length).toBeGreaterThan(100);
-      let perimeterM = 0;
+      expect(isClosedRouteLoop(route)).toBe(false);
+      expect(route.points.length).toBeGreaterThanOrEqual(150);
+      let totalM = 0;
       for (let i = 0; i < route.points.length; i++) {
         const pt = route.points[i];
         expect(pt.lat).toBeGreaterThanOrEqual(-90);
@@ -96,14 +100,88 @@ describe('Routes, GPX parser & YouTube URL extraction', () => {
         expect(pt.lon).toBeLessThanOrEqual(180);
         if (i > 0) {
           const prev = route.points[i - 1];
-          perimeterM += haversineMeters(prev.lat!, prev.lon!, pt.lat!, pt.lon!);
+          totalM += haversineMeters(prev.lat!, prev.lon!, pt.lat!, pt.lon!);
         }
       }
       const first = route.points[0];
       const last = route.points[route.points.length - 1];
-      expect(haversineMeters(first.lat!, first.lon!, last.lat!, last.lon!)).toBeLessThan(5);
-      expect(Math.abs(perimeterM - route.distanceM) / route.distanceM).toBeLessThan(0.02);
+      expect(haversineMeters(first.lat!, first.lon!, last.lat!, last.lon!)).toBeGreaterThan(1500);
+      expect(Math.abs(totalM - route.distanceM) / route.distanceM).toBeLessThan(0.02);
+
+      // Out-and-back turnaround reverses cleanly after finish
+      const pastFinish = resolveRouteDistance(route, route.distanceM + 20);
+      expect(pastFinish.lapNumber).toBe(2);
+      expect(pastFinish.reversing).toBe(true);
+      expect(pastFinish.effectiveDistanceM).toBeCloseTo(route.distanceM - 20, 2);
+
+      const beforeStart = resolveRouteDistance(route, -4.6);
+      expect(beforeStart.effectiveDistanceM).toBe(0);
+      expect(beforeStart.reversing).toBe(false);
     }
+  });
+
+  it('detects closed-loop GPX routes correctly', () => {
+    const gpx = `<?xml version="1.0"?>
+      <gpx><trk><trkseg>
+        <trkpt lat="46.5000" lon="8.3000"><ele>1000</ele></trkpt>
+        <trkpt lat="46.5020" lon="8.3020"><ele>1015</ele></trkpt>
+        <trkpt lat="46.5000" lon="8.3040"><ele>1020</ele></trkpt>
+        <trkpt lat="46.5000" lon="8.3002"><ele>1000</ele></trkpt>
+      </trkseg></trk></gpx>`;
+    const route = parseGpxToRoute(gpx, 'closed_loop.gpx');
+    expect(isClosedRouteLoop(route)).toBe(true);
+  });
+
+  it('derives bounded real-GPS 3D road curves and smooth open-route elevation extrapolation', () => {
+    const makeTurnRoute = (lonSign: number) => ({
+      id: 'turn-test',
+      name: 'Turn Test',
+      subtitle: '',
+      theme: 'alpine' as const,
+      distanceM: 600,
+      elevationGainM: 0,
+      maxGradePct: 0,
+      segments: [],
+      points: [
+        { distanceM: 0, elevationM: 100, gradePct: 0, lat: 46.5, lon: 8.3 },
+        { distanceM: 200, elevationM: 102, gradePct: 1, lat: 46.5018, lon: 8.3 },
+        { distanceM: 400, elevationM: 104, gradePct: 1, lat: 46.5036, lon: 8.3 + lonSign * 0.0022 },
+        { distanceM: 600, elevationM: 106, gradePct: 1, lat: 46.5050, lon: 8.3 + lonSign * 0.0052 },
+      ],
+    });
+
+    const leftProfile = buildRouteCurveProfile(makeTurnRoute(-1), 'alpine');
+    const rightProfile = buildRouteCurveProfile(makeTurnRoute(1), 'alpine');
+    expect(leftProfile.hasGps).toBe(true);
+    expect(sampleRouteCurveX(leftProfile, 300, 'alpine')).toBeGreaterThan(0);
+    expect(sampleRouteCurveX(rightProfile, 300, 'alpine')).toBeLessThan(0);
+
+    for (const route of BUILT_IN_ROUTES) {
+      const profile = buildRouteCurveProfile(route, route.theme);
+      expect(profile.hasGps).toBe(true);
+      expect(profile.isClosedLoop).toBe(false);
+      for (let d = -80; d <= route.distanceM + 80; d += 120) {
+        const x = sampleRouteCurveX(profile, d, route.theme);
+        expect(Number.isFinite(x)).toBe(true);
+        expect(Math.abs(x)).toBeLessThanOrEqual(32);
+        const ele = sampleCanonicalElevation(route, d);
+        expect(Number.isFinite(ele)).toBe(true);
+      }
+    }
+
+    // Fallback when GPS is missing
+    const noGpsProfile = buildRouteCurveProfile(
+      {
+        ...makeTurnRoute(1),
+        points: [
+          { distanceM: 0, elevationM: 100, gradePct: 0 },
+          { distanceM: 600, elevationM: 106, gradePct: 1 },
+        ],
+      },
+      'alpine',
+    );
+    expect(noGpsProfile.hasGps).toBe(false);
+    expect(Number.isFinite(sampleRouteCurveX(noGpsProfile, 120, 'alpine'))).toBe(true);
   });
 
   it('preserves GPX lat/lon and uses out-and-back turnaround on open routes', () => {
@@ -129,6 +207,28 @@ describe('Routes, GPX parser & YouTube URL extraction', () => {
     const justPast = sampleRouteAtDistance(route, route.distanceM + 20);
     expect(justPast.lat!).toBeGreaterThan(46.507);
     expect(justPast.gradePct).toBeLessThanOrEqual(0);
+
+    const beforeStart = resolveRouteDistance(route, -4.6);
+    expect(beforeStart.effectiveDistanceM).toBe(0);
+    expect(beforeStart.progress).toBe(0);
+    expect(beforeStart.reversing).toBe(false);
+    expect(sampleRouteAtDistance(route, -4.6).elevationM).toBe(route.points[0].elevationM);
+  });
+
+  it('keeps realistic grades and smooth starting/ending slopes on every real-world route', () => {
+    for (const route of BUILT_IN_ROUTES) {
+      const startEle = sampleRouteAtDistance(route, 0).elevationM;
+      const behindEle = sampleRouteAtDistance(route, -4.6).elevationM;
+      expect(Math.abs(behindEle - startEle)).toBeLessThan(1.5);
+
+      for (const pt of route.points) {
+        expect(Math.abs(pt.gradePct)).toBeLessThanOrEqual(15);
+      }
+    }
+
+    const alpineRoute = BUILT_IN_ROUTES.find((r) => r.id === 'alpine-sunrise')!;
+    expect(sampleRouteAtDistance(alpineRoute, 0).elevationM).toBeGreaterThan(1400);
+    expect(sampleRouteAtDistance(alpineRoute, alpineRoute.distanceM - 1).elevationM).toBeGreaterThan(2100);
   });
 
   it('extracts YouTube video IDs from common URL formats', () => {
@@ -302,5 +402,80 @@ describe('700c wheel kinematics & steady-state speed solver', () => {
     const aeroFast = solveSteadyStateSpeedMps({ powerW: 250, cadenceRpm: 90, gradePct: 0, cda: 0.27, posture: 'cruise' });
     const aeroSlow = solveSteadyStateSpeedMps({ powerW: 250, cadenceRpm: 90, gradePct: 0, cda: 0.35, posture: 'cruise' });
     expect(aeroFast).toBeGreaterThan(aeroSlow);
+  });
+
+  it('maintains realistic slow climbing speed (~5.1 km/h) for 165 lb / 165 W on a 13.5% slope', () => {
+    const climbInput = {
+      powerW: 165,
+      cadenceRpm: 58,
+      gradePct: 13.5,
+      riderWeightKg: 74.84,
+      bikeWeightKg: 9,
+      posture: 'climb' as const,
+    };
+    const steadyKmh = solveSteadyStateSpeedMps(climbInput) * 3.6;
+    expect(steadyKmh).toBeGreaterThan(4.7);
+    expect(steadyKmh).toBeLessThan(5.4);
+
+    let state = { speedMps: 0 };
+    for (let i = 0; i < 120; i++) {
+      state = stepBikePhysics(state, climbInput, 0.1);
+    }
+    const steppedKmh = state.speedMps * 3.6;
+    expect(steppedKmh).toBeGreaterThan(4.7);
+    expect(steppedKmh).toBeLessThan(5.4);
+  });
+});
+
+describe('Power & heart-rate zones', () => {
+  it('computes HR zones relative to maxHrBpm and handles missing/zero HR', () => {
+    expect(getHeartRateZone(null, 190)).toBeNull();
+    expect(getHeartRateZone(0, 190)).toBeNull();
+
+    // maxHrBpm = 200
+    expect(getHeartRateZone(110, 200)?.zone).toBe(1);
+    expect(getHeartRateZone(130, 200)?.zone).toBe(2);
+    expect(getHeartRateZone(150, 200)?.zone).toBe(3);
+    expect(getHeartRateZone(170, 200)?.zone).toBe(4);
+    expect(getHeartRateZone(190, 200)?.zone).toBe(5);
+
+    const z1Color = getHeartRateZone(110, 200)?.color;
+    const z5Color = getHeartRateZone(190, 200)?.color;
+    expect(z1Color).toBeTruthy();
+    expect(z5Color).toBeTruthy();
+    expect(z1Color).not.toBe(z5Color);
+
+    // Relative to lower maxHrBpm = 170, 155 bpm is Z5
+    expect(getHeartRateZone(155, 170)?.zone).toBe(5);
+    expect(getHeartRateZone(155, 200)?.zone).toBe(3);
+  });
+
+  it('computes power zones Z1-Z6 with distinct colors', () => {
+    expect(getPowerZone(100, 200).zone).toBe(1);
+    expect(getPowerZone(140, 200).zone).toBe(2);
+    expect(getPowerZone(170, 200).zone).toBe(3);
+    expect(getPowerZone(200, 200).zone).toBe(4);
+    expect(getPowerZone(230, 200).zone).toBe(5);
+    expect(getPowerZone(280, 200).zone).toBe(6);
+
+    const colors = new Set([100, 140, 170, 200, 230, 280].map((w) => getPowerZone(w, 200).color));
+    expect(colors.size).toBe(6);
+  });
+
+  it('classifies road grade colors across descent, flat, moderate, steep, very-steep, and extreme bands', () => {
+    expect(getGradeStyle(-4).band).toBe('descent');
+    expect(getGradeStyle(-4).color).toBe('#38bdf8');
+    expect(getGradeStyle(0).band).toBe('flat');
+    expect(getGradeStyle(2.9).band).toBe('flat');
+    expect(getGradeStyle(2.9).color).toBe('#22c55e');
+    expect(getGradeStyle(3.0).band).toBe('moderate');
+    expect(getGradeStyle(6.9).color).toBe('#facc15');
+    expect(getGradeStyle(7.0).band).toBe('steep');
+    expect(getGradeStyle(9.9).color).toBe('#fb923c');
+    expect(getGradeStyle(10.0).band).toBe('very-steep');
+    expect(getGradeStyle(14.9).color).toBe('#ef4444');
+    expect(getGradeStyle(15.0).band).toBe('extreme');
+    expect(getGradeStyle(15.0).isExtreme).toBe(true);
+    expect(getGradeStyle(20.0).strokeColor).toBe('#111827');
   });
 });

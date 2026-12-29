@@ -622,6 +622,14 @@ export class RideSession {
 
     // Active Sprint / KOM Segment tracking (out-and-back aware)
     const newResolved = resolveRouteDistance(input.route, p.distanceM);
+    if (!newResolved.isClosedLoop && newResolved.lapNumber > riderResolved.lapNumber) {
+      events.push({
+        type: 'notify',
+        title: newResolved.reversing ? 'Finish Turnaround — U-Turn!' : 'Start Turnaround — U-Turn!',
+        subtitle: newResolved.reversing ? 'Heading back to Start' : 'Starting outbound leg',
+        toastType: 'segment',
+      });
+    }
     const newEffective = newResolved.effectiveDistanceM;
     const inSeg =
       input.route.segments.find((s) => newEffective >= s.startM && newEffective <= s.endM) ?? null;

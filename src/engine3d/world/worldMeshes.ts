@@ -2,41 +2,337 @@ import * as THREE from 'three';
 import type { ScenicTheme } from '../../types/ride';
 import type { ThemeVisuals } from './themes';
 
-/** World length (meters) represented by one full 512px repeat of the road texture. */
+/** World length (meters) represented by one full lane-dash cycle of the road texture. */
 export const ROAD_TILE_LENGTH_M = 12;
 
-export function createRoadTexture(): THREE.CanvasTexture {
+/** Number of 12 m dash cycles bundled into one seamless macro road texture (48 m repeat). */
+export const ROAD_PATTERN_TILES = 4;
+
+/** Deterministic seeded PRNG (Mulberry32) so road wear is rich yet identical across loads. */
+function makeSeededRng(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+interface RoadPalette {
+  base: string;
+  baseRgb: [number, number, number];
+  patch: string;
+  trackAlpha: number;
+  shoulderColor: string;
+  centerDashColor: string;
+  shoulderLineColor: string;
+  studColor: string;
+  edgeSolid: boolean;
+  rumbleColor: string;
+}
+
+const ROAD_PALETTES: Record<ScenicTheme, RoadPalette> = {
+  alpine: {
+    base: '#2f3641',
+    baseRgb: [47, 54, 65],
+    patch: 'rgba(28, 33, 41, 0.56)',
+    trackAlpha: 0.24,
+    shoulderColor: 'rgba(72, 78, 86, 0.42)',
+    centerDashColor: 'rgba(244, 247, 250, 0.9)',
+    shoulderLineColor: 'rgba(241, 245, 249, 0.86)',
+    studColor: 'rgba(226, 232, 240, 0.85)',
+    edgeSolid: false,
+    rumbleColor: 'rgba(22, 27, 34, 0.5)',
+  },
+  coastal: {
+    base: '#3b3c42',
+    baseRgb: [59, 60, 66],
+    patch: 'rgba(38, 39, 44, 0.5)',
+    trackAlpha: 0.21,
+    shoulderColor: 'rgba(138, 122, 98, 0.34)',
+    centerDashColor: 'rgba(250, 204, 21, 0.92)',
+    shoulderLineColor: 'rgba(248, 250, 252, 0.88)',
+    studColor: 'rgba(251, 191, 36, 0.92)',
+    edgeSolid: true,
+    rumbleColor: 'rgba(28, 28, 32, 0.46)',
+  },
+  kyoto: {
+    base: '#262b31',
+    baseRgb: [38, 43, 49],
+    patch: 'rgba(20, 24, 29, 0.62)',
+    trackAlpha: 0.26,
+    shoulderColor: 'rgba(52, 62, 54, 0.36)',
+    centerDashColor: 'rgba(250, 204, 21, 0.9)',
+    shoulderLineColor: 'rgba(241, 245, 249, 0.84)',
+    studColor: 'rgba(254, 240, 138, 0.86)',
+    edgeSolid: true,
+    rumbleColor: 'rgba(14, 18, 22, 0.56)',
+  },
+};
+
+/** Draws a subtle weathered paint rect with micro-scuff specks so markings sit naturally on asphalt. */
+function drawWeatheredStripe(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  color: string,
+  rng: () => number,
+): void {
+  // Subtle contact shadow
+  ctx.fillStyle = 'rgba(10, 14, 20, 0.28)';
+  ctx.fillRect(x + 1, y + 1, w, h);
+
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, w, h);
+
+  // Subtle tire-wear speckles
+  const speckCount = Math.max(8, Math.floor((w * h) / 48));
+  ctx.fillStyle = 'rgba(28, 33, 40, 0.22)';
+  for (let i = 0; i < speckCount; i++) {
+    const sx = x + rng() * w;
+    const sy = y + rng() * h;
+    ctx.fillRect(sx, sy, 1 + rng() * 2, 1 + rng() * 2.5);
+  }
+}
+
+/** Draws a crisp cycling sharrow / forward chevron symbol on the lane. */
+function drawLaneChevron(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  scale: number,
+  color: string,
+  doubleChevron: boolean,
+): void {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 7 * scale;
+  ctx.lineCap = 'butt';
+  ctx.lineJoin = 'miter';
+  const offsets = doubleChevron ? [-18 * scale, 10 * scale] : [0];
+  for (const oy of offsets) {
+    ctx.beginPath();
+    ctx.moveTo(-26 * scale, oy + 20 * scale);
+    ctx.lineTo(0, oy - 8 * scale);
+    ctx.lineTo(26 * scale, oy + 20 * scale);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+export function createRoadTexture(theme: ScenicTheme = 'alpine'): THREE.CanvasTexture {
+  const W = 512;
+  const H = 512 * ROAD_PATTERN_TILES; // 512 x 2048 = 48 m macro repeat
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 512;
+  canvas.width = W;
+  canvas.height = H;
   const ctx = canvas.getContext('2d')!;
+  const pal = ROAD_PALETTES[theme];
+  const seed = theme === 'alpine' ? 101 : theme === 'coastal' ? 202 : 303;
+  const rng = makeSeededRng(seed);
 
-  // Base weathered asphalt
-  ctx.fillStyle = '#2d333d';
-  ctx.fillRect(0, 0, 512, 512);
+  // 1. Base asphalt fill + subtle longitudinal paving-screed tonal bands
+  ctx.fillStyle = pal.base;
+  ctx.fillRect(0, 0, W, H);
 
-  // Subtle aggregate grain
-  for (let i = 0; i < 6500; i++) {
-    const x = (i * 73) % 512;
-    const y = (i * 197 + Math.floor(i / 50) * 13) % 512;
-    const shade = 36 + (i % 24);
-    ctx.fillStyle = `rgb(${shade}, ${shade + 3}, ${shade + 8})`;
-    ctx.fillRect(x, y, 2, 2);
+  for (let b = 0; b < 4; b++) {
+    const bx = b * (W / 4);
+    ctx.fillStyle = b % 2 === 0 ? 'rgba(255, 255, 255, 0.018)' : 'rgba(0, 0, 0, 0.025)';
+    ctx.fillRect(bx, 0, W / 4, H);
   }
 
-  // Slight tire track darkening
-  ctx.fillStyle = 'rgba(12, 16, 22, 0.25)';
-  ctx.fillRect(92, 0, 62, 512);
-  ctx.fillRect(358, 0, 62, 512);
+  // Soft shoulder grit / coastal sand / mossy edge tinting
+  const leftShoulderGrad = ctx.createLinearGradient(0, 0, 56, 0);
+  leftShoulderGrad.addColorStop(0, pal.shoulderColor);
+  leftShoulderGrad.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = leftShoulderGrad;
+  ctx.fillRect(0, 0, 56, H);
 
-  // Crisp shoulder white lines
-  ctx.fillStyle = 'rgba(241, 245, 249, 0.85)';
-  ctx.fillRect(18, 0, 12, 512);
-  ctx.fillRect(482, 0, 12, 512);
+  const rightShoulderGrad = ctx.createLinearGradient(W, 0, W - 56, 0);
+  rightShoulderGrad.addColorStop(0, pal.shoulderColor);
+  rightShoulderGrad.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = rightShoulderGrad;
+  ctx.fillRect(W - 56, 0, 56, H);
 
-  // Center dashed lane divider: 3.0 m dash + 9.0 m gap per 12.0 m tile (128 px / 512 px)
-  ctx.fillStyle = 'rgba(250, 204, 21, 0.85)';
-  ctx.fillRect(249, 192, 14, 128);
+  // 2. Multi-scale aggregate grain
+  for (let i = 0; i < 28000; i++) {
+    const x = Math.floor(rng() * W);
+    const y = Math.floor(rng() * H);
+    const delta = Math.floor((rng() - 0.5) * 28);
+    const r = Math.max(12, Math.min(95, pal.baseRgb[0] + delta));
+    const g = Math.max(12, Math.min(98, pal.baseRgb[1] + delta));
+    const bl = Math.max(14, Math.min(104, pal.baseRgb[2] + delta + 2));
+    const sz = i % 7 === 0 ? 3 : i % 3 === 0 ? 2 : 1;
+    ctx.fillStyle = `rgb(${r}, ${g}, ${bl})`;
+    ctx.fillRect(x, y, sz, sz);
+  }
+
+  // 3. Staggered darker fresh-tarmac repair patches & transverse paving seams
+  const patches: Array<[number, number, number, number]> = [
+    [54, 180, 146, 190],
+    [298, 690, 152, 240],
+    [40, 1210, 195, 145],
+    [270, 1660, 165, 220],
+  ];
+  for (const [px, py, pw, ph] of patches) {
+    ctx.fillStyle = pal.patch;
+    ctx.fillRect(px, py, pw, ph);
+    // Faint seam rim around patch
+    ctx.strokeStyle = 'rgba(12, 15, 20, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(px, py, pw, ph);
+    // Sprinkle finer dark aggregate inside patch
+    for (let j = 0; j < 260; j++) {
+      const gx = px + rng() * pw;
+      const gy = py + rng() * ph;
+      ctx.fillStyle = rng() > 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.12)';
+      ctx.fillRect(gx, gy, 2, 2);
+    }
+  }
+
+  // Faint transverse paving joints (wrap cleanly across 48 m repeat)
+  ctx.fillStyle = 'rgba(10, 12, 16, 0.26)';
+  for (let tile = 0; tile < ROAD_PATTERN_TILES; tile++) {
+    const jy = tile * 512 + Math.floor(rng() * 18);
+    ctx.fillRect(28, jy, W - 56, 2);
+  }
+
+  // 4. Organic branched tar-sealed bitumen cracks
+  ctx.strokeStyle = 'rgba(12, 14, 18, 0.62)';
+  ctx.lineCap = 'round';
+  for (let c = 0; c < 9; c++) {
+    let cx = 60 + rng() * (W - 120);
+    let cy = 80 + c * 215 + rng() * 60;
+    ctx.lineWidth = 1.6 + rng() * 1.4;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    const steps = 6 + Math.floor(rng() * 5);
+    for (let s = 0; s < steps; s++) {
+      cx += (rng() - 0.5) * 34;
+      cy += 10 + rng() * 24;
+      ctx.lineTo(cx, cy);
+    }
+    ctx.stroke();
+    // Occasional hairline branch
+    if (c % 2 === 0) {
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + (rng() - 0.5) * 38, cy + 16 + rng() * 18);
+      ctx.stroke();
+    }
+  }
+
+  // 5. Worn tire tracks along both lanes
+  for (const tx of [88, 160, 352, 424]) {
+    const tg = ctx.createLinearGradient(tx - 24, 0, tx + 24, 0);
+    tg.addColorStop(0, 'rgba(8, 12, 18, 0)');
+    tg.addColorStop(0.5, `rgba(8, 12, 18, ${pal.trackAlpha})`);
+    tg.addColorStop(1, 'rgba(8, 12, 18, 0)');
+    ctx.fillStyle = tg;
+    ctx.fillRect(tx - 24, 0, 48, H);
+  }
+
+  // 6. Shoulder milled rumble strips outside outer lines
+  ctx.fillStyle = pal.rumbleColor;
+  for (let y = 12; y < H; y += 32) {
+    ctx.fillRect(6, y, 10, 8);
+    ctx.fillRect(W - 16, y, 10, 8);
+  }
+
+  // 7. Outer shoulder lines (segmented for Alpine mountain roads, continuous for Coastal/Kyoto)
+  if (pal.edgeSolid) {
+    drawWeatheredStripe(ctx, 20, 0, 11, H, pal.shoulderLineColor, rng);
+    drawWeatheredStripe(ctx, W - 31, 0, 11, H, pal.shoulderLineColor, rng);
+    if (theme === 'kyoto') {
+      // Diagonal hatched gutter accent & occasional drainage grate mark on Kyoto shoulder
+      ctx.strokeStyle = 'rgba(241, 245, 249, 0.25)';
+      ctx.lineWidth = 4;
+      for (let y = 32; y < H; y += 96) {
+        ctx.beginPath();
+        ctx.moveTo(2, y);
+        ctx.lineTo(18, y + 18);
+        ctx.moveTo(W - 2, y);
+        ctx.lineTo(W - 18, y + 18);
+        ctx.stroke();
+      }
+      for (const gy of [420, 1444]) {
+        ctx.fillStyle = 'rgba(15, 20, 26, 0.85)';
+        ctx.fillRect(2, gy, 16, 44);
+        ctx.strokeStyle = 'rgba(100, 116, 139, 0.6)';
+        ctx.lineWidth = 1.5;
+        for (let bar = 6; bar < 42; bar += 6) {
+          ctx.beginPath();
+          ctx.moveTo(4, gy + bar);
+          ctx.lineTo(16, gy + bar);
+          ctx.stroke();
+        }
+      }
+    }
+  } else {
+    // Alpine crisp segmented outer shoulder dashes (6 m paint / 2 m gap)
+    for (let y = 0; y < H; y += 256) {
+      drawWeatheredStripe(ctx, 20, y + 20, 11, 212, pal.shoulderLineColor, rng);
+      drawWeatheredStripe(ctx, W - 31, y + 20, 11, 212, pal.shoulderLineColor, rng);
+    }
+  }
+
+  // 8. Theme-distinct center dashes across the 48 m cycle (4 x 512px = 2048px)
+  for (let tile = 0; tile < ROAD_PATTERN_TILES; tile++) {
+    const baseY = tile * 512;
+    if (theme === 'alpine') {
+      // European mountain pass dashes: 3 m crisp white + 9 m gap, warning double-dash on tile 2
+      if (tile === 2) {
+        drawWeatheredStripe(ctx, 240, baseY + 64, 10, 152, pal.centerDashColor, rng);
+        drawWeatheredStripe(ctx, 262, baseY + 64, 10, 152, pal.centerDashColor, rng);
+        drawWeatheredStripe(ctx, 249, baseY + 308, 14, 136, pal.centerDashColor, rng);
+      } else {
+        drawWeatheredStripe(ctx, 249, baseY + 188, 14, 136, pal.centerDashColor, rng);
+      }
+      // Subtle reflective cat's-eye stud between dashes
+      ctx.fillStyle = pal.studColor;
+      ctx.fillRect(252, baseY + 42, 8, 8);
+    } else if (theme === 'coastal') {
+      // Highway 1 coastal amber center line with passing-zone solid/dashed pair on tile 1
+      if (tile === 1) {
+        drawWeatheredStripe(ctx, 240, baseY + 16, 10, 480, pal.centerDashColor, rng);
+        drawWeatheredStripe(ctx, 262, baseY + 140, 10, 180, pal.centerDashColor, rng);
+      } else {
+        drawWeatheredStripe(ctx, 249, baseY + 148, 14, 168, pal.centerDashColor, rng);
+      }
+      // Botts' dots amber reflectors
+      ctx.fillStyle = pal.studColor;
+      ctx.beginPath();
+      ctx.arc(256, baseY + 64, 4.5, 0, Math.PI * 2);
+      ctx.arc(256, baseY + 412, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Kyoto mountain road: crisp amber center dashes with double-line cadence near curve (tile 3)
+      if (tile === 3) {
+        drawWeatheredStripe(ctx, 242, baseY + 40, 9, 432, pal.centerDashColor, rng);
+        drawWeatheredStripe(ctx, 261, baseY + 40, 9, 432, pal.centerDashColor, rng);
+      } else {
+        drawWeatheredStripe(ctx, 249, baseY + 164, 14, 160, pal.centerDashColor, rng);
+      }
+      ctx.fillStyle = pal.studColor;
+      ctx.fillRect(252, baseY + 60, 8, 8);
+    }
+  }
+
+  // 9. One painted lane chevron / arrow per 48 m macro cycle (in rider's +X right-hand lane)
+  drawLaneChevron(
+    ctx,
+    376,
+    980,
+    0.95,
+    theme === 'coastal' ? 'rgba(248, 250, 252, 0.42)' : 'rgba(241, 245, 249, 0.36)',
+    theme !== 'kyoto',
+  );
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.ClampToEdgeWrapping;
@@ -44,6 +340,138 @@ export function createRoadTexture(): THREE.CanvasTexture {
   tex.anisotropy = 8;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+/**
+ * Generates a matching seamless bump texture for the 48 m road cycle so sunlight
+ * picks up aggregate grain, bitumen cracks, rumble strips, and raised paint edges.
+ */
+export function createRoadBumpTexture(theme: ScenicTheme = 'alpine'): THREE.CanvasTexture {
+  const W = 256;
+  const H = 256 * ROAD_PATTERN_TILES;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d')!;
+  const rng = makeSeededRng(theme === 'alpine' ? 401 : theme === 'coastal' ? 502 : 603);
+
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, W, H);
+
+  // Fine stone aggregate micro-relief
+  for (let i = 0; i < 18000; i++) {
+    const x = Math.floor(rng() * W);
+    const y = Math.floor(rng() * H);
+    const v = 104 + Math.floor(rng() * 52);
+    ctx.fillStyle = `rgb(${v},${v},${v})`;
+    ctx.fillRect(x, y, 2, 2);
+  }
+
+  // Slightly recessed patch edges & cracks
+  ctx.strokeStyle = '#383838';
+  ctx.lineWidth = 2;
+  for (let tile = 0; tile < ROAD_PATTERN_TILES; tile++) {
+    ctx.fillStyle = '#484848';
+    ctx.fillRect(14, tile * 256, W - 28, 2);
+  }
+
+  // Milled shoulder rumble strip grooves
+  ctx.fillStyle = '#282828';
+  for (let y = 6; y < H; y += 16) {
+    ctx.fillRect(3, y, 5, 4);
+    ctx.fillRect(W - 8, y, 5, 4);
+  }
+
+  // Raised center paint dash relief
+  ctx.fillStyle = '#b4b4b4';
+  for (let tile = 0; tile < ROAD_PATTERN_TILES; tile++) {
+    ctx.fillRect(124, tile * 256 + 88, 7, 72);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/** Builds a theme-appropriate roadside delineator/guide post with reflector strip. */
+export function buildRoadsideDelineator(theme: ScenicTheme): THREE.Group {
+  const g = new THREE.Group();
+  const isCoastal = theme === 'coastal';
+  const postMat = new THREE.MeshStandardMaterial({
+    color: isCoastal ? 0x8b6f4e : 0xf1f5f9,
+    roughness: isCoastal ? 0.85 : 0.48,
+  });
+  const capMat = new THREE.MeshStandardMaterial({
+    color: isCoastal ? 0xf59e0b : 0xef4444,
+    emissive: new THREE.Color(isCoastal ? 0xb45309 : 0x7f1d1d),
+    emissiveIntensity: 0.35,
+    roughness: 0.3,
+  });
+  const post = new THREE.Mesh(
+    isCoastal
+      ? new THREE.BoxGeometry(0.11, 0.92, 0.11)
+      : new THREE.BoxGeometry(0.1, 1.0, 0.055),
+    postMat,
+  );
+  post.position.y = isCoastal ? 0.46 : 0.5;
+  post.castShadow = true;
+  g.add(post);
+
+  const reflector = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.18, 0.07), capMat);
+  reflector.position.y = isCoastal ? 0.72 : 0.78;
+  g.add(reflector);
+  return g;
+}
+
+/** Builds a road-hugging surface decal (`chevrons`, `patch`, or `km-bar`) with polygonOffset. */
+export function buildRoadSurfaceDecal(
+  variant: 'chevrons' | 'patch' | 'km-bar',
+  theme: ScenicTheme,
+): THREE.Mesh {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, 256, 256);
+
+  if (variant === 'chevrons') {
+    const col = theme === 'coastal' ? 'rgba(250, 204, 21, 0.62)' : 'rgba(241, 245, 249, 0.55)';
+    drawLaneChevron(ctx, 128, 128, 1.85, col, true);
+  } else if (variant === 'km-bar') {
+    ctx.fillStyle = theme === 'coastal' ? 'rgba(251, 191, 36, 0.58)' : 'rgba(248, 250, 252, 0.52)';
+    for (let x = 14; x < 244; x += 40) {
+      ctx.fillRect(x, 108, 26, 40);
+    }
+  } else {
+    ctx.fillStyle = 'rgba(18, 22, 28, 0.52)';
+    ctx.fillRect(28, 42, 200, 172);
+    ctx.strokeStyle = 'rgba(10, 12, 16, 0.6)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(28, 42, 200, 172);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+
+  const sizeX = variant === 'km-bar' ? 7.4 : variant === 'patch' ? 3.8 : 2.6;
+  const sizeZ = variant === 'km-bar' ? 1.8 : variant === 'patch' ? 4.8 : 3.2;
+  const mat = new THREE.MeshStandardMaterial({
+    map: tex,
+    transparent: true,
+    roughness: variant === 'patch' ? 0.92 : 0.78,
+    metalness: 0.02,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(sizeX, sizeZ), mat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.receiveShadow = true;
+  return mesh;
 }
 
 export function createSkyDome(t: ThemeVisuals): THREE.Mesh {
@@ -66,138 +494,40 @@ export function createSkyDome(t: ThemeVisuals): THREE.Mesh {
   return new THREE.Mesh(geo, mat);
 }
 
-/**
- * Builds a deterministic scenery prop keyed by world-slot `seed` (and optional `side`)
- * so pooled props never swap meshes or pop shape as the rider passes them.
- */
-export function buildSceneryProp(
-  theme: ScenicTheme,
-  seed: number,
-  side?: 'left' | 'right',
-): THREE.Group {
-  const g = new THREE.Group();
-  const idx = seed;
-  const sideFlip = side === 'left' ? -1 : 1;
-
-  if (theme === 'alpine') {
-    // Layered 3D conifer pine tree
-    const trunk = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.18, 0.28, 1.8, 7),
-      new THREE.MeshStandardMaterial({ color: 0x4b3621, roughness: 0.9 }),
-    );
-    trunk.position.y = 0.9;
-    trunk.castShadow = true;
-    g.add(trunk);
-
-    const leafMat = new THREE.MeshStandardMaterial({
-      color: idx % 2 === 0 ? 0x1a4731 : 0x22543d,
-      roughness: 0.85,
-    });
-    for (let tier = 0; tier < 3; tier++) {
-      const cone = new THREE.Mesh(
-        new THREE.ConeGeometry(2.1 - tier * 0.48, 3.2 - tier * 0.35, 7),
-        leafMat,
-      );
-      cone.position.y = 2.6 + tier * 1.85;
-      cone.castShadow = true;
-      g.add(cone);
-    }
-    const scale = 0.8 + (idx % 5) * 0.14;
-    g.scale.setScalar(scale);
-  } else if (theme === 'coastal') {
-    if (idx % 3 === 0) {
-      // Coastal cliff boulder
-      const rock = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(1.1 + (idx % 3) * 0.45, 0),
-        new THREE.MeshStandardMaterial({ color: 0x64626e, roughness: 0.9 }),
-      );
-      rock.scale.set(1.4, 0.72, 1.1);
-      rock.position.y = 0.55;
-      rock.castShadow = true;
-      g.add(rock);
-    } else {
-      // Curved palm tree
-      const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0, 0, 0),
-        new THREE.Vector3(0.4 * sideFlip, 2.4, 0),
-        new THREE.Vector3(1.1 * sideFlip, 4.8, 0.2),
-        new THREE.Vector3(1.3 * sideFlip, 6.4, 0.3),
-      ]);
-      const trunk = new THREE.Mesh(
-        new THREE.TubeGeometry(curve, 10, 0.2, 7, false),
-        new THREE.MeshStandardMaterial({ color: 0x6b4f35, roughness: 0.88 }),
-      );
-      trunk.castShadow = true;
-      g.add(trunk);
-
-      const frondMat = new THREE.MeshStandardMaterial({
-        color: 0x2f6f46,
-        roughness: 0.75,
-        side: THREE.DoubleSide,
-      });
-      for (let f = 0; f < 6; f++) {
-        const ang = (f / 6) * Math.PI * 2;
-        const frond = new THREE.Mesh(new THREE.ConeGeometry(0.42, 2.9, 4), frondMat);
-        frond.position.set(1.3 * sideFlip + Math.cos(ang) * 1.1, 6.2, 0.3 + Math.sin(ang) * 1.1);
-        frond.rotation.z = Math.cos(ang) * 1.15;
-        frond.rotation.x = Math.sin(ang) * 1.15;
-        g.add(frond);
-      }
-    }
-  } else {
-    // Kyoto bamboo cluster + stone lanterns + occasional vermilion Torii pillar
-    if (idx % 10 === 0) {
-      const redMat = new THREE.MeshStandardMaterial({ color: 0xc22727, roughness: 0.45 });
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 5.2, 10), redMat);
-      post.position.y = 2.6;
-      post.castShadow = true;
-      g.add(post);
-      const cap = new THREE.Mesh(
-        new THREE.BoxGeometry(1.1, 0.35, 0.55),
-        new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.7 }),
-      );
-      cap.position.y = 5.3;
-      g.add(cap);
-    } else if (idx % 5 === 0) {
-      // Warm stone lantern
-      const stoneMat = new THREE.MeshStandardMaterial({ color: 0x737373, roughness: 0.9 });
-      const base = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.3, 0.65), stoneMat);
-      base.position.y = 0.65;
-      g.add(base);
-      const lamp = new THREE.Mesh(
-        new THREE.BoxGeometry(0.44, 0.42, 0.44),
-        new THREE.MeshStandardMaterial({
-          color: 0xfde68a,
-          emissive: new THREE.Color(0xf59e0b),
-          emissiveIntensity: 1.4,
-        }),
-      );
-      lamp.position.y = 1.5;
-      g.add(lamp);
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(0.75, 0.55, 4), stoneMat);
-      roof.position.y = 1.98;
-      roof.rotation.y = Math.PI / 4;
-      g.add(roof);
-    } else {
-      const bamMat = new THREE.MeshStandardMaterial({ color: 0x3f8f54, roughness: 0.55 });
-      for (let b = -1; b <= 1; b++) {
-        const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 7.6, 7), bamMat);
-        stalk.position.set(b * 0.42, 3.8, (b % 2) * 0.28);
-        stalk.castShadow = true;
-        g.add(stalk);
-      }
-      const canopy = new THREE.Mesh(
-        new THREE.SphereGeometry(1.5, 8, 6),
-        new THREE.MeshStandardMaterial({ color: 0x265e39, roughness: 0.85 }),
-      );
-      canopy.scale.set(1.2, 0.7, 1.2);
-      canopy.position.y = 7.2;
-      g.add(canopy);
-    }
-  }
-
-  return g;
-}
+export {
+  buildSceneryProp,
+  buildBackgroundTreeProp,
+  wrapPropWithLod,
+  REGIONAL_FLORA_SPECIES,
+  createGrassClumpGeometry,
+  getRegionalGrassPalette,
+  createVergeAccentGeometry,
+  getRegionalAccentPalette,
+  getThemeFloraDensityConfig,
+  evaluateRoadsideFloraVisibility,
+  type FloraLodOptions,
+  type ThemeFloraDensityConfig,
+} from './regionalFlora';
+export {
+  EZ_TREE_SPECIES,
+  createEzTreeTemplateCache,
+  loadEzTreeTemplateCache,
+  disposeEzTreeTemplateCache,
+  type EzTreeTemplateCache,
+} from './ezTreeFactory';
+export {
+  TERRAIN_LAT_OFFSETS,
+  TERRAIN_COLS_PER_SIDE,
+  COASTAL_WATER_Y,
+  sampleTerrainOffsetY,
+  sampleTerrainColor,
+  createTerrainDetailTexture,
+  getTerrainDetailTexture,
+  applyTerrainAntiTilingShader,
+  buildMountainHorizon,
+  buildCoastalOceanMesh,
+  type TerrainDetailTextures,
+} from './terrainEngine';
 
 export function buildArchGantry(label: string, colorHex: number): THREE.Group {
   const g = new THREE.Group();

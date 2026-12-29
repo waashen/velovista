@@ -180,17 +180,34 @@ export default function App() {
     if (!pendingRouteChange) return;
     const next = pendingRouteChange;
     setPendingRouteChange(null);
-    sim.discardRide();
+    sim.discardRide(next);
     rideShots.clearScreenshots();
-    rideVideo.clearClips();
+    if (rideVideo.isRecording) {
+      void rideVideo.stopRecording().then(() => rideVideo.clearClips());
+    } else {
+      rideVideo.clearClips();
+    }
     setLatestRideClips([]);
     resistance.stopWorkout();
     media.setActiveRoute(next);
     if (media.videoSource.kind === 'procedural') {
       media.setVideoSource({ kind: 'procedural', theme: next.theme });
     }
+    setActiveModal(null);
     showToast('Switched Route', `Ready to ride ${next.name}`, 'info');
-  }, [pendingRouteChange, sim.discardRide, rideShots.clearScreenshots, rideVideo.clearClips, resistance.stopWorkout, media.setActiveRoute, media.videoSource.kind, media.setVideoSource, showToast]);
+  }, [
+    pendingRouteChange,
+    sim.discardRide,
+    rideShots.clearScreenshots,
+    rideVideo.isRecording,
+    rideVideo.stopRecording,
+    rideVideo.clearClips,
+    resistance.stopWorkout,
+    media.setActiveRoute,
+    media.videoSource.kind,
+    media.setVideoSource,
+    showToast,
+  ]);
 
   const handleImportGpxRoute = useCallback(
     (newRoute: RouteDefinition) => {
@@ -367,6 +384,8 @@ export default function App() {
         ghostStyle={viewport.ghostStyle}
         isDrafting={sim.hud.isDrafting}
         cameraMode={viewport.cameraMode}
+        graphicsQuality={persisted.settings.graphicsQuality ?? 'balanced'}
+        lodAggressiveness={persisted.settings.lodAggressiveness ?? 'average'}
         customModelUrl={media.customModel?.url ?? null}
         loadout={persisted.loadout}
         isPaused={sim.isPaused}
@@ -472,9 +491,6 @@ export default function App() {
           segmentBestSec={
             sim.hud.activeSegment ? persisted.segmentBests[sim.hud.activeSegment.id] : undefined
           }
-          flowCharge={sim.hud.flowCharge}
-          flowMultiplier={sim.hud.flowMultiplier}
-          rideXp={sim.hud.rideXp}
           toast={toast}
           unitSystem={unitSystem}
         />
@@ -512,6 +528,7 @@ export default function App() {
         displayedCadence={sim.displayedCadence}
         heartRateBpm={bt.telemetry.heartRateBpm}
         ftpWatts={persisted.settings.ftpWatts}
+        maxHrBpm={persisted.settings.maxHrBpm ?? 190}
         unitSystem={unitSystem}
         controlMode={resistance.controlMode}
         onModeChange={resistance.setControlMode}
@@ -527,7 +544,6 @@ export default function App() {
         onAdjustWorkoutBias={resistance.adjustWorkoutBias}
         onStopWorkout={resistance.stopWorkout}
         trainerControlReady={bt.telemetry.controlPointReady}
-        ghostEnabled={sim.ghostEnabled}
         rideStarted={sim.rideStarted}
         isPaused={sim.isPaused}
         isVideoMode={isVideoMode}
@@ -537,51 +553,6 @@ export default function App() {
         onStartOrTogglePause={sim.startOrTogglePause}
         onFinishRide={handleRequestFinishRide}
       />
-
-      <ModalShell
-        open={finishPromptOpen}
-        onClose={handleResumeFromFinish}
-        title="Finish Ride?"
-      >
-        <div className="modal-section">
-          <p className="muted-tip">
-            Save this ride to your history ({formatDistance(sim.hud.distanceM, unitSystem, 2)}),
-            discard it, or resume riding.
-          </p>
-          <div className="inline-row compact-top" style={{ flexWrap: 'wrap' }}>
-            <button className="btn btn-primary" onClick={handleSaveFinishedRide}>
-              Save Ride
-            </button>
-            <button className="btn btn-outline" onClick={handleDiscardRide}>
-              Discard Ride
-            </button>
-            <button className="btn btn-outline" onClick={handleResumeFromFinish}>
-              Resume
-            </button>
-          </div>
-        </div>
-      </ModalShell>
-
-      <ModalShell
-        open={Boolean(pendingRouteChange)}
-        onClose={() => setPendingRouteChange(null)}
-        title="Switch Route Mid-Ride?"
-      >
-        <div className="modal-section">
-          <p className="muted-tip">
-            Switching to <strong>{pendingRouteChange?.name}</strong> resets your current unsaved
-            ride so GPS tracks stay clean.
-          </p>
-          <div className="inline-row compact-top" style={{ flexWrap: 'wrap' }}>
-            <button className="btn btn-primary" onClick={handleConfirmRouteChange}>
-              Switch &amp; Reset Ride
-            </button>
-            <button className="btn btn-outline" onClick={() => setPendingRouteChange(null)}>
-              Keep Current Ride
-            </button>
-          </div>
-        </div>
-      </ModalShell>
 
       <ShortcutsModal open={activeModal === 'shortcuts'} onClose={closeModal} />
 
@@ -611,11 +582,11 @@ export default function App() {
         onImportGpxRoute={handleImportGpxRoute}
         videoSource={media.videoSource}
         onSelectVideoSource={(next) => {
-          media.setVideoSource(next);
           if (next.kind === 'youtube') {
+            media.setVideoSource(next);
             showToast('Video Source Loaded', next.title ?? next.videoId, 'info');
-          } else if (next.kind === 'local') {
-            showToast('Local Video Loaded', next.fileName, 'info');
+          } else {
+            media.setVideoSource({ kind: 'procedural', theme: media.activeRoute.theme });
           }
         }}
         baseVideoWatts={persisted.settings.baseVideoWatts}
@@ -704,6 +675,53 @@ export default function App() {
           />
         )}
       </Suspense>
+
+      <ModalShell
+        open={finishPromptOpen}
+        onClose={handleResumeFromFinish}
+        title="Finish Ride?"
+        elevated
+      >
+        <div className="modal-section">
+          <p className="muted-tip">
+            Save this ride to your history ({formatDistance(sim.hud.distanceM, unitSystem, 2)}),
+            discard it, or resume riding.
+          </p>
+          <div className="inline-row compact-top" style={{ flexWrap: 'wrap' }}>
+            <button className="btn btn-primary" onClick={handleSaveFinishedRide}>
+              Save Ride
+            </button>
+            <button className="btn btn-outline" onClick={handleDiscardRide}>
+              Discard Ride
+            </button>
+            <button className="btn btn-outline" onClick={handleResumeFromFinish}>
+              Resume
+            </button>
+          </div>
+        </div>
+      </ModalShell>
+
+      <ModalShell
+        open={Boolean(pendingRouteChange)}
+        onClose={() => setPendingRouteChange(null)}
+        title="Switch Route Mid-Ride?"
+        elevated
+      >
+        <div className="modal-section">
+          <p className="muted-tip">
+            Switching to <strong>{pendingRouteChange?.name}</strong> resets your current unsaved
+            ride so GPS tracks stay clean.
+          </p>
+          <div className="inline-row compact-top" style={{ flexWrap: 'wrap' }}>
+            <button className="btn btn-primary" onClick={handleConfirmRouteChange}>
+              Switch &amp; Reset Ride
+            </button>
+            <button className="btn btn-outline" onClick={() => setPendingRouteChange(null)}>
+              Keep Current Ride
+            </button>
+          </div>
+        </div>
+      </ModalShell>
     </div>
   );
 }

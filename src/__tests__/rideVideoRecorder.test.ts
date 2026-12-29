@@ -10,6 +10,7 @@ import {
   computeCfrFrameDurationUs,
   computeCfrFrameTimestampUs,
   createSilentAacInterleaver,
+  createWebCodecsMp4Session,
   inspectMp4TopLevelBoxes,
   normalizeVideoChunkMetadata,
   pickSupportedVideoMimeType,
@@ -18,8 +19,8 @@ import {
 } from '../services/rideVideoRecorder';
 
 describe('rideVideoRecorder helpers', () => {
-  it('caps recorded clip duration at Strava 30s limit', () => {
-    expect(MAX_RIDE_CLIP_SEC).toBe(30);
+  it('caps recorded clip duration at 15s', () => {
+    expect(MAX_RIDE_CLIP_SEC).toBe(15);
   });
 
   it('prefers MP4/H.264, falls back to VP9/VP8 WebM, and returns null when unsupported', () => {
@@ -74,6 +75,7 @@ describe('rideVideoRecorder helpers', () => {
     expect(swBaseline).toMatchObject({
       codec: 'avc1.42001f',
       avc: { format: 'avc' },
+      latencyMode: 'realtime',
       hardwareAcceleration: 'prefer-software',
       framerate: 30,
       width: 1280,
@@ -88,6 +90,7 @@ describe('rideVideoRecorder helpers', () => {
     expect(defaultFallback).toMatchObject({
       codec: 'avc1.4d0028',
       avc: { format: 'avc' },
+      latencyMode: 'realtime',
       hardwareAcceleration: 'no-preference',
     });
 
@@ -190,5 +193,103 @@ describe('rideVideoRecorder helpers', () => {
     expect(inspection.mvhdDuration).toBeGreaterThan(0);
     expect(inspection.isAvInterleaved).toBe(true);
     expect(inspection.hasSrgbTransfer).toBe(false);
+  });
+
+  it('skips non-monotonic chunks and salvages muxed MP4 frames after a late flush error', async () => {
+    const origVE = (globalThis as { VideoEncoder?: unknown }).VideoEncoder;
+    const origVF = (globalThis as { VideoFrame?: unknown }).VideoFrame;
+    const origEVC = (globalThis as { EncodedVideoChunk?: unknown }).EncodedVideoChunk;
+    const avcC = new Uint8Array([
+      0x01, 0x42, 0x00, 0x1f, 0xff, 0xe1, 0x00, 0x04, 0x67, 0x42, 0x00, 0x1f, 0x01, 0x00, 0x04,
+      0x68, 0xce, 0x38, 0x80,
+    ]);
+    const rawKey = new Uint8Array([0x00, 0x00, 0x00, 0x04, 0x65, 0x88, 0x84, 0x00]);
+    const rawDelta = new Uint8Array([0x00, 0x00, 0x00, 0x04, 0x41, 0x9a, 0x24, 0x00]);
+
+    class MockEncodedVideoChunk {
+      type: 'key' | 'delta';
+      timestamp: number;
+      duration: number;
+      byteLength: number;
+      private data: Uint8Array;
+      constructor(init: { type: 'key' | 'delta'; timestamp: number; duration: number; data: Uint8Array }) {
+        this.type = init.type;
+        this.timestamp = init.timestamp;
+        this.duration = init.duration;
+        this.data = init.data;
+        this.byteLength = init.data.byteLength;
+      }
+      copyTo(dest: Uint8Array) {
+        dest.set(this.data);
+      }
+    }
+
+    class MockVideoFrame {
+      close() {}
+    }
+
+    class MockVideoEncoder {
+      static async isConfigSupported() {
+        return { supported: true };
+      }
+      state: 'configured' | 'closed' = 'configured';
+      encodeQueueSize = 0;
+      private out: (chunk: unknown, meta?: unknown) => void;
+      private idx = 0;
+      constructor(init: { output: (chunk: unknown, meta?: unknown) => void }) {
+        this.out = init.output;
+      }
+      configure() {}
+      encode() {
+        const makeChunk = (ts: number, isKey: boolean) =>
+          new MockEncodedVideoChunk({
+            type: isKey ? 'key' : 'delta',
+            timestamp: ts,
+            duration: 33333,
+            data: isKey ? rawKey : rawDelta,
+          });
+        if (this.idx === 0) {
+          this.out(makeChunk(0, true), {
+            decoderConfig: { codec: 'avc1.42001f', description: avcC },
+          });
+          // Duplicate non-monotonic timestamp must be skipped cleanly instead of throwing
+          this.out(makeChunk(0, false));
+        } else {
+          this.out(makeChunk(this.idx * 33333, false));
+        }
+        this.idx += 1;
+      }
+      async flush() {
+        throw new Error('simulated late flush error');
+      }
+      close() {
+        this.state = 'closed';
+      }
+    }
+
+    (globalThis as { VideoEncoder?: unknown }).VideoEncoder = MockVideoEncoder;
+    (globalThis as { VideoFrame?: unknown }).VideoFrame = MockVideoFrame;
+    (globalThis as { EncodedVideoChunk?: unknown }).EncodedVideoChunk = MockEncodedVideoChunk;
+    try {
+      const session = await createWebCodecsMp4Session();
+      expect(session).not.toBeNull();
+      const fakeCanvas = { width: 1280, height: 720 } as HTMLCanvasElement;
+      expect(session!.encodeCanvasFrame(fakeCanvas, 0)).toBe(true);
+      expect(session!.encodeCanvasFrame(fakeCanvas, 1)).toBe(true);
+      expect(session!.getMuxedFrames()).toBe(2);
+      expect(session!.hasFatalError()).toBe(false);
+
+      const res = await session!.finalize(2);
+      expect(res).not.toBeNull();
+      expect(res!.blob.size).toBeGreaterThan(0);
+      expect(res!.codec).toBe('avc1.42001f');
+      const inspection = inspectMp4TopLevelBoxes(await res!.blob.arrayBuffer());
+      expect(inspection.hasFastStartMoov).toBe(true);
+      expect(inspection.hasAvc1).toBe(true);
+    } finally {
+      (globalThis as { VideoEncoder?: unknown }).VideoEncoder = origVE;
+      (globalThis as { VideoFrame?: unknown }).VideoFrame = origVF;
+      (globalThis as { EncodedVideoChunk?: unknown }).EncodedVideoChunk = origEVC;
+    }
   });
 });

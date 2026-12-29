@@ -12,6 +12,7 @@
     "deploy:cf": "node scripts/check-git-clean-pushed.mjs && npm run build && wrangler deploy"
   },
   "dependencies": {
+    "@dgreenheck/ez-tree": "^1.1.0",
     "lucide-react": "^0.469.0",
     "mp4-muxer": "^5.2.2",
     "react": "^19.0.0",

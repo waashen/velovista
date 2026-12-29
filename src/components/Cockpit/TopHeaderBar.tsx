@@ -176,18 +176,21 @@ export function TopHeaderBar({
         {rideStarted && onToggleRecordClip && (
           <button
             className={`pill-btn ${isRecordingClip ? 'recording' : ''}`}
-            onClick={onToggleRecordClip}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              onToggleRecordClip();
+            }}
             title={
               isRecordingClip
-                ? 'Stop recording clip (max 30s Strava limit)'
-                : 'Record ride video clip (max 30s for Strava)'
+                ? 'Stop recording clip (auto-stops at 15s)'
+                : 'Record ride video clip (max 15s)'
             }
             aria-label={isRecordingClip ? 'Stop recording ride video' : 'Record ride video clip'}
           >
             {isRecordingClip ? (
               <>
                 <Square size={11} fill="currentColor" />
-                <span className="mono">{formatClock(recordingClipSec)}</span>
+                <span className="mono">{formatClock(recordingClipSec)}/0:15</span>
               </>
             ) : (
               <>

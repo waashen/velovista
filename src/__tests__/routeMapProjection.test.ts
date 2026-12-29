@@ -12,10 +12,19 @@ describe('Route Map Overlay 2D projection', () => {
     for (const route of BUILT_IN_ROUTES) {
       const proj = buildRouteMapProjection(route, width, height, padding);
       expect(proj.hasGps).toBe(true);
-      expect(proj.isClosedLoop).toBe(true);
+      expect(proj.isClosedLoop).toBe(false);
       expect(proj.fullPathD.startsWith('M ')).toBe(true);
       expect(proj.gradeBuckets.length).toBeGreaterThan(0);
       expect(proj.segments.length).toBe(route.segments.length);
+
+      // Heading flips ~180 degrees along the exact same road segment on the return leg
+      const lookStep = Math.max(15, route.distanceM * 0.004);
+      const midS = route.distanceM * 0.5;
+      const outbound = proj.projectDistance(midS);
+      const inbound = proj.projectDistance(route.distanceM * 2 - (midS + lookStep));
+      let diff = Math.abs(inbound.headingDeg - outbound.headingDeg);
+      if (diff > 180) diff = 360 - diff;
+      expect(diff).toBeGreaterThan(175);
 
       for (const seg of proj.segments) {
         expect(seg.pathD.startsWith('M ')).toBe(true);

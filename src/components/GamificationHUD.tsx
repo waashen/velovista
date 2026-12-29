@@ -1,4 +1,4 @@
-import { Award, Bike, Flame, Minus, Plus, Trophy, Wind } from 'lucide-react';
+import { Award, Bike, Minus, Plus, Trophy, Wind } from 'lucide-react';
 import type { RouteSegment, UnitSystem } from '../types/ride';
 import type { RideToast } from '../types/ui';
 import { formatShortDistance } from '../utils/units';
@@ -15,9 +15,6 @@ interface GamificationHUDProps {
   activeSegmentRemainingM: number;
   activeSegmentElapsedSec: number;
   segmentBestSec?: number;
-  flowCharge: number; // 0..1
-  flowMultiplier: number; // 1..5
-  rideXp: number;
   toast: RideToast | null;
   unitSystem?: UnitSystem;
 }
@@ -34,9 +31,6 @@ export function GamificationHUD({
   activeSegmentRemainingM,
   activeSegmentElapsedSec,
   segmentBestSec,
-  flowCharge,
-  flowMultiplier,
-  rideXp,
   toast,
   unitSystem = 'metric',
 }: GamificationHUDProps) {
@@ -131,29 +125,6 @@ export function GamificationHUD({
             </div>
           </>
         )}
-      </div>
-
-      {/* Right Floating Card: Flow Streak & XP */}
-      <div className="hud-card-right glass-card">
-        <div className="mini-card-header">
-          <div className="mini-title">
-            <Flame size={14} className={flowMultiplier >= 2 ? 'text-amber' : 'muted'} />
-            <span>FLOW STREAK</span>
-          </div>
-          <span className={`multiplier-badge ${flowMultiplier >= 2 ? 'lit' : ''}`}>
-            x{flowMultiplier}
-          </span>
-        </div>
-
-        <div className="flow-bar-track">
-          <div className="flow-bar-fill" style={{ width: `${Math.round(flowCharge * 100)}%` }} />
-        </div>
-
-        <div className="xp-row">
-          <span className="xp-label">Ride XP</span>
-          <span className="xp-val mono">{Math.round(rideXp)}</span>
-        </div>
-        <div className="flow-tip">Hold 80–100 RPM or ERG ±8%</div>
       </div>
     </>
   );

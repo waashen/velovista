@@ -2,6 +2,8 @@ import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import type {
   CameraViewMode,
   GhostVisualStyle,
+  GraphicsQuality,
+  LodAggressiveness,
   RiderLoadout,
   RouteDefinition,
   VideoSourceConfig,
@@ -59,6 +61,8 @@ interface VideoStageProps {
   ghostStyle: GhostVisualStyle;
   isDrafting: boolean;
   cameraMode: CameraViewMode;
+  graphicsQuality?: GraphicsQuality;
+  lodAggressiveness?: LodAggressiveness;
   customModelUrl: string | null;
   loadout: RiderLoadout;
   isPaused: boolean;
@@ -87,6 +91,8 @@ export function VideoStage({
   ghostStyle,
   isDrafting,
   cameraMode,
+  graphicsQuality,
+  lodAggressiveness,
   customModelUrl,
   loadout,
   isPaused,
@@ -385,6 +391,8 @@ export function VideoStage({
             ghostStyle={ghostStyle}
             isDrafting={isDrafting}
             cameraMode={cameraMode}
+            graphicsQuality={graphicsQuality}
+            lodAggressiveness={lodAggressiveness}
             customModelUrl={customModelUrl}
             loadout={loadout}
             isPaused={isPaused}
