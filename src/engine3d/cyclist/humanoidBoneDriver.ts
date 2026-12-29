@@ -688,6 +688,32 @@ export function createGlbHumanoidDriver(
     }
   }
 
+  // Discover optional forearm twist bones (DEF-forearm_twist_{R,L}) for smooth pronation/supination
+  const forearmTwistBones: [THREE.Bone | null, THREE.Bone | null] = [null, null];
+  const forearmTwistBindLocalQ: [THREE.Quaternion, THREE.Quaternion] = [
+    new THREE.Quaternion(),
+    new THREE.Quaternion(),
+  ];
+  if (convention !== 'velovista') {
+    const checkTwist = (bone: THREE.Bone) => {
+      const k = normalizeBoneName(bone.name);
+      if (k === 'forearm_twist_r' || k === 'lowerarm_twist_r') {
+        forearmTwistBones[0] = bone;
+        forearmTwistBindLocalQ[0].copy(bone.quaternion);
+      } else if (k === 'forearm_twist_l' || k === 'lowerarm_twist_l') {
+        forearmTwistBones[1] = bone;
+        forearmTwistBindLocalQ[1].copy(bone.quaternion);
+      }
+    };
+    root.traverse((obj) => {
+      if (obj instanceof THREE.SkinnedMesh) {
+        for (const b of obj.skeleton.bones) checkTwist(b);
+      } else if (obj instanceof THREE.Bone) {
+        checkTwist(obj);
+      }
+    });
+  }
+
   // Discover & calibrate finger phalanx bones (Mixamo, Blender/Rigify) for automatic handlebar grip curling
   const calibratedFingers: CalibratedFinger[] = [];
   const middle1Bone: [THREE.Bone | null, THREE.Bone | null] = [null, null];
@@ -819,12 +845,12 @@ export function createGlbHumanoidDriver(
     return d > 0.02 ? d : fallback;
   };
   const extUpperArmLen: [number, number] = [
-    measureSegLen(bones.upperArmR, bones.elbowR, 0.262),
-    measureSegLen(bones.upperArmL, bones.elbowL, 0.262),
+    measureSegLen(bones.upperArmR, bones.elbowR, 0.33),
+    measureSegLen(bones.upperArmL, bones.elbowL, 0.33),
   ];
   const extForearmLen: [number, number] = [
-    measureSegLen(bones.elbowR, bones.wristR ?? bones.handR, 0.216),
-    measureSegLen(bones.elbowL, bones.wristL ?? bones.handL, 0.216),
+    measureSegLen(bones.elbowR, bones.wristR ?? bones.handR, 0.265),
+    measureSegLen(bones.elbowL, bones.wristL ?? bones.handL, 0.265),
   ];
   const extThighLen: [number, number] = [
     measureSegLen(bones.hipR, bones.kneeR, thighLengthM),
@@ -1381,25 +1407,32 @@ export function createGlbHumanoidDriver(
     }
 
     // 2. Auto-reach forward spine lean: if external character's shorter torso/arms prevent reaching
-    //    the handlebar wrist targets cleanly, lean the spine slightly further forward around +X
-    //    and re-anchor Mid-HJC so hands lock onto hoods/drops without leaving the saddle.
+    //    the handlebar wrist targets cleanly, lean the spine forward incrementally with damping
+    //    so hands lock onto hoods/drops without over-pitching upright styles below aero styles.
     if (pose.offbikeFactor < 0.5) {
-      let maxShortfall = 0;
-      for (let i = 0; i < 2; i++) {
-        const upperCal = calibrated[i === 0 ? 'upperArmR' : 'upperArmL'];
-        if (!upperCal) continue;
-        upperCal.bone.updateWorldMatrix(true, false);
-        upperCal.bone.getWorldPosition(vA);
-        vA.applyMatrix4(mRiderInv);
-        const dist = vA.distanceTo(vTargetWrists[i]);
-        const maxReach = (extUpperArmLen[i] + extForearmLen[i]) * 0.96;
-        if (dist > maxReach) {
-          maxShortfall = Math.max(maxShortfall, dist - maxReach);
+      let totalExtraLean = 0;
+      for (let iter = 0; iter < 2; iter++) {
+        let maxShortfall = 0;
+        for (let i = 0; i < 2; i++) {
+          const upperCal = calibrated[i === 0 ? 'upperArmR' : 'upperArmL'];
+          if (!upperCal) continue;
+          upperCal.bone.updateWorldMatrix(true, false);
+          upperCal.bone.getWorldPosition(vA);
+          vA.applyMatrix4(mRiderInv);
+          const dist = vA.distanceTo(vTargetWrists[i]);
+          const maxReach = (extUpperArmLen[i] + extForearmLen[i]) * 0.985;
+          if (dist > maxReach) {
+            maxShortfall = Math.max(maxShortfall, dist - maxReach);
+          }
         }
-      }
-      if (maxShortfall > 0.001) {
-        const extraLeanRad = Math.min(0.42, (maxShortfall / Math.max(0.25, torsoLen)) * 1.15);
-        qExtraLean.setFromAxisAngle(vXAxis, extraLeanRad);
+        if (maxShortfall <= 0.001) break;
+        const step = Math.min(
+          0.42 - totalExtraLean,
+          (maxShortfall / Math.max(0.25, torsoLen)) * 0.78,
+        );
+        if (step <= 0.001) break;
+        totalExtraLean += step;
+        qExtraLean.setFromAxisAngle(vXAxis, step);
         qTorsoDelta.premultiply(qExtraLean);
         applySpineAndClavicles();
       }
@@ -1481,6 +1514,19 @@ export function createGlbHumanoidDriver(
         qSwing.copy(qHandWorld).multiply(restHandBasisInv[i]);
         qTargetWorld.copy(qSwing).multiply(calibrated[wristSlot]!.bindWorldQ);
         setBoneRiderRotation(wristSlot, qTargetWorld);
+
+        // Drive 50% axial pronation/supination twist onto optional forearmTwist leaf bone
+        const twBone = forearmTwistBones[i];
+        const wristCal = calibrated[wristSlot]!;
+        if (twBone) {
+          const twistSign = i === 0 ? -1 : 1;
+          const pronationRad =
+            (ap.handRot.z * twistSign * 0.5) * (1 - pose.offbikeFactor);
+          const clampedTwist = Math.max(-0.75, Math.min(0.75, pronationRad));
+          qFingerCurl.setFromAxisAngle(vUp, clampedTwist);
+          twBone.quaternion.copy(forearmTwistBindLocalQ[i]).multiply(qFingerCurl);
+          void wristCal;
+        }
       }
     }
 

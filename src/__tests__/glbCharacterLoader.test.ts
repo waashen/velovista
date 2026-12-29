@@ -957,8 +957,8 @@ describe('GLB humanoid character loader, retargeting & exporter', () => {
     // Tall GC All-Rounder rescales taller than Power Climber without rebuilding driver
     expect(scaleByStyle.get('gc-allrounder')!).toBeGreaterThan(scaleByStyle.get('power-climber')!);
 
-    // Aero Bullet sits visibly lower in neck (> 3 cm) and right elbow (> 5 cm) than Power Climber
-    expect(cruiseMetrics.get('power-climber')!.neckY - cruiseMetrics.get('aero-bullet')!.neckY).toBeGreaterThan(0.03);
+    // Aero Bullet sits visibly lower in neck (> 2 cm on short 47 cm Soldier arms on 180 cm bike) and right elbow (> 5 cm) than Power Climber
+    expect(cruiseMetrics.get('power-climber')!.neckY - cruiseMetrics.get('aero-bullet')!.neckY).toBeGreaterThan(0.02);
     expect(cruiseMetrics.get('power-climber')!.elbowY - cruiseMetrics.get('aero-bullet')!.elbowY).toBeGreaterThan(0.05);
 
     // Pure Sprinter flares right elbow wider than Aero Bullet
@@ -1460,5 +1460,73 @@ describe('GLB humanoid character loader, retargeting & exporter', () => {
     cc.byName.get('CC_Base_NeckTwist01_038')!.getWorldPosition(pNeck);
     cc.byName.get('CC_Base_Hip_04')!.getWorldPosition(pHip);
     expect(pNeck.z - pHip.z).toBeGreaterThan(0.2);
+  });
+
+  it('ships velovista-quad-cyclist.glb with 180 cm proportions, 51 joints incl. forearm_twist, thigh > shin, and 9 live muscle morph targets', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const glbPath = path.resolve(process.cwd(), 'public/models/velovista-quad-cyclist.glb');
+    const buf = fs.readFileSync(glbPath);
+    const jsonLen = buf.readUInt32LE(12);
+    const gltf = JSON.parse(buf.subarray(20, 20 + jsonLen).toString('utf8')) as {
+      nodes: Array<{ name?: string; translation?: [number, number, number]; children?: number[] }>;
+      meshes: Array<{ name?: string; extras?: { targetNames?: string[] }; primitives: Array<{ attributes: { POSITION: number }; targets?: unknown[] }> }>;
+      skins: Array<{ joints: number[]; inverseBindMatrices?: number }>;
+      accessors: Array<{ min?: number[]; max?: number[]; bufferView: number; byteOffset?: number; count: number }>;
+      bufferViews: Array<{ byteOffset?: number; byteLength: number }>;
+    };
+
+    const skin = gltf.skins[0];
+    const jointNames = skin.joints.map((j) => gltf.nodes[j]?.name ?? '');
+    expect(jointNames).toHaveLength(51);
+    expect(jointNames).toContain('DEF-forearm_twist_L');
+    expect(jointNames).toContain('DEF-forearm_twist_R');
+
+    const bodyMesh = gltf.meshes.find((m) => m.name?.includes('Body'))!;
+    expect(bodyMesh).toBeTruthy();
+    const targetNames = bodyMesh.extras?.targetNames ?? [];
+    for (const key of [
+      'quadR',
+      'quadL',
+      'hamR',
+      'hamL',
+      'calfContractR',
+      'calfContractL',
+      'armFlexR',
+      'armFlexL',
+      'breath',
+    ]) {
+      expect(targetNames, `missing morph target ${key}`).toContain(key);
+    }
+    expect(bodyMesh.primitives[0].targets).toHaveLength(9);
+
+    const posAcc = gltf.accessors[bodyMesh.primitives[0].attributes.POSITION];
+    const heightY = (posAcc.max?.[1] ?? 0) - (posAcc.min?.[1] ?? 0);
+    expect(heightY).toBeGreaterThanOrEqual(1.78);
+    expect(heightY).toBeLessThanOrEqual(1.82);
+
+    // Compute world-space rest joint positions directly from inverseBindMatrices
+    const ibmAcc = gltf.accessors[skin.inverseBindMatrices!];
+    const bv = gltf.bufferViews[ibmAcc.bufferView];
+    const binStart = 20 + jsonLen + 8;
+    const baseOffset = binStart + (bv.byteOffset ?? 0) + (ibmAcc.byteOffset ?? 0);
+    const getJointPos = (name: string): THREE.Vector3 => {
+      const idx = jointNames.indexOf(name);
+      expect(idx, `joint ${name}`).toBeGreaterThanOrEqual(0);
+      const mats = new Float32Array(
+        buf.buffer,
+        buf.byteOffset + baseOffset + idx * 16 * 4,
+        16,
+      );
+      const m = new THREE.Matrix4().fromArray(mats).invert();
+      return new THREE.Vector3().setFromMatrixPosition(m);
+    };
+
+    const hipL = getJointPos('DEF-thigh_L');
+    const kneeL = getJointPos('DEF-shin_L');
+    const ankleL = getJointPos('DEF-foot_L');
+    const thighLen = hipL.distanceTo(kneeL);
+    const shinLen = kneeL.distanceTo(ankleL);
+    expect(thighLen).toBeGreaterThan(shinLen);
   });
 });

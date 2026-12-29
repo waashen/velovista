@@ -7,9 +7,9 @@ import type {
 import { clamp } from '../../utils/math';
 
 export const DEFAULT_BODY_MEASUREMENTS: RiderBodyMeasurements = {
-  heightCm: 178,
-  inseamCm: 83.5,
-  armLengthCm: 59,
+  heightCm: 180,
+  inseamCm: 84.5,
+  armLengthCm: 59.5,
   frameSize: 'auto',
 };
 
@@ -89,15 +89,15 @@ export const BIKE_FRAME_SIZE_CHART: Readonly<Record<BikeFrameSize, FrameSizeGeom
     heightMaxCm: 183,
     inseamMinCm: 82.5,
     inseamMaxCm: 87,
-    stackMm: 540,
-    reachMm: 386,
+    stackMm: 552,
+    reachMm: 392,
     seatTubeAngleDeg: 74.0,
     headTubeAngleDeg: 73.0,
-    headTubeMm: 126.5,
+    headTubeMm: 128.5,
     bbDropMm: 72,
     chainstayMm: 408,
     stemMm: 115,
-    barWidthMm: 377,
+    barWidthMm: 386,
     barReachMm: 79,
     barDropMm: 130,
     crankMm: 170,
@@ -157,39 +157,39 @@ export interface GripContactSpec {
   wrapTightness: number;
 }
 
-/** Size M baseline hand contacts matching colnagoY1rsFrame.ts and standardFrames.ts. */
+/** Size M baseline hand contacts matching colnagoY1rsFrame.ts and standardFrames.ts (180 cm metric). */
 export const BASE_GRIP_CONTACTS: Readonly<Record<HandGripTarget, GripContactSpec>> = {
   tops: {
-    xAbs: 0.142,
-    y: 0.85,
-    z: 0.416,
+    xAbs: 0.146,
+    y: 0.878,
+    z: 0.425,
     rotX: 0.34,
     rotYSign: 0.12,
     rotZSign: -0.14,
     wrapTightness: 1.0,
   },
   hoods: {
-    xAbs: 0.189,
-    y: 0.876,
-    z: 0.478,
+    xAbs: 0.193,
+    y: 0.906,
+    z: 0.5,
     rotX: -0.06,
     rotYSign: -0.08,
     rotZSign: -1.16,
     wrapTightness: 0.82,
   },
   'aero-hoods': {
-    xAbs: 0.185,
-    y: 0.876,
-    z: 0.492,
+    xAbs: 0.188,
+    y: 0.906,
+    z: 0.514,
     rotX: 0.22,
     rotYSign: -0.14,
     rotZSign: -0.94,
     wrapTightness: 0.74,
   },
   drops: {
-    xAbs: 0.2,
-    y: 0.716,
-    z: 0.46,
+    xAbs: 0.204,
+    y: 0.744,
+    z: 0.482,
     rotX: -0.12,
     rotYSign: -0.06,
     rotZSign: -1.48,
@@ -322,15 +322,15 @@ export function resolveBikeFit(
   const spacerAdjMm = isDefault ? 0 : Math.round(clamp(rawSpacerMm, 0, 12));
 
   // Stem length tuned by arm length vs expected arm length for height
-  const expectedArmCm = heightCm * 0.33146; // 59.0 / 178.0
+  const expectedArmCm = heightCm * 0.33056; // 59.5 / 180.0
   const rawStemM = isDefault
     ? spec.stemMm / 1000
     : clamp(spec.stemMm / 1000 + (armLengthCm - expectedArmCm) * 0.004, 0.08, 0.14);
   const stemMm = Math.round(rawStemM * 1000);
   const deltaStemM = rawStemM - 0.115;
 
-  const deltaStackM = (spec.stackMm - 540) / 1000 + spacerAdjMm / 1000;
-  const deltaReachM = (spec.reachMm - 386) / 1000;
+  const deltaStackM = (spec.stackMm - 552) / 1000 + spacerAdjMm / 1000;
+  const deltaReachM = (spec.reachMm - 392) / 1000;
   const deltaBbDropM = (spec.bbDropMm - 72) / 1000;
   const bbY = 0.268 - deltaBbDropM;
 
@@ -344,23 +344,23 @@ export function resolveBikeFit(
   const lemondSaddleHeightMm = Math.round(inseamCm * 10 * 0.883);
   const deltaSaddleAlongTubeM = isDefault
     ? 0
-    : clamp((inseamCm - 83.5) * 0.00883, -0.14, 0.15);
+    : clamp((inseamCm - 84.5) * 0.00883, -0.14, 0.15);
   const staRad = (spec.seatTubeAngleDeg * Math.PI) / 180;
   const saddleDeltaY = deltaSaddleAlongTubeM * Math.sin(staRad) - deltaBbDropM;
   const saddleDeltaZ = -deltaSaddleAlongTubeM * Math.cos(staRad);
 
-  // Biomechanical limb & torso scales (strictly 1.0 at default 178 / 83.5 / 59)
-  const legScale = isDefault ? 1 : clamp(inseamCm / 83.5, 0.78, 1.2);
-  const armScale = isDefault ? 1 : clamp(armLengthCm / 59.0, 0.78, 1.2);
-  const torsoScale = isDefault ? 1 : clamp((heightCm - inseamCm) / (178 - 83.5), 0.82, 1.18);
+  // Biomechanical limb & torso scales (strictly 1.0 at default 180 / 84.5 / 59.5)
+  const legScale = isDefault ? 1 : clamp(inseamCm / 84.5, 0.78, 1.2);
+  const armScale = isDefault ? 1 : clamp(armLengthCm / 59.5, 0.78, 1.2);
+  const torsoScale = isDefault ? 1 : clamp((heightCm - inseamCm) / (180 - 84.5), 0.82, 1.18);
 
-  const thighLengthM = (style?.thighLengthM ?? 0.405) * legScale;
-  const shinLengthM = (style?.shinLengthM ?? 0.385) * legScale;
-  const upperArmLenM = 0.262 * armScale;
-  const forearmLenM = 0.216 * armScale;
+  const thighLengthM = (style?.thighLengthM ?? 0.441) * legScale;
+  const shinLengthM = (style?.shinLengthM ?? 0.432) * legScale;
+  const upperArmLenM = 0.33 * armScale;
+  const forearmLenM = 0.265 * armScale;
 
   // Synchronized 3D handlebar/hood/drop grip coordinates matching parameterized frame geometry
-  const barWidthDelta = barHalfWidthM - 0.1885;
+  const barWidthDelta = barHalfWidthM - 0.193;
   const zBarTopShift = deltaReachM + deltaStemM;
   const gripContacts: Record<HandGripTarget, GripContactSpec> = {
     tops: {
@@ -377,21 +377,21 @@ export function resolveBikeFit(
     },
     'aero-hoods': {
       ...BASE_GRIP_CONTACTS['aero-hoods'],
-      xAbs: barHalfWidthM - 0.004,
+      xAbs: barHalfWidthM - 0.005,
       y: BASE_GRIP_CONTACTS['aero-hoods'].y + deltaStackM - deltaBbDropM,
       z: BASE_GRIP_CONTACTS['aero-hoods'].z + zBarTopShift + deltaBarReachM,
     },
     drops: {
       ...BASE_GRIP_CONTACTS.drops,
-      xAbs: barHalfWidthM + 0.0115,
+      xAbs: barHalfWidthM + 0.011,
       y: BASE_GRIP_CONTACTS.drops.y + deltaStackM - deltaBbDropM - deltaBarDropM,
       z: BASE_GRIP_CONTACTS.drops.z + zBarTopShift + deltaBarReachM,
     },
   };
 
-  // Saddle-to-bar drop (mm) based on actual Y coordinates (saddle top ~0.8845 + saddleDeltaY vs bar top ~0.844)
-  const saddleTopY = 0.8845 + saddleDeltaY;
-  const barTopY = 0.844 + deltaStackM - deltaBbDropM;
+  // Saddle-to-bar drop (mm) based on actual Y coordinates (saddle top ~0.970 + saddleDeltaY vs bar top ~0.872)
+  const saddleTopY = 0.97 + saddleDeltaY;
+  const barTopY = 0.872 + deltaStackM - deltaBbDropM;
   const saddleToBarDropMm = Math.round((saddleTopY - barTopY) * 1000);
 
   return {

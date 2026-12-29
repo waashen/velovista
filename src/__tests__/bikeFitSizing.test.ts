@@ -14,7 +14,7 @@ import { WHEEL_OUTER_RADIUS_M, createCyclistRig3D } from '../engine3d';
 const ALL_POSTURES = ['cruise', 'climb', 'climb-stand', 'sprint', 'tuck', 'offbike'] as const;
 
 describe('Anthropometric bike frame sizing & dynamic fit (Canyon PPS / Colnago Y1Rs / SL8)', () => {
-  it('produces zero deltas at the Size M default (178 / 83.5 / 59 cm)', () => {
+  it('produces zero deltas at the Size M default (180 / 84.5 / 59.5 cm)', () => {
     const fit = resolveBikeFit(DEFAULT_BODY_MEASUREMENTS, resolveRiderStyle('power-climber'));
     expect(fit.recommendedSize).toBe('M');
     expect(fit.activeSize).toBe('M');
@@ -27,7 +27,7 @@ describe('Anthropometric bike frame sizing & dynamic fit (Canyon PPS / Colnago Y
     expect(fit.legScale).toBe(1);
     expect(fit.armScale).toBe(1);
     expect(fit.torsoScale).toBe(1);
-    expect(fit.lemondSaddleHeightMm).toBe(Math.round(835 * 0.883));
+    expect(fit.lemondSaddleHeightMm).toBe(Math.round(845 * 0.883));
   });
 
   it('recommends XS, S, M, L, XL monotonically across rider height and inseam brackets', () => {

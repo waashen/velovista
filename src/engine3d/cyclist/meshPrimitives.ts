@@ -953,7 +953,7 @@ export const HEAD_CENTER_REST = NECK_BASE_REST.clone()
   .add(HEAD_OFFSET_LOCAL.clone().applyQuaternion(Q_HEAD_REST));
 export const UPPER_ARM_LEN_REST = 0.262;
 export const FOREARM_LEN_REST = 0.216;
-export const HJC_HALF_WIDTH = 0.084;
+export const HJC_HALF_WIDTH = 0.09;
 export const DEFAULT_THIGH_LEN_REST = 0.405;
 export const DEFAULT_SHIN_LEN_REST = 0.385;
 export const LEG_REST_DIR = new THREE.Vector3(0, -0.92, -0.39).normalize();

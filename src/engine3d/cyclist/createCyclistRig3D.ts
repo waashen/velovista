@@ -423,12 +423,12 @@ export function createCyclistRig3D(options: CreateCyclistRigOptions): CyclistRig
   frontWheel.position.set(0, 0.34, 0.496 + deltaFrontCenterM);
   bikeSwayGroup.add(frontWheel);
 
-  // 2. Parametric Road Frame & Cockpit (XS–XL, Size M matches official Colnago Y1Rs baseline exactly)
+  // 2. Parametric Road Frame & Cockpit (XS–XL, Size M calibrated 1:1 for 180 cm rider on 700c wheels)
   const bbYShift = bikeFit.bbY - 0.268;
   const baseSaddleCompY = 0.172 - riderStyle.crankLengthM + riderStyle.saddleHeightOffsetM;
   const saddleCompY = baseSaddleCompY + bikeFit.saddleDeltaY;
-  const saddleY = 0.877 + saddleCompY;
-  const saddleZ = bikeFit.saddleDeltaZ;
+  const saddleY = 0.962 + saddleCompY;
+  const saddleZ = -0.029 + bikeFit.saddleDeltaZ;
   const dStack = bikeFit.deltaStackM;
   const dReach = bikeFit.deltaReachM;
   const dStem = bikeFit.deltaStemM;
@@ -437,17 +437,17 @@ export function createCyclistRig3D(options: CreateCyclistRigOptions): CyclistRig
     vBB: new THREE.Vector3(0, bikeFit.bbY, -0.08),
     vSeatCluster: new THREE.Vector3(
       0,
-      0.728 + dStack * 0.8 + bbYShift * 0.6,
-      -0.214 - dReach * 0.2,
+      0.768 + dStack * 0.8 + bbYShift * 0.6,
+      -0.228 - dReach * 0.2,
     ),
     vSeatTop: new THREE.Vector3(
       0,
-      0.863 + saddleCompY,
-      -0.251 - baseSaddleCompY * 0.2867 + saddleZ,
+      0.948 + saddleCompY,
+      -0.278 - baseSaddleCompY * 0.2867 + bikeFit.saddleDeltaZ,
     ),
-    vHeadTop: new THREE.Vector3(0, 0.808 + dStack + bbYShift, 0.306 + dReach),
-    vHeadBot: new THREE.Vector3(0, 0.687 + bbYShift + dStack * 0.55, 0.343 + dReach * 0.85),
-    vStemTip: new THREE.Vector3(0, 0.844 + dStack + bbYShift, 0.418 + zBarShift),
+    vHeadTop: new THREE.Vector3(0, 0.82 + dStack + bbYShift, 0.312 + dReach),
+    vHeadBot: new THREE.Vector3(0, 0.692 + bbYShift + dStack * 0.55, 0.348 + dReach * 0.85),
+    vStemTip: new THREE.Vector3(0, 0.872 + dStack + bbYShift, 0.425 + zBarShift),
     vRearAxleL: new THREE.Vector3(-0.068, 0.34, -0.482),
     vRearAxleR: new THREE.Vector3(0.068, 0.34, -0.482),
     vFrontAxleL: new THREE.Vector3(-0.052, 0.34, 0.496 + deltaFrontCenterM),

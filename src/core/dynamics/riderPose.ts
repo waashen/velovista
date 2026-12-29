@@ -161,36 +161,36 @@ const GRIP_CONTACTS: Record<
   }
 > = {
   tops: {
-    xAbs: 0.142,
-    y: 0.85,
-    z: 0.416,
+    xAbs: 0.146,
+    y: 0.878,
+    z: 0.425,
     rotX: 0.34,
     rotYSign: 0.12,
     rotZSign: -0.14,
     wrapTightness: 1.0,
   },
   hoods: {
-    xAbs: 0.189,
-    y: 0.876,
-    z: 0.478,
+    xAbs: 0.193,
+    y: 0.906,
+    z: 0.5,
     rotX: -0.06,
     rotYSign: -0.08,
     rotZSign: -1.16,
     wrapTightness: 0.82,
   },
   'aero-hoods': {
-    xAbs: 0.185,
-    y: 0.876,
-    z: 0.492,
+    xAbs: 0.188,
+    y: 0.906,
+    z: 0.514,
     rotX: 0.22,
     rotYSign: -0.14,
     rotZSign: -0.94,
     wrapTightness: 0.74,
   },
   drops: {
-    xAbs: 0.2,
-    y: 0.716,
-    z: 0.46,
+    xAbs: 0.204,
+    y: 0.744,
+    z: 0.482,
     rotX: -0.12,
     rotYSign: -0.06,
     rotZSign: -1.48,
@@ -280,8 +280,8 @@ export function solveRiderPose(
   const gripTable = bikeFit?.gripContacts ?? GRIP_CONTACTS;
   const thighLen = bikeFit?.thighLengthM ?? style.thighLengthM;
   const shinLen = bikeFit?.shinLengthM ?? style.shinLengthM;
-  const upperArmLen = bikeFit?.upperArmLenM ?? 0.262;
-  const forearmLen = bikeFit?.forearmLenM ?? 0.216;
+  const upperArmLen = bikeFit?.upperArmLenM ?? 0.33;
+  const forearmLen = bikeFit?.forearmLenM ?? 0.265;
   const torsoScale = bikeFit?.torsoScale ?? 1;
   const bbYDelta = bikeFit ? bikeFit.bbY - 0.268 : 0;
   const fitSaddleDeltaY = bikeFit?.saddleDeltaY ?? 0;
@@ -350,22 +350,22 @@ export function solveRiderPose(
 
   const saddleCompY = 0.172 - style.crankLengthM + style.saddleHeightOffsetM + fitSaddleDeltaY;
   const offbikeHipY = 0.056 + (thighLen + shinLen) * 0.978;
-  // Osteological Mid-HJC sits +54.5 mm above the 0.8845 m saddle deck (72 mm BB drop) so ischial tuberosities rest flush ON the saddle
+  // Osteological Mid-HJC sits +55 mm above the 0.970 m saddle deck (72 mm BB drop, 180 cm Size M)
   const hipBaseY =
-    0.939 +
+    1.025 +
     saddleCompY +
     bbYDelta +
     0.021 * climbStandFactor +
     0.004 * sprintFactor -
     0.014 * descentTuckFactor;
   const hipBaseZ =
-    -0.24 +
+    -0.258 +
     fitSaddleDeltaZ +
     style.hipForeAftOffsetM +
     style.climbHipShiftZ * climbShiftFactor +
     style.tuckHipShiftZ * descentTuckFactor +
-    0.185 * climbStandFactor +
-    0.252 * sprintFactor +
+    0.205 * climbStandFactor +
+    0.272 * sprintFactor +
     Math.cos(crankAngle * 2) * 0.02 * sprintFactor * (1 - ob);
   const rockX =
     Math.sin(crankAngle) *
@@ -409,7 +409,7 @@ export function solveRiderPose(
     (1 - ob);
 
   // Genuine 3-bone spine bend, counter-twist & lateral flex (Pelvis -> Lumbar -> Thoracic)
-  const aeroStyleExtra = Math.max(0, 0.14 - style.shoulderWidthM) * 4.2;
+  const aeroStyleExtra = Math.max(0, 0.17 - style.shoulderWidthM) * 4.2;
   const rideLumbarX =
     0.035 * cruiseBias -
     0.04 * climbShiftFactor -
@@ -510,7 +510,7 @@ export function solveRiderPose(
   const breathRate = 2.2 + 3.2 * ftpNorm;
   const breathMorph = (0.5 + 0.5 * Math.sin(elapsedTime * breathRate)) * (0.28 + 0.62 * ftpNorm);
   const aeroTorsoMorph = clamp01(
-    (sprintFactor * 0.9 + descentTuckFactor * 0.85 + Math.max(0, 0.14 - style.shoulderWidthM) * 26) *
+    (sprintFactor * 0.9 + descentTuckFactor * 0.85 + Math.max(0, 0.17 - style.shoulderWidthM) * 26) *
       (1 - ob),
   );
   const uprightTorsoMorph = clamp01(climbStandFactor * 0.72 + ob);
@@ -520,7 +520,7 @@ export function solveRiderPose(
   const thoracicDorsalDir = rotateThoracicVec(E_DORS);
   const thoracicSuperiorDir = rotateThoracicVec(E_SUP);
 
-  const neckLengthM = 0.068;
+  const neckLengthM = 0.095;
   const neckBaseLocal = vec3(0, 0.2593, 0.4455); // spineRest(0.94) + 0.020*E_DORS + 0.006*E_SUP
   const neckBasePos = transformThoracicPoint(neckBaseLocal);
 
@@ -672,7 +672,7 @@ export function solveRiderPose(
           : 'hoods';
   const gripWrapTightness = lerp(targetWrapTightness, 0, ob);
 
-  const clavicleLengthM = Math.max(0.118, style.shoulderWidthM - 0.004);
+  const clavicleLengthM = Math.max(0.145, style.shoulderWidthM - 0.004);
 
   const buildArm = (s: -1 | 1): RiderArmPose => {
     // Joint 1: Sternoclavicular (SC) anchored on anterior manubrium
@@ -697,7 +697,7 @@ export function solveRiderPose(
     const protractRad =
       (-pullSign *
         (0.05 * climbStandFactor * climbStandSwayNorm + 0.13 * sprintFactor * sprintSwayNorm) +
-        (Math.max(0, 0.146 - style.shoulderWidthM) * 4.5 +
+        (Math.max(0, 0.176 - style.shoulderWidthM) * 4.5 +
           Math.max(0, -style.shoulderDropM) * 3.2) *
           (1 - climbStandFactor * 0.65) +
         0.12 * sprintFactor +
@@ -870,18 +870,18 @@ export function solveRiderPose(
     );
     const footRot = vec3(lerp(rShoePitch, 0, ob), lerp(0, s * 0.1, ob), lerp(bikeRoll, 0, ob));
 
-    const ankleOff = rotateEulerXYZ(vec3(0, 0.056, -0.106), footRot.x, footRot.y, footRot.z);
+    const ankleOff = rotateEulerXYZ(vec3(0, 0.062, -0.124), footRot.x, footRot.y, footRot.z);
     const anklePos = vec3(footPos.x + ankleOff.x, footPos.y + ankleOff.y, footPos.z + ankleOff.z);
 
-    const bridgeOff = rotateEulerXYZ(vec3(0, 0.043, -0.106), footRot.x, footRot.y, footRot.z);
+    const bridgeOff = rotateEulerXYZ(vec3(0, 0.048, -0.124), footRot.x, footRot.y, footRot.z);
     const sockBridgePos = vec3(
       footPos.x + bridgeOff.x,
       footPos.y + bridgeOff.y,
       footPos.z + bridgeOff.z,
     );
 
-    // Exact rigid-body pelvis FK for acetabulum / Hip Joint Center (constant 168 mm inter-HJC width)
-    const hipPos = transformPelvisPoint(vec3(s * 0.084, 0, 0));
+    // Exact rigid-body pelvis FK for acetabulum / Hip Joint Center (constant 180 mm inter-HJC width)
+    const hipPos = transformPelvisPoint(vec3(s * 0.09, 0, 0));
 
     // Exact 3D 2-bone leg IK preserving thigh/shin bone lengths across sprint bike whip
     const kneePoleDir = vec3(
@@ -924,15 +924,16 @@ export function solveRiderPose(
       hipPos.z + nlz * 0.038 + fz * 0.012,
     );
 
+    // EMG-aligned cycling activation: quad peak ~90° post-TDC, gastrocnemius ~110°–150°, hamstrings BDC/upstroke
     const quadMorph =
-      Math.pow(Math.max(0, Math.sin(a - 0.15)), 1.25) * (0.55 + 0.55 * effort) * (1 - ob) + 0.2 * ob;
+      Math.pow(Math.max(0, Math.sin(a - 0.08)), 1.2) * (0.58 + 0.55 * effort) * (1 - ob) + 0.2 * ob;
     const hamStretchMorph =
-      Math.pow(Math.max(0, -Math.sin(a - 0.15)), 1.25) * (0.48 + 0.45 * effort) * (1 - ob);
+      Math.pow(Math.max(0, -Math.sin(a - 0.08)), 1.2) * (0.52 + 0.45 * effort) * (1 - ob);
     const calfContractMorph =
-      Math.pow(Math.max(0, -Math.cos(ankPhase - 0.25)), 1.2) * (0.55 + 0.55 * effort) * (1 - ob) +
+      Math.pow(Math.max(0, Math.sin(a - 0.42)), 1.15) * (0.58 + 0.55 * effort) * (1 - ob) +
       0.22 * ob;
     const calfStretchMorph =
-      Math.pow(Math.max(0, Math.cos(ankPhase)), 1.2) * (0.48 + 0.42 * effort) * (1 - ob);
+      Math.pow(Math.max(0, -Math.sin(a - 0.42)), 1.15) * (0.48 + 0.42 * effort) * (1 - ob);
 
     return {
       side: s,

@@ -229,9 +229,9 @@ describe('Pro cyclist biomechanics & RiderStyleProfile archetypes', () => {
             acMinusGh.y * pose.thoracicSuperiorDir.y +
             acMinusGh.z * pose.thoracicSuperiorDir.z;
           expect(acSupDot).toBeGreaterThan(0.015);
-          expect(dist3(arm.elbowPos, arm.wristPos)).toBeCloseTo(0.216, 3);
+          expect(dist3(arm.elbowPos, arm.wristPos)).toBeCloseTo(0.265, 3);
           expect(dist3(arm.wristPos, arm.handPos)).toBeCloseTo(0.026, 3);
-          expect(dist3(arm.shoulderPos, arm.wristPos)).toBeLessThanOrEqual(0.478);
+          expect(dist3(arm.shoulderPos, arm.wristPos)).toBeLessThanOrEqual(0.595);
         }
         expect(pose.jointAngles.wristAngleDeg).toBeGreaterThan(100);
         expect(pose.jointAngles.wristAngleDeg).toBeLessThanOrEqual(180);
@@ -693,8 +693,8 @@ describe('Pro cyclist biomechanics & RiderStyleProfile archetypes', () => {
           style,
         });
 
-        // Constant skeletal inter-HJC width (0.168 m) across ALL 6 styles x 6 postures
-        expect(dist3(pose.legs[0].hipPos, pose.legs[1].hipPos)).toBeCloseTo(0.168, 4);
+        // Constant skeletal inter-HJC width (0.180 m) across ALL 6 styles x 6 postures
+        expect(dist3(pose.legs[0].hipPos, pose.legs[1].hipPos)).toBeCloseTo(0.18, 4);
 
         // Exact 3D 2-bone leg IK bone rigidity (even under ±12° sprint bike whip!)
         for (const leg of pose.legs) {

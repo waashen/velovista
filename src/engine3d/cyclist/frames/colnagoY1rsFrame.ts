@@ -21,7 +21,7 @@ export function buildColnagoY1rsFrame(ctx: FrameBuilderContext): void {
   const dReach = anchors.deltaReachM ?? 0;
   const dStem = anchors.deltaStemM ?? 0;
   const dFC = anchors.deltaFrontCenterM ?? 0;
-  const barHW = anchors.barHalfWidthM ?? 0.1885;
+  const barHW = anchors.barHalfWidthM ?? 0.193;
   const barReach = anchors.barReachM ?? 0.079;
   const barDrop = anchors.barDropM ?? 0.13;
   const bbShiftY = vBB.y - 0.268;
@@ -30,19 +30,19 @@ export function buildColnagoY1rsFrame(ctx: FrameBuilderContext): void {
 
   // Rear wheel centered at (0, 0.34, -0.482), outer radius 0.339m -> front edge at z = -0.143
   // Seat tube (~73.8°) runs almost parallel with the virtual seatpost line
-  const vStMid1 = new THREE.Vector3(0, 0.41 + bbShiftY * 0.5, -0.121);
-  const vStMid2 = new THREE.Vector3(0, 0.5 + dStack * 0.35 + bbShiftY * 0.5, -0.147);
-  const vDefyNode = new THREE.Vector3(0, 0.585 + dStack * 0.55 + bbShiftY * 0.5, -0.172);
-  const vDefyStayJoinL = new THREE.Vector3(-0.014, vDefyNode.y, -0.175);
-  const vDefyStayJoinR = new THREE.Vector3(0.014, vDefyNode.y, -0.175);
+  const vStMid1 = new THREE.Vector3(0, 0.415 + bbShiftY * 0.5, -0.123);
+  const vStMid2 = new THREE.Vector3(0, 0.51 + dStack * 0.35 + bbShiftY * 0.5, -0.15);
+  const vDefyNode = new THREE.Vector3(0, 0.6 + dStack * 0.55 + bbShiftY * 0.5, -0.178);
+  const vDefyStayJoinL = new THREE.Vector3(-0.014, vDefyNode.y, -0.181);
+  const vDefyStayJoinR = new THREE.Vector3(0.014, vDefyNode.y, -0.181);
 
-  // High compact DEFY Dual-Y signature cluster aligned parallel to seatpost
-  const vTopJoin = new THREE.Vector3(0, 0.728 + dStack * 0.8 + bbShiftY * 0.6, -0.196 - dReach * 0.18);
-  const vSeatCollar = new THREE.Vector3(0, 0.754 + dStack * 0.8 + bbShiftY * 0.6, -0.22 - dReach * 0.22);
+  // High compact DEFY Dual-Y signature cluster aligned parallel to seatpost (180 cm Size M)
+  const vTopJoin = new THREE.Vector3(0, 0.748 + dStack * 0.8 + bbShiftY * 0.6, -0.202 - dReach * 0.18);
+  const vSeatCollar = new THREE.Vector3(0, 0.774 + dStack * 0.8 + bbShiftY * 0.6, -0.226 - dReach * 0.22);
 
   // Front bayonet nose fairing & external fork shoulders clearing 0.339m front tire
-  const vBayonetBot = new THREE.Vector3(0, 0.684 + bbShiftY + dStack * 0.6, 0.366 + dFC);
-  const vBayonetTop = new THREE.Vector3(0, 0.816 + yBarShift, 0.326 + dReach);
+  const vBayonetBot = new THREE.Vector3(0, 0.688 + bbShiftY + dStack * 0.6, 0.37 + dFC);
+  const vBayonetTop = new THREE.Vector3(0, 0.828 + yBarShift, 0.332 + dReach);
   const vForkShoulderL = new THREE.Vector3(-0.043, 0.668 + bbShiftY + dStack * 0.45, 0.364 + dFC);
   const vForkShoulderR = new THREE.Vector3(0.043, 0.668 + bbShiftY + dStack * 0.45, 0.364 + dFC);
   const vForkMidL = new THREE.Vector3(-0.048, 0.504 + bbShiftY * 0.5 + dStack * 0.22, 0.432 + dFC * 0.92);
@@ -169,23 +169,23 @@ export function buildColnagoY1rsFrame(ctx: FrameBuilderContext): void {
     });
   }
 
-  // Proprietary CC.Y1 gullwing "WYND" V-stem integrated cockpit scaled to frame size
-  const vMountBase = new THREE.Vector3(0, 0.822 + yBarShift, 0.34 + zBarShift);
-  const vComputerPos = new THREE.Vector3(0, 0.848 + yBarShift, 0.456 + zBarShift);
+  // Proprietary CC.Y1 gullwing "WYND" V-stem integrated cockpit scaled to frame size (180 cm Size M)
+  const vMountBase = new THREE.Vector3(0, 0.85 + yBarShift, 0.344 + zBarShift);
+  const vComputerPos = new THREE.Vector3(0, 0.876 + yBarShift, 0.464 + zBarShift);
   target.add(
     buildTubeSegment(vMountBase, vComputerPos, 0.007, 0.006, darkPartMat, 6, false),
   );
   const gpsUnit = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.012, 0.078), darkPartMat);
-  gpsUnit.position.set(0, 0.852 + yBarShift, 0.462 + zBarShift);
+  gpsUnit.position.set(0, 0.88 + yBarShift, 0.47 + zBarShift);
   gpsUnit.rotation.x = -0.18;
   target.add(gpsUnit);
 
-  const dropFlareX = barHW + 0.0115;
+  const dropFlareX = barHW + 0.011;
   for (const s of [-1, 1]) {
     // Open V-stem riser arm rising forward, upward, and outward from bayonet steerer top
-    const vStemBase = new THREE.Vector3(s * 0.012, 0.814 + yBarShift, 0.312 + dReach);
-    const vPeak = new THREE.Vector3(s * (barHW * 0.467), 0.848 + yBarShift, 0.398 + zBarShift);
-    const vTopOuter = new THREE.Vector3(s * barHW, 0.844 + yBarShift, 0.418 + zBarShift);
+    const vStemBase = new THREE.Vector3(s * 0.012, 0.826 + yBarShift, 0.318 + dReach);
+    const vPeak = new THREE.Vector3(s * (barHW * 0.467), 0.876 + yBarShift, 0.406 + zBarShift);
+    const vTopOuter = new THREE.Vector3(s * barHW, 0.872 + yBarShift, 0.421 + zBarShift);
 
     target.add(
       buildAeroTubeSegment(vStemBase, vPeak, 0.012, 0.034, 0.03, darkPartMat, castShadow),
@@ -193,11 +193,11 @@ export function buildColnagoY1rsFrame(ctx: FrameBuilderContext): void {
     );
 
     // Narrow flared race drops matching active frame bar width/reach/drop
-    const zHood = 0.418 + zBarShift + barReach;
-    const yDrop = 0.844 + yBarShift - barDrop;
+    const zHood = 0.421 + zBarShift + barReach;
+    const yDrop = 0.872 + yBarShift - barDrop;
     const dropCurve = new THREE.CatmullRomCurve3([
       vTopOuter,
-      new THREE.Vector3(s * barHW, 0.838 + yBarShift, zHood),
+      new THREE.Vector3(s * barHW, 0.866 + yBarShift, zHood),
       new THREE.Vector3(s * dropFlareX, yDrop, zHood),
       new THREE.Vector3(s * dropFlareX, yDrop - 0.008, zHood - 0.085),
     ]);
@@ -210,12 +210,12 @@ export function buildColnagoY1rsFrame(ctx: FrameBuilderContext): void {
 
     // Upturned STI shifter hood + slim carbon brake lever
     const hood = new THREE.Mesh(new THREE.CapsuleGeometry(0.0165, 0.052, 6, 8), darkPartMat);
-    hood.position.set(s * barHW, 0.864 + yBarShift, zHood - 0.009);
+    hood.position.set(s * barHW, 0.892 + yBarShift, zHood - 0.009);
     hood.rotation.x = 0.26;
     target.add(hood);
 
     const lever = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.092, 0.014), darkPartMat);
-    lever.position.set(s * (barHW + 0.004), 0.786 + yBarShift, zHood + 0.017);
+    lever.position.set(s * (barHW + 0.004), 0.814 + yBarShift, zHood + 0.017);
     lever.rotation.x = 0.14;
     target.add(lever);
   }

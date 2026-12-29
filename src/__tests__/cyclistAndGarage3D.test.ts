@@ -533,8 +533,8 @@ describe('3D cyclist engine, kinematics & disposal', () => {
       expect(saddle, `Missing bikeSaddle on ${bike.id}`).toBeInstanceOf(THREE.Mesh);
 
       const box = new THREE.Box3().setFromObject(saddle!);
-      expect(box.min.y).toBeGreaterThan(0.85);
-      expect(box.max.y).toBeLessThan(0.93);
+      expect(box.min.y).toBeGreaterThan(0.93);
+      expect(box.max.y).toBeLessThan(1.02);
       expect(box.max.z - box.min.z).toBeGreaterThan(0.22);
       expect(box.max.x - box.min.x).toBeGreaterThan(0.11);
       rig.dispose();
@@ -582,7 +582,7 @@ describe('3D cyclist engine, kinematics & disposal', () => {
         [-1, handR],
         [1, handL],
       ] as const) {
-        expectedHood.set(side * 0.189, 0.876, 0.478);
+        expectedHood.set(side * 0.193, 0.906, 0.5);
         bikeSwayGroup.localToWorld(expectedHood);
         hand.getWorldPosition(actualHand);
         expect(actualHand.distanceTo(expectedHood)).toBeLessThan(0.002);
@@ -596,8 +596,8 @@ describe('3D cyclist engine, kinematics & disposal', () => {
       shoulderR.getWorldPosition(ghWorld);
       elbowR.getWorldPosition(elWorld);
       wristR.getWorldPosition(wrWorld);
-      expect(ghWorld.distanceTo(elWorld)).toBeCloseTo(0.262, 2);
-      expect(elWorld.distanceTo(wrWorld)).toBeCloseTo(0.216, 2);
+      expect(ghWorld.distanceTo(elWorld)).toBeCloseTo(0.33, 2);
+      expect(elWorld.distanceTo(wrWorld)).toBeCloseTo(0.265, 2);
     }
 
     expect(sawPosSway).toBe(true);
@@ -768,7 +768,7 @@ describe('3D cyclist engine, kinematics & disposal', () => {
         rig.root.updateMatrixWorld(true);
         const ankleWorld = new THREE.Vector3();
         bodyAnkleR.getWorldPosition(ankleWorld);
-        expectedAnkle.set(0, 0.056, -0.106).applyEuler(shoeR.rotation).add(shoeR.position);
+        expectedAnkle.set(0, 0.062, -0.124).applyEuler(shoeR.rotation).add(shoeR.position);
         expect(ankleWorld.distanceTo(expectedAnkle)).toBeLessThan(0.001);
         expect(sockAnkleR.position.distanceTo(expectedAnkle)).toBeLessThan(0.001);
       }

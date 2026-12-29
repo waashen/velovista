@@ -170,8 +170,8 @@ export function buildFrameCockpit(
         roughness: 0.52,
         metalness: 0.16,
       });
-  const saddleBaseY = anchors?.saddleY ?? 0.877 + saddleCompY;
-  const saddleBaseZ = anchors?.saddleZ ?? 0;
+  const saddleBaseY = anchors?.saddleY ?? 0.962 + saddleCompY;
+  const saddleBaseZ = anchors?.saddleZ ?? -0.029;
   const saddle = new THREE.Mesh(buildRacingSaddleGeometry(), saddleMat);
   saddle.name = 'bikeSaddle';
   saddle.position.set(0, saddleBaseY, saddleBaseZ);
@@ -197,7 +197,7 @@ export function buildFrameCockpit(
 
   // Varia-style radar taillight on rear of seatpost
   const tailLight = new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.036, 4, 8), tailLightMat);
-  tailLight.position.set(0, (anchors?.vSeatCluster.y ?? 0.728) + 0.07, (anchors?.vSeatCluster.z ?? -0.214) - 0.038);
+  tailLight.position.set(0, (anchors?.vSeatCluster.y ?? 0.768) + 0.08, (anchors?.vSeatCluster.z ?? -0.228) - 0.042);
   target.add(tailLight);
 
   // Standard aligned bottle & dark carbon cage (Y1Rs mounts its own flush Elite aero bottle)
