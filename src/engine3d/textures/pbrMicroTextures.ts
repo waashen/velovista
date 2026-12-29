@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export type PbrMicroMaterialKind = 'lycra' | 'carbon' | 'skin';
+export type PbrMicroMaterialKind = 'lycra' | 'bibs' | 'ribbedSock' | 'carbon' | 'skin';
 
 export interface PbrMicroMapSet {
   normalMap: THREE.CanvasTexture;
@@ -36,8 +36,10 @@ function tileableValueNoise(
 }
 
 /**
- * Builds cached, tileable 128×128 procedural micro-detail PBR normal + roughness maps
- * for cycling fabric (`lycra`), 3K twill `carbon`, and organic `skin`.
+ * Builds cached, tileable procedural micro-detail PBR normal + roughness maps
+ * for cycling aero jersey (`lycra`, 256×256), compressive matte bib Lycra
+ * (`bibs`, 256×256), vertical aero-ribbed knit socks (`ribbedSock`, 256×256),
+ * 3K twill `carbon` (128×128), and organic `skin` (128×128).
  * Returns `undefined` in non-DOM environments (Node/Vitest).
  * Textures are marked `userData.shared = true` so `disposeObject3D` preserves the cache.
  */
@@ -48,7 +50,7 @@ export function getPbrMicroMaps(kind: PbrMicroMaterialKind): PbrMicroMapSet | un
     return undefined;
   }
 
-  const size = 128;
+  const size = kind === 'lycra' || kind === 'bibs' || kind === 'ribbedSock' ? 256 : 128;
   const height = new Float32Array(size * size);
   const rough = new Float32Array(size * size);
 
@@ -59,15 +61,53 @@ export function getPbrMicroMaps(kind: PbrMicroMaterialKind): PbrMicroMapSet | un
       const idx = y * size + x;
 
       if (kind === 'lycra') {
-        // Fine 16×16 micro-perforated knit/jersey diamond weave + matte cloth roughness (0.72–0.88)
-        const wx = Math.sin(u * Math.PI * 2 * 16);
-        const wy = Math.sin(v * Math.PI * 2 * 16);
-        const warp = Math.sin((u + v) * Math.PI * 2 * 16) * 0.5;
-        const weft = Math.sin((u - v) * Math.PI * 2 * 16) * 0.5;
-        const knit = 0.5 + 0.25 * (wx * wy) + 0.25 * (warp * weft);
-        const micro = tileableValueNoise(u * 32, v * 32, 32, 11) * 0.14;
-        height[idx] = Math.max(0, Math.min(1, knit * 0.86 + micro));
-        rough[idx] = 0.72 + (1 - height[idx]) * 0.16;
+        // 256×256 aero-jersey micro-mesh / dimple weave + subtle macro fabric tension ripples
+        const wx = Math.sin(u * Math.PI * 2 * 24);
+        const wy = Math.sin(v * Math.PI * 2 * 24);
+        const warp = Math.sin((u + v) * Math.PI * 2 * 24);
+        const weft = Math.sin((u - v) * Math.PI * 2 * 24);
+        const dimpleCellX = Math.sin(u * Math.PI * 2 * 20);
+        const dimpleCellY = Math.sin(v * Math.PI * 2 * 20 + (Math.floor(u * 20) % 2) * Math.PI);
+        const dimple = Math.max(0, dimpleCellX * dimpleCellY);
+        const weave = 0.5 + 0.18 * (wx * wy) + 0.16 * (warp * weft) - dimple * 0.22;
+        const ripplePhase = (u * 2 + v * 3) * Math.PI * 2;
+        const rippleNoise = tileableValueNoise(u * 4, v * 4, 4, 41) * 1.4;
+        const macroRipple =
+          (Math.sin(ripplePhase + rippleNoise) * 0.5 + 0.5) * 0.16 +
+          (Math.sin((u * 3 - v * 2) * Math.PI * 2 + rippleNoise * 0.8) * 0.5 + 0.5) * 0.08;
+        const microGrain = tileableValueNoise(u * 48, v * 48, 48, 11) * 0.1;
+        const h = Math.max(0, Math.min(1, weave * 0.72 + macroRipple + microGrain));
+        height[idx] = h;
+        // Matte aero fabric roughness (0.72–0.90), rougher inside dimples/troughs
+        rough[idx] = 0.72 + (1 - h) * 0.18;
+      } else if (kind === 'bibs') {
+        // 256×256 compressive matte woven Lycra + subtle diagonal tension folds
+        const warp = Math.sin(u * Math.PI * 2 * 32) * 0.5 + 0.5;
+        const weft = Math.sin(v * Math.PI * 2 * 32) * 0.5 + 0.5;
+        const twillPhase = (u * 16 + v * 16) * Math.PI * 2;
+        const twill = Math.sin(twillPhase) * 0.5 + 0.5;
+        const microWeave = warp * 0.3 + weft * 0.3 + twill * 0.4;
+        const foldWarp = tileableValueNoise(u * 4, v * 4, 4, 53) * 1.1;
+        const diagFold =
+          (Math.sin((u * 3 + v * 2) * Math.PI * 2 + foldWarp) * 0.5 + 0.5) * 0.24 +
+          (Math.sin((u * 2 - v * 4) * Math.PI * 2 + foldWarp * 0.7) * 0.5 + 0.5) * 0.1;
+        const grain = tileableValueNoise(u * 40, v * 40, 40, 23) * 0.08;
+        const h = Math.max(0, Math.min(1, microWeave * 0.58 + diagFold + grain));
+        height[idx] = h;
+        // Deep matte compression Lycra roughness (0.78–0.94)
+        rough[idx] = 0.78 + (1 - h) * 0.16;
+      } else if (kind === 'ribbedSock') {
+        // 256×256 vertical aero-ribbed knit sock texture (ribs run vertically along V)
+        const ribFreq = 16;
+        const ribWave = Math.sin(u * Math.PI * 2 * ribFreq);
+        const ribProfile = Math.pow(ribWave * 0.5 + 0.5, 0.72);
+        const knitCross = Math.sin(v * Math.PI * 2 * 48 + Math.sin(u * Math.PI * 2 * ribFreq) * 0.45);
+        const vStitch = knitCross * 0.5 + 0.5;
+        const yarnNoise = tileableValueNoise(u * 32, v * 48, 32, 67) * 0.08;
+        const h = Math.max(0, Math.min(1, ribProfile * 0.74 + vStitch * 0.18 + yarnNoise));
+        height[idx] = h;
+        // Matte knit roughness (0.74–0.92), noticeably rougher in rib channels
+        rough[idx] = 0.74 + (1 - ribProfile) * 0.14 + (1 - vStitch) * 0.04;
       } else if (kind === 'carbon') {
         // Crisp 8×8 2×2 twill 3K carbon fiber weave + satin/gloss alternating roughness (0.20–0.36)
         const cellX = Math.floor(u * 16);
@@ -112,7 +152,16 @@ export function getPbrMicroMaps(kind: PbrMicroMaterialKind): PbrMicroMapSet | un
 
   const nImg = nCtx.createImageData(size, size);
   const rImg = rCtx.createImageData(size, size);
-  const slopeStrength = kind === 'carbon' ? 2.4 : kind === 'lycra' ? 1.8 : 0.9;
+  const slopeStrength =
+    kind === 'carbon'
+      ? 2.4
+      : kind === 'ribbedSock'
+        ? 2.8
+        : kind === 'bibs'
+          ? 2.4
+          : kind === 'lycra'
+            ? 2.2
+            : 0.9;
 
   for (let y = 0; y < size; y++) {
     const ym = (y - 1 + size) % size;
@@ -164,17 +213,19 @@ export function getPbrMicroMaps(kind: PbrMicroMaterialKind): PbrMicroMapSet | un
 /**
  * Generates or repairs metric triplanar/box-projected UVs on geometries that lack
  * UVs or have collapsed UV ranges (e.g. cylindrical head UVs clamped below z=1.40).
+ * Pass `force = true` to overwrite existing UVs with uniform metric scale.
  * Returns `true` if UVs were written, or `false` if existing UVs were already valid.
  */
 export function ensureMetricBoxUvs(
   geometry: THREE.BufferGeometry,
   tileSizeM: number = 0.06,
+  force: boolean = false,
 ): boolean {
   const posAttr = geometry.attributes.position;
   if (!posAttr || posAttr.count === 0) return false;
 
   const existingUv = geometry.attributes.uv;
-  if (existingUv && existingUv.count === posAttr.count) {
+  if (!force && existingUv && existingUv.count === posAttr.count) {
     let minU = Infinity;
     let maxU = -Infinity;
     let minV = Infinity;

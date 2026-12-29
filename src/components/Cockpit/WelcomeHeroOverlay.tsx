@@ -18,31 +18,23 @@ export function WelcomeHeroOverlay({
   return (
     <div className="welcome-hero">
       <div className="hero-card glass-card">
-        <div className="hero-eyebrow">SMART TRAINER · ZERO-SHIFTING COCKPIT</div>
+        <div className="hero-eyebrow">READY TO RIDE</div>
         <h1>{routeName}</h1>
-        <p>
-          Speed-synced POV cruising with automatic <strong>ERG target watts</strong> and{' '}
-          <strong>24-speed keyboard virtual shifting</strong>. Leave your bike in one quiet gear.
+        <p className="hero-sub">
+          {simModeActive
+            ? 'Desk Sim active. Pair a trainer or start cruising now.'
+            : 'Virtual shifting & automatic ERG power ready.'}
         </p>
-        <div className="hero-actions">
-          <button className="btn btn-primary btn-lg" onClick={onStartRide}>
-            <Play size={18} /> Start Ride {simModeActive ? '(Desk Sim)' : ''}
+        <button className="btn btn-primary hero-start-btn" onClick={onStartRide}>
+          <Play size={16} /> Start Ride {simModeActive ? '(Sim)' : ''}
+        </button>
+        <div className="hero-actions-row">
+          <button className="btn btn-outline btn-sm" onClick={onOpenTrainerModal}>
+            <Bluetooth size={14} /> Pair Trainer
           </button>
-          <button className="btn btn-outline btn-lg" onClick={onOpenTrainerModal}>
-            <Bluetooth size={18} /> Pair Smart Trainer
+          <button className="btn btn-outline btn-sm" onClick={onOpenRouteModal}>
+            <Film size={14} /> Route
           </button>
-          <button className="btn btn-outline btn-lg" onClick={onOpenRouteModal}>
-            <Film size={18} /> Choose Video / Route
-          </button>
-        </div>
-        <div className="hero-hints">
-          <span>[Space] Start / Pause</span>
-          <span>[M] SIM ↔ ERG</span>
-          <span>[↑/↓] Shift</span>
-          <span>[1–5] Power Zones</span>
-          <span>[B] Sprint Boost</span>
-          <span>[C] Camera View</span>
-          <span>[F] Fullscreen</span>
         </div>
       </div>
     </div>

@@ -545,8 +545,19 @@ export function buildCyclistCalfGeometry(
           0.019,
           baseR + medialHead + lateralHead - splitGroove + malleolus + shinFlat - achillesPinch,
         ) + inflate;
-      const x = cosT * r * 0.89;
-      const z = sinT * r * (1.02 + posterior * 0.08);
+      // Subtle outward-biased sock cuff elastic band & micro vertical knit rib relief on sock shell
+      let sockRelief = 0;
+      if (inflate > 0.002 && tStart >= 0.45 && tStart <= 0.6) {
+        const cuffBand =
+          t <= tStart + 0.048
+            ? Math.sin(Math.min(1, Math.max(0, (t - tStart) / 0.048)) * Math.PI) * 0.0011 + 0.0004
+            : 0;
+        const knitRib = (Math.sin(theta * 24) * 0.5 + 0.5) * 0.00028;
+        sockRelief = cuffBand + knitRib;
+      }
+      const rFinal = r + sockRelief;
+      const x = cosT * rFinal * 0.89;
+      const z = sinT * rFinal * (1.02 + posterior * 0.08);
       return [x, z];
     },
     tStart,
@@ -2125,26 +2136,77 @@ export function buildCurvedTorsoGeometry(options: CurvedTorsoOptions = {}): THRE
 
     let extraDorsal = 0;
     let extraVentral = 0;
+    let extraLateral = 0;
+    const isGarment = radialInflate > 0.002;
+    const absX = Math.abs(cosT);
     if (sinT > 0) {
       const dorsalMask = Math.pow(sinT, 2);
       // Central thoracic spinal groove (u = 0.45..0.84)
       extraDorsal -= gauss(u, 0.64, 0.17) * gauss(cosT, 0, 0.18) * dorsalMask * 0.0052;
       // Subtle twin latissimus/scapular planes flanking the spine
-      extraDorsal += gauss(u, 0.66, 0.15) * gauss(Math.abs(cosT), 0.42, 0.24) * dorsalMask * 0.004;
-      // Subtle 3-pocket lower-back divider grooves (only on jersey shell)
+      extraDorsal += gauss(u, 0.66, 0.15) * gauss(absX, 0.42, 0.24) * dorsalMask * 0.004;
+      // Outward-biased sculpted 3-pocket pillows + top elastic hem lip (jersey shell only)
       if (includePockets) {
-        extraDorsal -= gauss(u, 0.26, 0.075) * gauss(Math.abs(cosT), 0.28, 0.07) * dorsalMask * 0.003;
+        const pocketVert = gauss(u, 0.255, 0.085);
+        const centerPillow = gauss(cosT, 0, 0.17);
+        const sidePillow = gauss(absX, 0.54, 0.17);
+        const pocketSpan = smoothstep01((0.8 - absX) / 0.08);
+        const dividerMask =
+          1 - Math.max(gauss(absX, 0.275, 0.052), gauss(absX, 0.78, 0.048));
+        const pillowOutward =
+          pocketVert * pocketSpan * Math.max(0, centerPillow * 0.92 + sidePillow) * dividerMask * 0.0042;
+        const pocketTopHem = gauss(u, 0.368, 0.02) * smoothstep01((0.8 - absX) / 0.12) * 0.0022;
+        extraDorsal += (pillowOutward + pocketTopHem) * dorsalMask;
+      }
+      // Outward-biased lower-back & waist compression creases from riding bend
+      if (isGarment && u >= 0.13 && u <= 0.48) {
+        const creaseEnv = Math.sin(((u - 0.13) / 0.35) * Math.PI) * dorsalMask;
+        const diagWave = Math.sin(u * Math.PI * 26 - absX * 2.4) * 0.5 + 0.5;
+        const abovePocketsMask = includePockets ? smoothstep01((u - 0.32) / 0.08) * 0.55 + 0.45 : 1;
+        extraDorsal += diagWave * creaseEnv * abovePocketsMask * 0.0022;
+      }
+      // Subtle radiating tension creases toward rear underarm / posterior deltoid
+      if (isGarment && u >= 0.58 && u <= 0.88 && absX > 0.42) {
+        const axillaDist = Math.hypot((u - 0.73) * 2.2, (absX - 0.96) * 1.15);
+        const axillaAngle = Math.atan2(u - 0.73, 0.98 - absX);
+        const fanEnv = gauss(axillaDist, 0.34, 0.22) * smoothstep01((absX - 0.42) / 0.18) * sinT;
+        extraDorsal += (Math.sin(axillaAngle * 9.0) * 0.5 + 0.5) * fanEnv * 0.0011;
       }
     } else {
       // Athletic pectoral shelf & subtle sternum midline cleft (CGTrader Slide 12)
       const ventralMask = Math.pow(-sinT, 1.5);
-      extraVentral += gauss(u, 0.69, 0.13) * gauss(Math.abs(cosT), 0.44, 0.24) * ventralMask * 0.0085;
+      extraVentral += gauss(u, 0.69, 0.13) * gauss(absX, 0.44, 0.24) * ventralMask * 0.0085;
       extraVentral -= gauss(u, 0.69, 0.14) * gauss(cosT, 0, 0.16) * ventralMask * 0.0042;
-      // Subtle horizontal waist fabric compression creases on jersey (u = 0.10..0.34)
-      if (radialInflate > 0.002 && u >= 0.1 && u <= 0.36) {
-        const env = Math.sin(((u - 0.1) / 0.26) * Math.PI);
-        extraVentral += Math.sin(u * Math.PI * 24) * env * ventralMask * 0.0011;
+      // Outward-biased horizontal/diagonal abdominal compression creases on jersey (u = 0.12..0.44)
+      if (isGarment && u >= 0.12 && u <= 0.44) {
+        const env = Math.sin(((u - 0.12) / 0.32) * Math.PI);
+        const fold = Math.sin(u * Math.PI * 26 + absX * 1.6) * 0.5 + 0.5;
+        extraVentral += fold * env * ventralMask * 0.0022;
       }
+      // Crisp outward-biased vertical front zipper placket ridge flanking sternum midline
+      if (isGarment && includePockets && u >= 0.12 && u <= 0.935) {
+        const placketRidge = gauss(absX, 0.062, 0.032) * Math.pow(-sinT, 3) * 0.0018;
+        extraVentral += placketRidge;
+      }
+      // Subtle radiating tension creases toward front underarm / anterior deltoid
+      if (isGarment && u >= 0.6 && u <= 0.88 && absX > 0.42) {
+        const axillaDist = Math.hypot((u - 0.72) * 2.1, (absX - 0.96) * 1.15);
+        const axillaAngle = Math.atan2(u - 0.72, 0.98 - absX);
+        const fanEnv = gauss(axillaDist, 0.32, 0.21) * smoothstep01((absX - 0.42) / 0.18) * -sinT;
+        extraVentral += (Math.sin(axillaAngle * 8.5 + 0.6) * 0.5 + 0.5) * fanEnv * 0.0011;
+      }
+    }
+
+    // Outward-biased bottom jersey waist hem cuff micro-ridge & bib side flatlock seam
+    if (isGarment && includePockets && u >= 0.12 && u <= 0.156) {
+      const hemT = (u - 0.12) / 0.036;
+      const hemRidge = Math.sin(hemT * Math.PI) * 0.0012;
+      extraDorsal += hemRidge * Math.max(0, sinT);
+      extraVentral += hemRidge * Math.max(0, -sinT);
+      extraLateral += hemRidge * absX;
+    }
+    if (isGarment && includePelvisAndLegs && u >= 0 && u <= 0.18) {
+      extraLateral += gauss(absX, 0.96, 0.055) * 0.0009;
     }
 
     // ShoulderDoc superficial muscle contours bridging neck, torso & proximal humerus:
@@ -2152,17 +2214,17 @@ export function buildCurvedTorsoGeometry(options: CurvedTorsoOptions = {}): THRE
     // and latissimus dorsi / teres major (posterior axillary fold)
     const upperTrap =
       gauss(u, 0.88, 0.065) *
-      gauss(Math.abs(cosT), 0.76, 0.36) *
+      gauss(absX, 0.76, 0.36) *
       (0.35 + 0.65 * Math.max(0, sinT)) *
       0.014;
     const clavPec =
       gauss(u, 0.84, 0.08) *
-      gauss(Math.abs(cosT), 0.68, 0.38) *
+      gauss(absX, 0.68, 0.38) *
       Math.max(0, 0.4 - sinT) *
       0.015;
     const latFold =
       gauss(u, 0.74, 0.085) *
-      gauss(Math.abs(cosT), 0.82, 0.24) *
+      gauss(absX, 0.82, 0.24) *
       Math.max(0, sinT) *
       0.007;
     extraDorsal += upperTrap + latFold;
@@ -2181,7 +2243,8 @@ export function buildCurvedTorsoGeometry(options: CurvedTorsoOptions = {}): THRE
     }
 
     const xR =
-      (prof.halfX + upperTrap * 0.35 + clavPec * 0.25 + latFold * 0.25 + inf) * domeScale;
+      (prof.halfX + upperTrap * 0.35 + clavPec * 0.25 + latFold * 0.25 + extraLateral + inf) *
+      domeScale;
     const yR =
       ((sinT >= 0 ? prof.dorsalR + extraDorsal : prof.ventralR + extraVentral - pubicTuck) + inf) *
       domeScale;
@@ -2701,9 +2764,24 @@ export function buildCurvedTorsoGeometry(options: CurvedTorsoOptions = {}): THRE
               Math.pow(post, 1.1) * 0.0085 +
               Math.pow(lat, 1.1) * 0.006 +
               Math.pow(armpit, 1.2) * 0.0045);
+          // Outward-biased underarm tension folds, shoulder-seam clearance & sleeve hem cuff micro-ridge on jersey
+          let sleeveClothRelief = 0;
+          if (radialInflate > 0.002) {
+            // Extra clearance cushion over the steep armhole/posterior deltoid turn so skin never slivers through
+            sleeveClothRelief += Math.exp(-Math.pow(t / 0.3, 2)) * 0.0026;
+            if (t >= 0.04 && t <= 0.56) {
+              const pitCreaseEnv =
+                Math.sin(((t - 0.04) / 0.52) * Math.PI) * (armpit * 0.85 + Math.max(ant, post) * 0.45);
+              sleeveClothRelief += (Math.sin(t * 28 + ang * 2.5) * 0.5 + 0.5) * pitCreaseEnv * 0.0014;
+            }
+            if (r >= sRings - 1) {
+              sleeveClothRelief += r === sRings ? 0.0013 : 0.0007;
+            }
+          }
           const sleeveR =
             Math.max(0.035, baseR + deltoidCap + bicepPeak + tricepHorseshoe + bridgeCover) +
             radialInflate +
+            sleeveClothRelief +
             skinInset;
 
           // Dip-free blend from exact armhole offset along the smooth Bezier tangent frame
@@ -2719,7 +2797,18 @@ export function buildCurvedTorsoGeometry(options: CurvedTorsoOptions = {}): THRE
 
           if (sleeveColorSample) {
             const [cr, cg, cb] = sleeveColorSample(side, t, ant, post, lat, armpit);
-            colors.push(cr, cg, cb);
+            let clothAO = 1;
+            if (radialInflate > 0.002) {
+              // Subtle underarm tension crease AO + sleeve hem cuff seam darkening
+              if (t >= 0.04 && t <= 0.56) {
+                const pitCreaseEnv =
+                  Math.sin(((t - 0.04) / 0.52) * Math.PI) * (armpit * 0.8 + Math.max(ant, post) * 0.35);
+                const wave = Math.sin(t * 28 + ang * 2.5);
+                clothAO -= Math.max(0, -wave) * pitCreaseEnv * 0.065;
+              }
+              if (r === sRings - 1) clothAO -= 0.055;
+            }
+            colors.push(cr * clothAO, cg * clothAO, cb * clothAO);
           } else {
             const deltoidShade = gauss(t, 0.28, 0.2) * (0.4 + 0.6 * lat) * 0.04;
             const tricepShade = gauss(t, 0.8, 0.22) * post * 0.04;
@@ -3144,9 +3233,20 @@ export function buildCurvedTorsoGeometry(options: CurvedTorsoOptions = {}): THRE
         // Smooth convex gluteal & greater-trochanter swell mid-pelvis
         const gluteBell = Math.sin(f * Math.PI) * post * gauss(absX, 0.58, 0.34) * 0.012;
         const hipBell = Math.sin(f * Math.PI) * Math.pow(absX, 1.4) * 0.004;
-        const vx = startPt.x + (endPt.x - startPt.x) * f + Math.sign(cosT || 1) * hipBell;
+        // Outward-biased hip-flexion groin creases & side flatlock panel seam on bib shorts
+        let pelvisClothZ = 0;
+        let pelvisClothX = 0;
+        if (radialInflate > 0.002) {
+          const ant = Math.max(0, -sinT);
+          if (ant > 0.1) {
+            const groinWave = Math.sin(f * Math.PI * 6.5 + absX * 2.6) * 0.5 + 0.5;
+            pelvisClothZ = groinWave * Math.sin(f * Math.PI) * ant * 0.0014;
+          }
+          pelvisClothX = Math.sign(cosT || 1) * gauss(absX, 0.94, 0.07) * 0.0009;
+        }
+        const vx = startPt.x + (endPt.x - startPt.x) * f + Math.sign(cosT || 1) * hipBell + pelvisClothX;
         const vy = startPt.y + (endPt.y - startPt.y) * f;
-        const vz = startPt.z + (endPt.z - startPt.z) * f - gluteBell;
+        const vz = startPt.z + (endPt.z - startPt.z) * f - gluteBell + pelvisClothZ;
 
         const newIdx = positions.length / 3;
         curRing.push(newIdx);
@@ -3155,7 +3255,14 @@ export function buildCurvedTorsoGeometry(options: CurvedTorsoOptions = {}): THRE
 
         if (radialInflate > 0 && colorSample) {
           const [cr, cg, cb] = colorSample(0, theta);
-          colors.push(cr, cg, cb);
+          const ant = Math.max(0, -sinT);
+          let pelvisAO = 1;
+          if (ant > 0.1) {
+            const groinWave = Math.sin(f * Math.PI * 6.5 + absX * 2.6);
+            pelvisAO -= Math.max(0, -groinWave) * Math.sin(f * Math.PI) * ant * 0.075;
+          }
+          pelvisAO -= gauss(absX, 0.94, 0.05) * 0.06;
+          colors.push(cr * pelvisAO, cg * pelvisAO, cb * pelvisAO);
         } else {
           const gluteShade = post > 0 ? gauss(cosT, 0, 0.16) * post * 0.06 : 0;
           const baseC = pelvisColors[j];
@@ -3350,7 +3457,41 @@ export function buildCurvedTorsoGeometry(options: CurvedTorsoOptions = {}): THRE
           const vmo = gauss(t, 0.74, 0.13) * Math.pow(inboard, 1.3) * Math.pow(ant, 0.75) * 0.0105;
           const hamstring = gauss(t, 0.44, 0.24) * Math.pow(post, 1.5) * 0.008;
           const trochanter = Math.pow(outboard, 1.2) * gauss(t, 0.08, 0.14) * 0.012;
-          const r = Math.max(0.036, baseR + rectus + vastusLat + vmo + hamstring + trochanter);
+          // Outward-biased bib shorts creases, flatlock side seams & silicone leg-gripper ridge
+          let bibRelief = 0;
+          let bibAO = 1;
+          if (radialInflate > 0.002 && !includeFullLegs) {
+            // Front hip/groin flexion folds
+            if (t <= 0.32 && ant > 0.08) {
+              const hipEnv = Math.sin((t / 0.32) * Math.PI) * ant;
+              const hipWave = Math.sin(t * 36 - inboard * 3.2);
+              bibRelief += (hipWave * 0.5 + 0.5) * hipEnv * 0.002;
+              bibAO -= Math.max(0, -hipWave) * hipEnv * 0.14;
+            }
+            // Subtle diagonal tension ridges along inner/outer quad
+            if (t >= 0.14 && t <= 0.62) {
+              const quadEnv = Math.sin(((t - 0.14) / 0.48) * Math.PI) * (0.45 + 0.55 * Math.max(outboard, inboard));
+              const diagWave = Math.sin(t * 26 - outboard * 3.8 + ant * 1.4);
+              bibRelief += (diagWave * 0.5 + 0.5) * quadEnv * 0.0016;
+              bibAO -= Math.max(0, -diagWave) * quadEnv * 0.11;
+            }
+            // Crisp side flatlock panel seam line along outboard flank
+            const sideSeam = gauss(outboard, 0.88, 0.09);
+            bibRelief += sideSeam * 0.0012;
+            bibAO -= gauss(outboard, 0.88, 0.065) * 0.14;
+            // Subtle silicone leg-gripper band ridge at thigh cuff (t >= 0.642)
+            if (t >= 0.635) {
+              const gripT = Math.min(1, (t - 0.635) / 0.055);
+              bibRelief += smoothstep01(gripT / 0.25) * 0.0016;
+              if (t >= 0.638 && t <= 0.654) {
+                bibAO -= 0.12;
+              }
+            }
+          }
+          const r = Math.max(
+            0.036,
+            baseR + rectus + vastusLat + vmo + hamstring + trochanter + bibRelief,
+          );
 
           const ox = cosA * r * 0.92;
           const oz = sinA * r * 1.08;
@@ -3370,7 +3511,7 @@ export function buildCurvedTorsoGeometry(options: CurvedTorsoOptions = {}): THRE
 
           if (legColorSample) {
             const [cr, cg, cb] = legColorSample(side, t, cosA, sinA);
-            colors.push(cr, cg, cb);
+            colors.push(cr * bibAO, cg * bibAO, cb * bibAO);
           } else {
             const quadSplit = gauss(t, 0.45, 0.22) * Math.pow(ant, 1.6) * gauss(cosA, 0.28 * side, 0.22) * 0.08;
             const vmoPeak = gauss(t, 0.72, 0.13) * inboard * ant * 0.05;

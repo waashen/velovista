@@ -1,8 +1,9 @@
+import { useEffect, useRef, useState } from 'react';
 import {
   Activity,
+  Bike,
   Bluetooth,
   Camera,
-  Download,
   Eye,
   EyeOff,
   Film,
@@ -10,6 +11,7 @@ import {
   ImagePlus,
   Map as MapIcon,
   Maximize,
+  Menu,
   Minimize,
   Settings,
   Shirt,
@@ -36,9 +38,10 @@ export interface TopHeaderBarProps {
   isMuted: boolean;
   volume: number;
   isFullscreen: boolean;
-  hasInstallPrompt: boolean;
   routeOverlayMode: RouteOverlayMode;
   cinemaHud: boolean;
+  ghostEnabled?: boolean;
+  onToggleGhost?: () => void;
   rideStarted?: boolean;
   screenshotCount?: number;
   onCaptureScreenshot?: () => void;
@@ -54,7 +57,6 @@ export interface TopHeaderBarProps {
   onToggleMute: () => void;
   onChangeVolume: (volume: number) => void;
   onToggleFullscreen: () => void;
-  onPromptInstall: () => void;
   onToggleRouteOverlay: () => void;
   onToggleCinemaHud: () => void;
   onToggleShortcuts: () => void;
@@ -70,9 +72,10 @@ export function TopHeaderBar({
   isMuted,
   volume,
   isFullscreen,
-  hasInstallPrompt,
   routeOverlayMode,
   cinemaHud,
+  ghostEnabled = true,
+  onToggleGhost,
   rideStarted,
   screenshotCount = 0,
   onCaptureScreenshot,
@@ -88,12 +91,43 @@ export function TopHeaderBar({
   onToggleMute,
   onChangeVolume,
   onToggleFullscreen,
-  onPromptInstall,
   onToggleRouteOverlay,
   onToggleCinemaHud,
   onToggleShortcuts,
   onOpenSettingsModal,
 }: TopHeaderBarProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [menuOpen]);
+
+  const trainerLabel = telemetry.connected
+    ? telemetry.deviceName
+    : telemetry.simModeActive
+      ? 'Desk Sim · Pair Trainer'
+      : 'Pair Trainer';
+
+  const closeAndRun = (fn: () => void) => () => {
+    setMenuOpen(false);
+    fn();
+  };
+
   return (
     <header className="top-bar glass-card">
       <div className="brand-cluster">
@@ -105,41 +139,39 @@ export function TopHeaderBar({
       </div>
 
       <div className="top-actions">
-        <button
-          className={`pill-btn ${telemetry.connected ? 'connected' : ''}`}
-          onClick={onOpenTrainerModal}
-        >
-          <Bluetooth size={15} />
-          <span>
-            {telemetry.connected
-              ? telemetry.deviceName
-              : telemetry.simModeActive
-                ? 'Desk Sim · Pair Trainer'
-                : 'Pair Trainer'}
-          </span>
-        </button>
+        {!rideStarted && (
+          <>
+            <button
+              className={`pill-btn ${telemetry.connected ? 'connected' : ''}`}
+              onClick={onOpenTrainerModal}
+            >
+              <Bluetooth size={15} />
+              <span>{trainerLabel}</span>
+            </button>
 
-        <button className="pill-btn" onClick={onOpenRouteModal}>
-          <Film size={15} />
-          <span>Route / Video</span>
-        </button>
+            <button className="pill-btn" onClick={onOpenRouteModal}>
+              <Film size={15} />
+              <span>Route / Video</span>
+            </button>
 
-        <button
-          className="pill-btn"
-          onClick={onOpenGarageModal}
-          title="Garage — Bikes, Wheels & Apparel [G]"
-        >
-          <Shirt size={15} />
-          <span>Garage</span>
-        </button>
+            <button
+              className="pill-btn"
+              onClick={onOpenGarageModal}
+              title="Garage — Bikes, Wheels & Apparel [G]"
+            >
+              <Shirt size={15} />
+              <span>Garage</span>
+            </button>
 
-        <button
-          className={`pill-btn ${activeWorkout ? 'accent-amber' : ''}`}
-          onClick={onOpenWorkoutModal}
-        >
-          <Activity size={15} />
-          <span>{activeWorkout ? activeWorkout.name : 'Workouts'}</span>
-        </button>
+            <button
+              className={`pill-btn ${activeWorkout ? 'accent-amber' : ''}`}
+              onClick={onOpenWorkoutModal}
+            >
+              <Activity size={15} />
+              <span>{activeWorkout ? activeWorkout.name : 'Workouts'}</span>
+            </button>
+          </>
+        )}
 
         {videoSource.kind === 'procedural' && (
           <button
@@ -202,84 +234,203 @@ export function TopHeaderBar({
           </button>
         )}
 
-        <div className="audio-ctrl-group">
-          <button
-            className="audio-mute-btn"
-            onClick={onToggleMute}
-            title="Mute / Unmute Video Audio [U]"
-            aria-label={isMuted ? 'Unmute video' : 'Mute video'}
-          >
-            {isMuted || volume === 0 ? <VolumeX size={16} /> : <Volume2 size={16} />}
-          </button>
-          {videoSource.kind !== 'procedural' && (
-            <input
-              type="range"
-              className="volume-slider"
-              min={0}
-              max={100}
-              step={5}
-              value={isMuted ? 0 : volume}
-              onChange={(e) => {
-                const v = Number(e.target.value);
-                onChangeVolume(v);
-              }}
-              aria-label="Video volume"
-            />
-          )}
-        </div>
-
-        <button
-          className="icon-btn"
-          onClick={onToggleFullscreen}
-          title="Toggle Fullscreen [F]"
-          aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-        >
-          {isFullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
-        </button>
-
-        {hasInstallPrompt && (
-          <button
-            className="pill-btn"
-            onClick={onPromptInstall}
-            title="Install VeloVista as a Desktop App"
-          >
-            <Download size={15} />
-            <span>Install App</span>
-          </button>
+        {rideStarted && (
+          <div className="audio-ctrl-group">
+            <button
+              className="audio-mute-btn"
+              onClick={onToggleMute}
+              title="Mute / Unmute Video Audio [U]"
+              aria-label={isMuted ? 'Unmute video' : 'Mute video'}
+            >
+              {isMuted || volume === 0 ? <VolumeX size={16} /> : <Volume2 size={16} />}
+            </button>
+            {videoSource.kind !== 'procedural' && (
+              <input
+                type="range"
+                className="volume-slider"
+                min={0}
+                max={100}
+                step={5}
+                value={isMuted ? 0 : volume}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  onChangeVolume(v);
+                }}
+                aria-label="Video volume"
+              />
+            )}
+          </div>
         )}
 
-        <button
-          className={`icon-btn ${routeOverlayMode !== 'hidden' ? 'active' : ''}`}
-          onClick={onToggleRouteOverlay}
-          title="Toggle Route Map Overlay"
-          aria-label="Toggle route map overlay"
-        >
-          <MapIcon size={18} />
-        </button>
+        <div className="top-menu-wrap" ref={menuRef}>
+          <button
+            type="button"
+            className={`pill-btn ${menuOpen ? 'connected' : ''}`}
+            onClick={() => setMenuOpen((o) => !o)}
+            aria-expanded={menuOpen}
+            aria-haspopup="menu"
+            aria-label="Open menu"
+          >
+            <Menu size={16} />
+            <span>Menu</span>
+          </button>
 
-        <button
-          className="icon-btn"
-          onClick={onToggleCinemaHud}
-          title="Toggle Cinema HUD [H]"
-        >
-          {cinemaHud ? <Eye size={18} /> : <EyeOff size={18} />}
-        </button>
+          {menuOpen && (
+            <div className="top-menu-popover glass-card" role="menu">
+              {rideStarted && (
+                <>
+                  <button
+                    type="button"
+                    className="top-menu-item"
+                    role="menuitem"
+                    onClick={closeAndRun(onOpenTrainerModal)}
+                  >
+                    <span className="top-menu-item-label">
+                      <Bluetooth size={15} />
+                      <span>Pair Trainer</span>
+                    </span>
+                    <span className={`top-menu-badge ${telemetry.connected ? 'on' : ''}`}>
+                      {telemetry.connected
+                        ? 'Live'
+                        : telemetry.simModeActive
+                          ? 'Sim'
+                          : 'Off'}
+                    </span>
+                  </button>
 
-        <button
-          className="icon-btn"
-          onClick={onToggleShortcuts}
-          title="Keyboard Shortcuts [?]"
-        >
-          <HelpCircle size={18} />
-        </button>
+                  <button
+                    type="button"
+                    className="top-menu-item"
+                    role="menuitem"
+                    onClick={closeAndRun(onOpenRouteModal)}
+                  >
+                    <span className="top-menu-item-label">
+                      <Film size={15} />
+                      <span>Route / Video</span>
+                    </span>
+                  </button>
 
-        <button
-          className="icon-btn"
-          onClick={onOpenSettingsModal}
-          title="Rider Settings & History"
-        >
-          <Settings size={18} />
-        </button>
+                  <button
+                    type="button"
+                    className="top-menu-item"
+                    role="menuitem"
+                    onClick={closeAndRun(onOpenGarageModal)}
+                  >
+                    <span className="top-menu-item-label">
+                      <Shirt size={15} />
+                      <span>Garage</span>
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="top-menu-item"
+                    role="menuitem"
+                    onClick={closeAndRun(onOpenWorkoutModal)}
+                  >
+                    <span className="top-menu-item-label">
+                      <Activity size={15} />
+                      <span>Workouts</span>
+                    </span>
+                    {activeWorkout && (
+                      <span className="top-menu-badge amber">{activeWorkout.name}</span>
+                    )}
+                  </button>
+
+                  <div className="top-menu-divider" />
+                </>
+              )}
+
+              {onToggleGhost && (
+                <button
+                  type="button"
+                  className="top-menu-item"
+                  role="menuitem"
+                  onClick={onToggleGhost}
+                >
+                  <span className="top-menu-item-label">
+                    <Bike size={15} />
+                    <span>Ghost Pacer</span>
+                  </span>
+                  <span className={`top-menu-badge ${ghostEnabled ? 'on' : ''}`}>
+                    {ghostEnabled ? 'ON' : 'OFF'}
+                  </span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                className="top-menu-item"
+                role="menuitem"
+                onClick={closeAndRun(onToggleRouteOverlay)}
+              >
+                <span className="top-menu-item-label">
+                  <MapIcon size={15} />
+                  <span>Expanded Route Map</span>
+                </span>
+                <span className={`top-menu-badge ${routeOverlayMode === 'expanded' ? 'on' : ''}`}>
+                  {routeOverlayMode === 'expanded' ? 'Close' : 'Open'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                className="top-menu-item"
+                role="menuitem"
+                onClick={onToggleCinemaHud}
+              >
+                <span className="top-menu-item-label">
+                  {cinemaHud ? <Eye size={15} /> : <EyeOff size={15} />}
+                  <span>Cinema HUD</span>
+                </span>
+                <span className={`top-menu-badge ${cinemaHud ? 'on' : ''}`}>
+                  {cinemaHud ? 'On' : 'Off'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                className="top-menu-item"
+                role="menuitem"
+                onClick={onToggleFullscreen}
+              >
+                <span className="top-menu-item-label">
+                  {isFullscreen ? <Minimize size={15} /> : <Maximize size={15} />}
+                  <span>Fullscreen</span>
+                </span>
+                <span className={`top-menu-badge ${isFullscreen ? 'on' : ''}`}>
+                  {isFullscreen ? 'Exit' : 'Enter'}
+                </span>
+              </button>
+
+              <div className="top-menu-divider" />
+
+              <button
+                type="button"
+                className="top-menu-item"
+                role="menuitem"
+                onClick={closeAndRun(onOpenSettingsModal)}
+              >
+                <span className="top-menu-item-label">
+                  <Settings size={15} />
+                  <span>Settings &amp; History</span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                className="top-menu-item"
+                role="menuitem"
+                onClick={closeAndRun(onToggleShortcuts)}
+              >
+                <span className="top-menu-item-label">
+                  <HelpCircle size={15} />
+                  <span>Keyboard Shortcuts</span>
+                </span>
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </header>
   );

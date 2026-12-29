@@ -18,15 +18,13 @@ import { useRideVideoRecorder } from './hooks/useRideVideoRecorder';
 import { VideoStage } from './components/VideoStage';
 import { TopHeaderBar } from './components/Cockpit/TopHeaderBar';
 import { WelcomeHeroOverlay } from './components/Cockpit/WelcomeHeroOverlay';
-import { SimInlineStrip } from './components/Cockpit/SimInlineStrip';
 import { BottomCockpit } from './components/Cockpit/BottomCockpit';
+import { BikeComputerCard } from './components/Cockpit/BikeComputerCard';
 import { GamificationHUD } from './components/GamificationHUD';
 import { RouteMapOverlay } from './components/RouteMapOverlay';
 import { ModalShell } from './components/Modals/ModalShell';
-import { TrainerModal } from './components/Modals/TrainerModal';
 import { RouteVideoModal } from './components/Modals/RouteVideoModal';
 import { WorkoutModal } from './components/Modals/WorkoutModal';
-import { ShortcutsModal } from './components/Modals/ShortcutsModal';
 
 const SettingsSummaryModal = lazy(() => import('./components/Modals/SettingsSummaryModal'));
 const GarageModal = lazy(() => import('./components/Modals/GarageModal'));
@@ -337,12 +335,22 @@ export default function App() {
     onSelectZone: resistance.selectZone,
     onStartOrTogglePause: sim.startOrTogglePause,
     onTriggerSprintBoost: sim.triggerSprintBoost,
+    onTriggerUTurn: sim.triggerUTurn,
     onToggleCinemaHud: () => viewport.setCinemaHud((c) => !c),
     onToggleFullscreen: () => void viewport.toggleFullscreen(),
     onToggleMute: () => viewport.setIsMuted((m) => !m),
     onCycleCamera: viewport.cycleCamera,
     onToggleGarage: () => setActiveModal((m) => (m === 'garage' ? null : 'garage')),
-    onToggleShortcuts: () => setActiveModal((m) => (m === 'shortcuts' ? null : 'shortcuts')),
+    onToggleShortcuts: () => {
+      if (activeModal === 'settings' && settingsTab === 'shortcuts') {
+        setActiveModal(null);
+      } else {
+        setSettingsTab('shortcuts');
+        setActiveModal('settings');
+      }
+    },
+    onPrevComputerPage: viewport.prevBikeComputerPage,
+    onNextComputerPage: viewport.nextBikeComputerPage,
     onEscape: () => {
       setActiveModal(null);
       setFinishPromptOpen(false);
@@ -371,7 +379,8 @@ export default function App() {
       <VideoStage
         source={media.videoSource}
         route={media.activeRoute}
-        distanceM={sim.hud.distanceM}
+        distanceM={sim.hud.routeDistanceM}
+        uTurnCount={sim.hud.uTurnCount}
         speedKmh={sim.hud.speedKmh}
         powerW={sim.displayedPowerW}
         cadenceRpm={sim.displayedCadence}
@@ -408,9 +417,10 @@ export default function App() {
         isMuted={viewport.isMuted}
         volume={persisted.volume}
         isFullscreen={viewport.isFullscreen}
-        hasInstallPrompt={Boolean(viewport.installPrompt)}
         routeOverlayMode={viewport.routeOverlayMode}
         cinemaHud={viewport.cinemaHud}
+        ghostEnabled={sim.ghostEnabled}
+        onToggleGhost={sim.toggleGhost}
         rideStarted={sim.rideStarted}
         screenshotCount={rideShots.screenshots.length}
         onCaptureScreenshot={() => void rideShots.captureSnapshot('Ride Snapshot', true)}
@@ -418,7 +428,10 @@ export default function App() {
         recordingClipSec={rideVideo.recordingSec}
         clipCount={rideVideo.clips.length}
         onToggleRecordClip={rideVideo.toggleRecording}
-        onOpenTrainerModal={() => setActiveModal('trainer')}
+        onOpenTrainerModal={() => {
+          setSettingsTab('trainer');
+          setActiveModal('settings');
+        }}
         onOpenRouteModal={() => setActiveModal('route')}
         onOpenGarageModal={() => setActiveModal('garage')}
         onOpenWorkoutModal={() => setActiveModal('workout')}
@@ -429,10 +442,16 @@ export default function App() {
           if (v > 0 && viewport.isMuted) viewport.setIsMuted(false);
         }}
         onToggleFullscreen={() => void viewport.toggleFullscreen()}
-        onPromptInstall={viewport.promptInstall}
         onToggleRouteOverlay={viewport.toggleRouteOverlayButton}
         onToggleCinemaHud={() => viewport.setCinemaHud((c) => !c)}
-        onToggleShortcuts={() => setActiveModal((m) => (m === 'shortcuts' ? null : 'shortcuts'))}
+        onToggleShortcuts={() => {
+          if (activeModal === 'settings' && settingsTab === 'shortcuts') {
+            setActiveModal(null);
+          } else {
+            setSettingsTab('shortcuts');
+            setActiveModal('settings');
+          }
+        }}
         onOpenSettingsModal={() => {
           setSettingsTab('settings');
           setActiveModal('settings');
@@ -472,20 +491,16 @@ export default function App() {
           routeName={media.activeRoute.name}
           simModeActive={bt.telemetry.simModeActive}
           onStartRide={sim.startOrTogglePause}
-          onOpenTrainerModal={() => setActiveModal('trainer')}
+          onOpenTrainerModal={() => {
+            setSettingsTab('trainer');
+            setActiveModal('settings');
+          }}
           onOpenRouteModal={() => setActiveModal('route')}
         />
       )}
 
       {sim.rideStarted && !viewport.cinemaHud && (
         <GamificationHUD
-          ghostEnabled={sim.ghostEnabled}
-          onToggleGhost={sim.toggleGhost}
-          ghostWatts={sim.ghostWatts}
-          onAdjustGhostWatts={sim.adjustGhostWatts}
-          ghostGapMeters={sim.ghostGapM}
-          ghostGapSeconds={sim.ghostGapSec}
-          isDrafting={sim.hud.isDrafting}
           activeSegment={sim.hud.activeSegment}
           activeSegmentRemainingM={sim.hud.activeSegmentRemainingM}
           activeSegmentElapsedSec={sim.hud.activeSegmentElapsedSec}
@@ -501,8 +516,9 @@ export default function App() {
         <RouteMapOverlay
           route={media.activeRoute}
           mode={viewport.routeOverlayMode}
-          rideStarted={sim.rideStarted}
-          distanceM={sim.hud.distanceM}
+          scaleMode={viewport.routeScaleMode}
+          onChangeScaleMode={viewport.setRouteScaleMode}
+          distanceM={sim.hud.routeDistanceM}
           ghostDistanceM={sim.hud.ghostDistanceM}
           ghostEnabled={sim.ghostEnabled}
           activeSegment={sim.hud.activeSegment}
@@ -513,66 +529,69 @@ export default function App() {
         />
       )}
 
-      {sim.rideStarted && bt.telemetry.simModeActive && !viewport.cinemaHud && (
-        <SimInlineStrip
-          simPowerW={sim.simPowerW}
-          boostActive={sim.boostActive}
-          onChangeSimPower={sim.setSimPowerW}
-          onTriggerSprintBoost={sim.triggerSprintBoost}
-        />
+      {!viewport.cinemaHud && (
+        <>
+          <BottomCockpit
+            controlMode={resistance.controlMode}
+            onModeChange={resistance.setControlMode}
+            virtualGear={resistance.virtualGear}
+            onShiftGear={resistance.shiftGear}
+            ergTargetWatts={resistance.ergTargetWatts}
+            onAdjustErg={resistance.adjustErg}
+            onSelectZone={resistance.selectZone}
+            ftpWatts={persisted.settings.ftpWatts}
+            activeWorkout={resistance.activeWorkout}
+            workoutElapsedSec={resistance.workoutElapsedSec}
+            workoutBiasPct={resistance.workoutBiasPct}
+            onAdjustWorkoutBias={resistance.adjustWorkoutBias}
+            onStopWorkout={resistance.stopWorkout}
+            trainerControlReady={bt.telemetry.controlPointReady}
+            simModeActive={bt.telemetry.simModeActive}
+            simPowerW={sim.simPowerW}
+            boostActive={sim.boostActive}
+            onChangeSimPower={sim.setSimPowerW}
+            onTriggerSprintBoost={sim.triggerSprintBoost}
+            rideStarted={sim.rideStarted}
+            isPaused={sim.isPaused}
+            onStartOrTogglePause={sim.startOrTogglePause}
+            onTriggerUTurn={sim.triggerUTurn}
+            onFinishRide={handleRequestFinishRide}
+          />
+
+          <BikeComputerCard
+            page={viewport.bikeComputerPage}
+            onChangePage={viewport.setBikeComputerPage}
+            onPrevPage={viewport.prevBikeComputerPage}
+            onNextPage={viewport.nextBikeComputerPage}
+            hud={sim.hud}
+            displayedPowerW={sim.displayedPowerW}
+            displayedCadence={sim.displayedCadence}
+            heartRateBpm={bt.telemetry.heartRateBpm}
+            ftpWatts={persisted.settings.ftpWatts}
+            maxHrBpm={persisted.settings.maxHrBpm ?? 190}
+            unitSystem={unitSystem}
+            isVideoMode={isVideoMode}
+            effectivePlaybackRate={effectivePlaybackRate}
+            unlinkVideoSpeedFromPower={unlinkVideoSpeed}
+            onChangeUnlinkVideoSpeed={handleChangeUnlinkVideoSpeed}
+            route={media.activeRoute}
+            scaleMode={viewport.routeScaleMode}
+            onChangeScaleMode={viewport.setRouteScaleMode}
+            onExpandRoute={() => viewport.setRouteOverlayMode('expanded')}
+            segmentBests={persisted.segmentBests}
+            ghostEnabled={sim.ghostEnabled}
+            onToggleGhost={sim.toggleGhost}
+            ghostWatts={sim.ghostWatts}
+            onAdjustGhostWatts={sim.adjustGhostWatts}
+            ghostGapMeters={sim.ghostGapM}
+            ghostGapSeconds={sim.ghostGapSec}
+            isDrafting={sim.hud.isDrafting}
+            activeSegment={sim.hud.activeSegment}
+            activeSegmentRemainingM={sim.hud.activeSegmentRemainingM}
+            activeSegmentElapsedSec={sim.hud.activeSegmentElapsedSec}
+          />
+        </>
       )}
-
-      <BottomCockpit
-        route={media.activeRoute}
-        hud={sim.hud}
-        displayedPowerW={sim.displayedPowerW}
-        displayedCadence={sim.displayedCadence}
-        heartRateBpm={bt.telemetry.heartRateBpm}
-        ftpWatts={persisted.settings.ftpWatts}
-        maxHrBpm={persisted.settings.maxHrBpm ?? 190}
-        unitSystem={unitSystem}
-        controlMode={resistance.controlMode}
-        onModeChange={resistance.setControlMode}
-        virtualGear={resistance.virtualGear}
-        onShiftGear={resistance.shiftGear}
-        effectiveGradePct={resistance.effectiveGradePct}
-        ergTargetWatts={resistance.ergTargetWatts}
-        onAdjustErg={resistance.adjustErg}
-        onSelectZone={resistance.selectZone}
-        activeWorkout={resistance.activeWorkout}
-        workoutElapsedSec={resistance.workoutElapsedSec}
-        workoutBiasPct={resistance.workoutBiasPct}
-        onAdjustWorkoutBias={resistance.adjustWorkoutBias}
-        onStopWorkout={resistance.stopWorkout}
-        trainerControlReady={bt.telemetry.controlPointReady}
-        rideStarted={sim.rideStarted}
-        isPaused={sim.isPaused}
-        isVideoMode={isVideoMode}
-        effectivePlaybackRate={effectivePlaybackRate}
-        unlinkVideoSpeedFromPower={unlinkVideoSpeed}
-        onChangeUnlinkVideoSpeed={handleChangeUnlinkVideoSpeed}
-        onStartOrTogglePause={sim.startOrTogglePause}
-        onFinishRide={handleRequestFinishRide}
-      />
-
-      <ShortcutsModal open={activeModal === 'shortcuts'} onClose={closeModal} />
-
-      <TrainerModal
-        open={activeModal === 'trainer'}
-        onClose={closeModal}
-        telemetry={bt.telemetry}
-        connecting={bt.btConnecting}
-        onConnectTrainer={bt.connectTrainer}
-        onConnectHr={bt.connectHr}
-        onDisconnect={bt.disconnect}
-        onToggleSim={bt.setSimModeActive}
-        simPowerW={sim.simPowerW}
-        onChangeSimPower={sim.setSimPowerW}
-        simCadenceRpm={sim.simCadenceRpm}
-        onChangeSimCadence={sim.setSimCadenceRpm}
-        onTriggerSprintBoost={sim.triggerSprintBoost}
-        sprintBoostActive={sim.boostActive}
-      />
 
       <RouteVideoModal
         open={activeModal === 'route'}
@@ -653,6 +672,29 @@ export default function App() {
               onTestProxy: () => void strava.testProxy(),
               onUploadRide: (ride) => void strava.uploadRide(ride),
               onManualUpload: strava.manualUpload,
+            }}
+            trainer={{
+              telemetry: bt.telemetry,
+              connecting: bt.btConnecting,
+              onConnectTrainer: bt.connectTrainer,
+              onConnectHr: bt.connectHr,
+              onDisconnect: bt.disconnect,
+              onToggleSim: bt.setSimModeActive,
+              simPowerW: sim.simPowerW,
+              onChangeSimPower: sim.setSimPowerW,
+              simCadenceRpm: sim.simCadenceRpm,
+              onChangeSimCadence: sim.setSimCadenceRpm,
+              onTriggerSprintBoost: sim.triggerSprintBoost,
+              sprintBoostActive: sim.boostActive,
+            }}
+            audio={{
+              volume: persisted.volume,
+              isMuted: viewport.isMuted,
+              onChangeVolume: (v) => {
+                persisted.setVolume(v);
+                if (v > 0 && viewport.isMuted) viewport.setIsMuted(false);
+              },
+              onToggleMute: () => viewport.setIsMuted((m) => !m),
             }}
           />
         )}

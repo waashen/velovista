@@ -6,6 +6,7 @@ export interface CameraRigState {
   camLook: THREE.Vector3;
   targetCamPos: THREE.Vector3;
   targetCamLook: THREE.Vector3;
+  rollRad: number;
 }
 
 export interface UpdateStageCameraParams {
@@ -16,6 +17,7 @@ export interface UpdateStageCameraParams {
   backWorldY: number;
   aheadWorldX: number;
   aheadWorldY: number;
+  bankRollRad?: number;
 }
 
 export function createCameraRigState(
@@ -27,6 +29,7 @@ export function createCameraRigState(
     camLook: initialLook.clone(),
     targetCamPos: initialPos.clone(),
     targetCamLook: initialLook.clone(),
+    rollRad: 0,
   };
 }
 
@@ -69,6 +72,14 @@ export function updateStageCamera(
   const damp = cameraMode === 'pov' ? 1 : Math.min(1, dt * 6.5);
   camPos.lerp(targetCamPos, damp);
   camLook.lerp(targetCamLook, damp);
+  const targetRoll =
+    cameraMode === 'chase'
+      ? (params.bankRollRad ?? 0) * 0.22
+      : cameraMode === 'pov'
+        ? (params.bankRollRad ?? 0) * 0.35
+        : 0;
+  state.rollRad += (targetRoll - state.rollRad) * Math.min(1, dt * 6);
+  camera.up.set(-Math.sin(state.rollRad), Math.cos(state.rollRad), 0);
   camera.position.copy(camPos);
   camera.lookAt(camLook);
 }

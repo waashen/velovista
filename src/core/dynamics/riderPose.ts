@@ -21,6 +21,9 @@ export interface RiderPoseBlendState {
   descentTuckFactor: number;
   climbShiftFactor: number;
   offbikeFactor: number;
+  cornerDropFactor: number;
+  cornerCoastFactor: number;
+  cornerCoastCrankAngle: number | null;
 }
 
 export function createRiderPoseBlendState(): RiderPoseBlendState {
@@ -31,6 +34,9 @@ export function createRiderPoseBlendState(): RiderPoseBlendState {
     descentTuckFactor: 0,
     climbShiftFactor: 0,
     offbikeFactor: 0,
+    cornerDropFactor: 0,
+    cornerCoastFactor: 0,
+    cornerCoastCrankAngle: null,
   };
 }
 
@@ -112,6 +118,9 @@ export interface RiderPose {
   descentTuckFactor: number;
   climbShiftFactor: number;
   offbikeFactor: number;
+  cornerDropFactor: number;
+  cornerCoastFactor: number;
+  effectiveCrankAngle: number;
   leanGroupRotZ: number;
   bikeSwayPosX: number;
   bikeRollRad: number;
@@ -335,13 +344,55 @@ export function solveRiderPose(
   const climbShiftFactor = blendState.climbShiftFactor;
   const ob = blendState.offbikeFactor;
 
+  // 1b. Dynamic cornering posture factors (knee flare, drops/lower CG, counter-lean, descending coast)
+  const cornerIntensity = clamp01((Math.abs(leanRad) - 0.08) / 0.28) * (1 - ob);
+  const leanSide = leanRad === 0 ? 0 : -Math.sign(leanRad); // +1 left (+X), -1 right (-X)
+  const targetCornerDrop =
+    posture === 'auto'
+      ? clamp01((Math.abs(leanRad) - 0.14) / 0.22) * (1 - standFactor) * (1 - ob)
+      : 0;
+  blendState.cornerDropFactor += (targetCornerDrop - blendState.cornerDropFactor) * blend;
+  const cornerDropFactor = blendState.cornerDropFactor;
+
+  const wantCornerCoast =
+    posture === 'auto' &&
+    ob < 0.05 &&
+    cadenceRpm <= 0.5 &&
+    gradePct < -1.0 &&
+    Math.abs(leanRad) > 0.06;
+  const targetCornerCoast = wantCornerCoast ? 1 : 0;
+  if (wantCornerCoast) {
+    // s = -1 is right leg (-X), s = +1 is left leg (+X); crank = PI drops right/outside on left turn (leanRad < 0)
+    const targetCornerCrank = leanRad < 0 ? Math.PI : 0;
+    if (blendState.cornerCoastCrankAngle === null) {
+      blendState.cornerCoastCrankAngle = crankAngle;
+    }
+    const diff = Math.atan2(
+      Math.sin(targetCornerCrank - blendState.cornerCoastCrankAngle),
+      Math.cos(targetCornerCrank - blendState.cornerCoastCrankAngle),
+    );
+    blendState.cornerCoastCrankAngle += diff * (dt >= 0.5 ? 1 : Math.min(1, dt * 6));
+  }
+  blendState.cornerCoastFactor += (targetCornerCoast - blendState.cornerCoastFactor) * blend;
+
+  let effectiveCrankAngle = crankAngle;
+  if (blendState.cornerCoastFactor > 0.001 && blendState.cornerCoastCrankAngle !== null) {
+    const deltaFromLive = Math.atan2(
+      Math.sin(blendState.cornerCoastCrankAngle - crankAngle),
+      Math.cos(blendState.cornerCoastCrankAngle - crankAngle),
+    );
+    effectiveCrankAngle = crankAngle + deltaFromLive * blendState.cornerCoastFactor;
+  } else {
+    blendState.cornerCoastCrankAngle = null;
+  }
+
   // 2. Bike sway & pelvis position (with automatic short-crank saddle compensation)
   // Standing climb: moderate rhythmic sway (~4–6°), upright tall hips over BB/saddle nose.
   // True bunch sprint: violent lateral bike whip (~8–12°+) under a low, forward, centered rider.
   const climbStandSwayNorm = style.climbStandSwayAmpRad / 0.085;
   const sprintSwayNorm = style.sprintSwayAmpRad / 0.175;
   const bikeRoll =
-    -Math.sin(crankAngle) *
+    -Math.sin(effectiveCrankAngle) *
       (style.climbStandSwayAmpRad * climbStandFactor + style.sprintSwayAmpRad * sprintFactor) *
       (1 - ob) +
     0.04 * ob;
@@ -357,7 +408,8 @@ export function solveRiderPose(
     bbYDelta +
     0.021 * climbStandFactor +
     0.004 * sprintFactor -
-    0.014 * descentTuckFactor;
+    0.014 * descentTuckFactor -
+    0.008 * cornerDropFactor;
   const hipBaseZ =
     -0.258 +
     fitSaddleDeltaZ +
@@ -366,9 +418,9 @@ export function solveRiderPose(
     style.tuckHipShiftZ * descentTuckFactor +
     0.205 * climbStandFactor +
     0.272 * sprintFactor +
-    Math.cos(crankAngle * 2) * 0.02 * sprintFactor * (1 - ob);
+    Math.cos(effectiveCrankAngle * 2) * 0.02 * sprintFactor * (1 - ob);
   const rockX =
-    Math.sin(crankAngle) *
+    Math.sin(effectiveCrankAngle) *
     (0.012 + 0.024 * climbStandFactor + 0.012 * sprintFactor) *
     style.pelvicRockScale *
     (1 - ob);
@@ -383,30 +435,35 @@ export function solveRiderPose(
     style.tuckTorsoPitchOffsetRad * descentTuckFactor;
   const rideTorsoPitch =
     0.02 +
-    0.13 * descentTuckFactor -
+    0.13 * descentTuckFactor +
+    0.075 * cornerDropFactor -
     0.06 * climbShiftFactor -
     0.1 * climbStandFactor +
     0.135 * sprintFactor +
-    Math.cos(crankAngle * 2) * (0.012 * climbStandFactor + 0.02 * sprintFactor) * (1 - ob) +
+    Math.cos(effectiveCrankAngle * 2) * (0.012 * climbStandFactor + 0.02 * sprintFactor) * (1 - ob) +
     pitchOffset * 0.7;
 
   // Keep torso & head tightly centered over travel line during high-whip bunch sprints
-  const rideTorsoX = rockX * (0.48 * (1 - sprintFactor) + 0.2 * sprintFactor);
+  // Subtle outside hip weight shift when leaning hard into corners
+  const rideTorsoX =
+    rockX * (0.48 * (1 - sprintFactor) + 0.2 * sprintFactor) +
+    Math.sign(leanRad) * cornerIntensity * 0.014;
   const rideTorsoY =
     hipBaseY +
-    Math.sin(crankAngle * 2) * (0.008 * climbStandFactor + 0.014 * sprintFactor) * (1 - ob);
+    Math.sin(effectiveCrankAngle * 2) * (0.008 * climbStandFactor + 0.014 * sprintFactor) * (1 - ob);
   const rideTorsoZ = hipBaseZ;
   const rideTorsoYaw =
-    Math.sin(crankAngle) *
+    Math.sin(effectiveCrankAngle) *
     (0.024 * climbStandSwayNorm * climbStandFactor + 0.048 * sprintSwayNorm * sprintFactor) *
     (1 - ob);
   const rideTorsoRoll =
-    (-Math.sin(crankAngle) *
+    (-Math.sin(effectiveCrankAngle) *
       ((0.026 + 0.014 * climbStandSwayNorm) * climbStandFactor +
         (0.036 + 0.02 * sprintSwayNorm) * sprintFactor) -
-      Math.cos(crankAngle) * (0.042 * (1 - standFactor) + 0.022 * standFactor)) *
-    style.pelvicRockScale *
-    (1 - ob);
+      Math.cos(effectiveCrankAngle) * (0.042 * (1 - standFactor) + 0.022 * standFactor)) *
+      style.pelvicRockScale *
+      (1 - ob) -
+    leanRad * 0.06 * (1 - ob);
 
   // Genuine 3-bone spine bend, counter-twist & lateral flex (Pelvis -> Lumbar -> Thoracic)
   const aeroStyleExtra = Math.max(0, 0.17 - style.shoulderWidthM) * 4.2;
@@ -414,30 +471,32 @@ export function solveRiderPose(
     0.035 * cruiseBias -
     0.04 * climbShiftFactor -
     0.1 * climbStandFactor +
-    (0.09 + Math.cos(crankAngle * 2) * 0.015) * sprintFactor +
+    (0.09 + Math.cos(effectiveCrankAngle * 2) * 0.015) * sprintFactor +
     0.05 * descentTuckFactor +
+    0.04 * cornerDropFactor +
     aeroStyleExtra * 0.4 * cruiseBias;
   const rideThoracicX =
     0.065 * cruiseBias -
     0.04 * climbShiftFactor -
     0.1 * climbStandFactor +
-    (0.125 + Math.cos(crankAngle * 2) * 0.025) * sprintFactor +
+    (0.125 + Math.cos(effectiveCrankAngle * 2) * 0.025) * sprintFactor +
     0.16 * descentTuckFactor +
+    0.07 * cornerDropFactor +
     aeroStyleExtra * 0.6 * cruiseBias;
 
-  const spineWave = Math.sin(crankAngle);
+  const spineWave = Math.sin(effectiveCrankAngle);
   const twistAmp = (0.016 * cruiseBias + 0.048 * climbStandSwayNorm * climbStandFactor + 0.095 * sprintSwayNorm * sprintFactor) * (1 - ob);
   const bendAmp = (0.012 * cruiseBias + 0.034 * climbStandSwayNorm * climbStandFactor + 0.068 * sprintSwayNorm * sprintFactor) * style.pelvicRockScale * (1 - ob);
 
   const lumbarRot = vec3(
     lerp(rideLumbarX, -0.16, ob),
     lerp(spineWave * twistAmp * 0.45, 0, ob),
-    lerp(-spineWave * bendAmp * 0.45, 0, ob),
+    lerp(-spineWave * bendAmp * 0.45 - leanRad * 0.05, 0, ob),
   );
   const thoracicRot = vec3(
     lerp(rideThoracicX, -0.14, ob),
     lerp(spineWave * twistAmp * 0.72, -0.02, ob),
-    lerp(-spineWave * bendAmp * 0.65, 0, ob),
+    lerp(-spineWave * bendAmp * 0.65 - leanRad * 0.06, 0, ob),
   );
 
   const torsoPos = vec3(
@@ -550,8 +609,8 @@ export function solveRiderPose(
     0.06,
     ob,
   );
-  const cervicalYawRad = lerp(rideTorsoYaw * 0.3, -0.04, ob);
-  const cervicalRollRad = lerp(rideTorsoRoll * 0.25, 0, ob);
+  const cervicalYawRad = lerp(rideTorsoYaw * 0.3 - leanRad * 0.24, -0.04, ob);
+  const cervicalRollRad = lerp(rideTorsoRoll * 0.25 - leanRad * 0.18, 0, ob);
 
   const rawNx = Math.sin(cervicalYawRad) * Math.sin(cervicalPitchRad) - Math.sin(cervicalRollRad) * 0.2;
   const rawNy = Math.cos(cervicalPitchRad);
@@ -617,51 +676,72 @@ export function solveRiderPose(
   const wSprint = sprintFactor / gripWeightSum;
   const wTuck = descentTuckFactor / gripWeightSum;
 
-  const targetGripXAbs =
+  const targetGripXAbs = lerp(
     cruiseG.xAbs * wCruise +
-    climbG.xAbs * wClimb +
-    climbStandG.xAbs * wClimbStand +
-    sprintG.xAbs * wSprint +
-    tuckG.xAbs * wTuck;
-  const targetGripY =
+      climbG.xAbs * wClimb +
+      climbStandG.xAbs * wClimbStand +
+      sprintG.xAbs * wSprint +
+      tuckG.xAbs * wTuck,
+    sprintG.xAbs,
+    cornerDropFactor,
+  );
+  const targetGripY = lerp(
     cruiseG.y * wCruise +
-    climbG.y * wClimb +
-    climbStandG.y * wClimbStand +
-    sprintG.y * wSprint +
-    tuckG.y * wTuck;
-  const targetGripZ =
+      climbG.y * wClimb +
+      climbStandG.y * wClimbStand +
+      sprintG.y * wSprint +
+      tuckG.y * wTuck,
+    sprintG.y,
+    cornerDropFactor,
+  );
+  const targetGripZ = lerp(
     cruiseG.z * wCruise +
-    climbG.z * wClimb +
-    climbStandG.z * wClimbStand +
-    sprintG.z * wSprint +
-    tuckG.z * wTuck;
-  const targetGripRotX =
+      climbG.z * wClimb +
+      climbStandG.z * wClimbStand +
+      sprintG.z * wSprint +
+      tuckG.z * wTuck,
+    sprintG.z,
+    cornerDropFactor,
+  );
+  const targetGripRotX = lerp(
     cruiseG.rotX * wCruise +
-    climbG.rotX * wClimb +
-    climbStandG.rotX * wClimbStand +
-    sprintG.rotX * wSprint +
-    tuckG.rotX * wTuck;
-  const targetGripRotYSign =
+      climbG.rotX * wClimb +
+      climbStandG.rotX * wClimbStand +
+      sprintG.rotX * wSprint +
+      tuckG.rotX * wTuck,
+    sprintG.rotX,
+    cornerDropFactor,
+  );
+  const targetGripRotYSign = lerp(
     cruiseG.rotYSign * wCruise +
-    climbG.rotYSign * wClimb +
-    climbStandG.rotYSign * wClimbStand +
-    sprintG.rotYSign * wSprint +
-    tuckG.rotYSign * wTuck;
-  const targetGripRotZSign =
+      climbG.rotYSign * wClimb +
+      climbStandG.rotYSign * wClimbStand +
+      sprintG.rotYSign * wSprint +
+      tuckG.rotYSign * wTuck,
+    sprintG.rotYSign,
+    cornerDropFactor,
+  );
+  const targetGripRotZSign = lerp(
     cruiseG.rotZSign * wCruise +
-    climbG.rotZSign * wClimb +
-    climbStandG.rotZSign * wClimbStand +
-    sprintG.rotZSign * wSprint +
-    tuckG.rotZSign * wTuck;
-  const targetWrapTightness =
+      climbG.rotZSign * wClimb +
+      climbStandG.rotZSign * wClimbStand +
+      sprintG.rotZSign * wSprint +
+      tuckG.rotZSign * wTuck,
+    sprintG.rotZSign,
+    cornerDropFactor,
+  );
+  const targetWrapTightness = lerp(
     cruiseG.wrapTightness * wCruise +
-    climbG.wrapTightness * wClimb +
-    climbStandG.wrapTightness * wClimbStand +
-    sprintG.wrapTightness * wSprint +
-    tuckG.wrapTightness * wTuck;
+      climbG.wrapTightness * wClimb +
+      climbStandG.wrapTightness * wClimbStand +
+      sprintG.wrapTightness * wSprint +
+      tuckG.wrapTightness * wTuck,
+    sprintG.wrapTightness,
+    cornerDropFactor,
+  );
 
   const handGrip: HandGripTarget =
-    wSprint + (style.tuckGrip === 'drops' ? wTuck : 0) > 0.5
+    cornerDropFactor > 0.5 || wSprint + (style.tuckGrip === 'drops' ? wTuck : 0) > 0.5
       ? 'drops'
       : wClimb > 0.5 && climbGripId === 'tops'
         ? 'tops'
@@ -680,7 +760,7 @@ export function solveRiderPose(
 
     // True anatomical SC elevation (+E_SUP superior) & protraction (+E_VENT anterior)
     // Relax/depress shoulders in Stand posture (never shrug!) while keeping slight natural sway
-    const pullSign = -s * Math.sin(crankAngle);
+    const pullSign = -s * Math.sin(effectiveCrankAngle);
     const elevRad =
       (0.05 -
         0.19 * climbStandFactor +
@@ -846,7 +926,7 @@ export function solveRiderPose(
 
   // 6. Legs (crank length, ankling, pelvic rock & cleat rotation)
   const buildLeg = (s: -1 | 1): RiderLegPose => {
-    const a = s === -1 ? crankAngle : crankAngle + Math.PI;
+    const a = s === -1 ? effectiveCrankAngle : effectiveCrankAngle + Math.PI;
     const crankR = style.crankLengthM;
     const rawPedalX = s * 0.106;
     const rawPedalY = bbPosition.y + Math.cos(a) * crankR + 0.01;
@@ -858,7 +938,7 @@ export function solveRiderPose(
       style.anklingAmpRad * Math.cos(ankPhase) +
       0.05 * Math.sin(2 * ankPhase) +
       style.standAnkleBoostRad * standFactor;
-    const pedalRotX = lerp(rShoePitch, 0, ob) - crankAngle;
+    const pedalRotX = lerp(rShoePitch, 0, ob) - effectiveCrankAngle;
 
     const rPedalX = rawPedalX * cosB - rawPedalY * sinB;
     const rShoePosY = rawPedalX * sinB + rawPedalY * cosB;
@@ -884,9 +964,19 @@ export function solveRiderPose(
     const hipPos = transformPelvisPoint(vec3(s * 0.09, 0, 0));
 
     // Exact 3D 2-bone leg IK preserving thigh/shin bone lengths across sprint bike whip
+    // Open inside knee subtly toward the corner apex while tucking the outside knee
+    const isInsideLeg = s * leanSide > 0;
+    const cornerKneeShiftX =
+      leanSide === 0
+        ? 0
+        : isInsideLeg
+          ? leanSide * cornerIntensity * 0.28
+          : leanSide * cornerIntensity * 0.06;
     const kneePoleDir = vec3(
       lerp(
-        s * (0.04 + style.kneeTrackingXOffsetM * 4.5) - Math.sin(bikeRoll) * 0.45,
+        s * (0.04 + style.kneeTrackingXOffsetM * 4.5) -
+          Math.sin(bikeRoll) * 0.45 +
+          cornerKneeShiftX,
         s * 0.08,
         ob,
       ),
@@ -983,6 +1073,9 @@ export function solveRiderPose(
     descentTuckFactor,
     climbShiftFactor,
     offbikeFactor: ob,
+    cornerDropFactor,
+    cornerCoastFactor: blendState.cornerCoastFactor,
+    effectiveCrankAngle,
     leanGroupRotZ: leanRad * (1 - ob),
     bikeSwayPosX: -0.24 * ob,
     bikeRollRad: bikeRoll,

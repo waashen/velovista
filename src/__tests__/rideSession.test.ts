@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { BUILT_IN_ROUTES, BUILT_IN_WORKOUTS } from '../data/presets';
 import { DEFAULT_LOADOUT } from '../data/garageCatalog';
 import { RideSession, type RideSessionTickInput } from '../core/session/RideSession';
-import type { TrainerTelemetry } from '../types/ride';
+import { resolveRouteDistance } from '../services/routeEngine';
+import type { RouteDefinition, TrainerTelemetry } from '../types/ride';
 
 const baseTelemetry: TrainerTelemetry = {
   powerW: 200,
@@ -262,5 +263,77 @@ describe('RideSession pure domain orchestrator', () => {
       9000,
     );
     expect(session.state).toBe('active');
+  });
+
+  it('performs mid-route U-turn while keeping odometer monotonic and inverting grade', () => {
+    const openRoute: RouteDefinition = {
+      id: 'open-climb-uturn',
+      name: 'Open Climb',
+      subtitle: 'Point-to-point',
+      theme: 'alpine',
+      distanceM: 2000,
+      elevationGainM: 120,
+      maxGradePct: 6,
+      points: [
+        { distanceM: 0, elevationM: 1000, gradePct: 6, lat: 46.5, lon: 8.3 },
+        { distanceM: 1000, elevationM: 1060, gradePct: 6, lat: 46.509, lon: 8.3 },
+        { distanceM: 2000, elevationM: 1120, gradePct: 6, lat: 46.518, lon: 8.3 },
+      ],
+      segments: [{ id: 'seg-1', name: 'Climb KOM', type: 'kom', startM: 200, endM: 1200 }],
+    };
+
+    const session = new RideSession(openRoute, 0);
+    session.start(0);
+    // Advance into the climb segment (~400 m)
+    session.phys.distanceM = 400;
+    session.phys.routeDistanceM = 400;
+    session.phys.smoothedGradePct = 6;
+    session.phys.activeSegId = 'seg-1';
+    session.phys.activeSegStartSec = 10;
+
+    const beforeOdo = session.phys.distanceM;
+    const beforeEff = resolveRouteDistance(openRoute, session.phys.routeDistanceM).effectiveDistanceM;
+
+    const { hud: turnHud, events: turnEvents } = session.triggerUTurn(openRoute);
+    const afterTurn = resolveRouteDistance(openRoute, session.phys.routeDistanceM);
+    expect(afterTurn.reversing).toBe(true);
+    expect(afterTurn.effectiveDistanceM).toBeCloseTo(beforeEff, 4);
+    expect(turnHud.uTurnCount).toBe(1);
+    expect(turnHud.gradePct).toBeLessThan(0);
+    expect(turnHud.smoothedGradePct).toBeCloseTo(-6, 4);
+    expect(session.phys.activeSegId).toBeNull();
+    expect(turnEvents.some((e) => e.type === 'notify' && e.title === 'U-Turn!')).toBe(true);
+
+    // Pedal forward after U-turn: odometer strictly increases while route position moves back toward 0
+    const res = session.tick(1.0, makeInput({ route: openRoute }), 1000);
+    expect(res.hud!.distanceM).toBeGreaterThan(beforeOdo);
+    const afterTick = resolveRouteDistance(openRoute, session.phys.routeDistanceM);
+    expect(afterTick.reversing).toBe(true);
+    expect(afterTick.effectiveDistanceM).toBeLessThan(beforeEff);
+
+    // Second U-turn flips back to outbound direction
+    const { hud: turnHud2 } = session.triggerUTurn(openRoute);
+    const afterTurn2 = resolveRouteDistance(openRoute, session.phys.routeDistanceM);
+    expect(afterTurn2.reversing).toBe(false);
+    expect(turnHud2.uTurnCount).toBe(2);
+    expect(turnHud2.gradePct).toBeGreaterThan(0);
+
+    // Checkpoint restore preserves routeDistanceM & uTurnCount, and backfills older checkpoints
+    const cp = session.exportCheckpoint(openRoute.id, 2000);
+    const restored = new RideSession(openRoute, 2000);
+    restored.restoreCheckpoint(cp, openRoute, 2000);
+    expect(restored.phys.routeDistanceM).toBeCloseTo(session.phys.routeDistanceM, 4);
+    expect(restored.phys.uTurnCount).toBe(2);
+
+    const legacyCp = {
+      ...cp,
+      phys: { ...cp.phys } as Partial<typeof cp.phys>,
+    };
+    delete legacyCp.phys.routeDistanceM;
+    delete legacyCp.phys.uTurnCount;
+    const restoredLegacy = new RideSession(openRoute, 2000);
+    restoredLegacy.restoreCheckpoint(legacyCp as typeof cp, openRoute, 2000);
+    expect(restoredLegacy.phys.routeDistanceM).toBeCloseTo(legacyCp.phys.distanceM!, 4);
+    expect(restoredLegacy.phys.uTurnCount).toBe(0);
   });
 });

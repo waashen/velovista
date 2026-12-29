@@ -31,6 +31,10 @@ export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
           <span>Gear -1 (SIM) or -5W (ERG; Shift = -25W)</span>
         </div>
         <div>
+          <kbd>←</kbd> / <kbd>→</kbd>
+          <span>Swipe Bike Computer Page (Data / Map / Pacer)</span>
+        </div>
+        <div>
           <kbd>1</kbd>–<kbd>5</kbd>
           <span>Jump ERG Target to Power Zones Z1–Z5</span>
         </div>
@@ -41,6 +45,10 @@ export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
         <div>
           <kbd>B</kbd>
           <span>5-second Sprint Boost (Desk Simulator)</span>
+        </div>
+        <div>
+          <kbd>T</kbd>
+          <span>Make a 180° U-Turn</span>
         </div>
         <div>
           <kbd>H</kbd>

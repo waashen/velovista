@@ -20,6 +20,7 @@ import {
   buildSceneryProp,
   buildVolumetricSunRig,
   computeCameraWindowStartM,
+  createCameraRigState,
   createCyclistRig3D,
   createEzTreeTemplateCache,
   createGrassClumpGeometry,
@@ -40,6 +41,7 @@ import {
   sampleTerrainColor,
   sampleTerrainOffsetY,
   solveLegIK,
+  updateStageCamera,
   wrapPropWithLod,
 } from '../engine3d';
 import {
@@ -1379,6 +1381,62 @@ describe('3D cyclist engine, kinematics & disposal', () => {
     const droneStart = computeCameraWindowStartM(-9.5, 0.85, spanM);
     expect(droneStart).toBeLessThan(-35);
 
+    // Subtle corner camera roll tilts camera.up in chase/pov and stays level in side/drone
+    const rollCam = new THREE.PerspectiveCamera(58, 16 / 9, 0.2, 460);
+    const chaseState = createCameraRigState();
+    updateStageCamera(rollCam, chaseState, {
+      cameraMode: 'chase',
+      dt: 1,
+      playerLaneX: 1.25,
+      backWorldX: 0,
+      backWorldY: 0,
+      aheadWorldX: 0,
+      aheadWorldY: 0,
+      bankRollRad: -0.25,
+    });
+    expect(rollCam.up.x).toBeGreaterThan(0);
+
+    const povState = createCameraRigState();
+    updateStageCamera(rollCam, povState, {
+      cameraMode: 'pov',
+      dt: 1,
+      playerLaneX: 1.25,
+      backWorldX: 0,
+      backWorldY: 0,
+      aheadWorldX: 0,
+      aheadWorldY: 0,
+      bankRollRad: -0.25,
+    });
+    expect(rollCam.up.x).toBeGreaterThan(0);
+
+    const sideState = createCameraRigState();
+    updateStageCamera(rollCam, sideState, {
+      cameraMode: 'side',
+      dt: 1,
+      playerLaneX: 1.25,
+      backWorldX: 0,
+      backWorldY: 0,
+      aheadWorldX: 0,
+      aheadWorldY: 0,
+      bankRollRad: -0.25,
+    });
+    expect(rollCam.up.x).toBeCloseTo(0, 6);
+    expect(rollCam.up.y).toBeCloseTo(1, 6);
+
+    const droneState = createCameraRigState();
+    updateStageCamera(rollCam, droneState, {
+      cameraMode: 'drone',
+      dt: 1,
+      playerLaneX: 1.25,
+      backWorldX: 0,
+      backWorldY: 0,
+      aheadWorldX: 0,
+      aheadWorldY: 0,
+      bankRollRad: -0.25,
+    });
+    expect(rollCam.up.x).toBeCloseTo(0, 6);
+    expect(rollCam.up.y).toBeCloseTo(1, 6);
+
     // Main rider stays full sharpness & shadow resolution across every quality preset
     for (const q of ['eco', 'balanced', 'ultra'] as const) {
       expect(GRAPHICS_QUALITY_PRESETS[q].maxDpr).toBe(2.0);
@@ -1636,5 +1694,252 @@ describe('3D cyclist engine, kinematics & disposal', () => {
     expect(sMat.depthWrite).toBe(false);
     expect(sMat.userData.shared).toBe(true);
     expect(sMat.map?.userData.shared).toBe(true);
+  });
+
+  it('builds physical cloth materials, 256×256 procedural fabric PBR maps, metric UVs, and outward-biased creases', async () => {
+    const createdCanvases: Array<{
+      width: number;
+      height: number;
+      lastImg?: { width: number; height: number; data: Uint8ClampedArray };
+    }> = [];
+    const origDocument = (globalThis as { document?: unknown }).document;
+    vi.resetModules();
+
+    try {
+      (globalThis as { document?: unknown }).document = {
+        createElement: () => {
+          const entry: {
+            width: number;
+            height: number;
+            lastImg?: { width: number; height: number; data: Uint8ClampedArray };
+            getContext: () => unknown;
+          } = {
+            width: 0,
+            height: 0,
+            getContext: () => ({
+              createImageData: (w: number, h: number) => ({
+                width: w,
+                height: h,
+                data: new Uint8ClampedArray(w * h * 4),
+              }),
+              putImageData: (img: { width: number; height: number; data: Uint8ClampedArray }) => {
+                entry.lastImg = img;
+              },
+              fillStyle: '',
+              strokeStyle: '',
+              lineWidth: 1,
+              font: '',
+              textAlign: '',
+              textBaseline: '',
+              fillRect: () => {},
+              strokeRect: () => {},
+              fillText: () => {},
+              createLinearGradient: () => ({ addColorStop: () => {} }),
+              createRadialGradient: () => ({ addColorStop: () => {} }),
+              beginPath: () => {},
+              arc: () => {},
+              ellipse: () => {},
+              quadraticCurveTo: () => {},
+              bezierCurveTo: () => {},
+              clearRect: () => {},
+              roundRect: () => {},
+              fill: () => {},
+              stroke: () => {},
+              moveTo: () => {},
+              lineTo: () => {},
+              closePath: () => {},
+              save: () => {},
+              restore: () => {},
+              translate: () => {},
+              rotate: () => {},
+              scale: () => {},
+              setLineDash: () => {},
+            }),
+          };
+          createdCanvases.push(entry);
+          return entry;
+        },
+      };
+
+      const { getPbrMicroMaps: loadMicroMaps } = await import(
+        '../engine3d/textures/pbrMicroTextures'
+      );
+
+      for (const [kind, expectedSize] of [
+        ['lycra', 256],
+        ['bibs', 256],
+        ['ribbedSock', 256],
+        ['carbon', 128],
+        ['skin', 128],
+      ] as const) {
+        const maps = loadMicroMaps(kind);
+        expect(maps, `Expected PBR maps for ${kind}`).toBeDefined();
+        expect(maps!.normalMap.image.width).toBe(expectedSize);
+        expect(maps!.normalMap.image.height).toBe(expectedSize);
+        expect(maps!.roughnessMap.image.width).toBe(expectedSize);
+        expect(maps!.roughnessMap.image.height).toBe(expectedSize);
+        expect(maps!.normalMap.userData.shared).toBe(true);
+        expect(maps!.roughnessMap.userData.shared).toBe(true);
+        expect(maps!.normalMap.wrapS).toBe(THREE.RepeatWrapping);
+        expect(maps!.normalMap.wrapT).toBe(THREE.RepeatWrapping);
+        expect(maps!.normalMap.colorSpace).toBe(THREE.NoColorSpace);
+        expect(maps!.roughnessMap.colorSpace).toBe(THREE.NoColorSpace);
+
+        // Confirm real height/normal & roughness contrast (not flat)
+        const nData = (
+          maps!.normalMap.image as unknown as { lastImg: { data: Uint8ClampedArray } }
+        ).lastImg.data;
+        const rData = (
+          maps!.roughnessMap.image as unknown as { lastImg: { data: Uint8ClampedArray } }
+        ).lastImg.data;
+        let minNx = 255;
+        let maxNx = 0;
+        let minR = 255;
+        let maxR = 0;
+        for (let p = 0; p < nData.length; p += 16) {
+          if (nData[p] < minNx) minNx = nData[p];
+          if (nData[p] > maxNx) maxNx = nData[p];
+          if (rData[p] < minR) minR = rData[p];
+          if (rData[p] > maxR) maxR = rData[p];
+        }
+        expect(maxNx - minNx, `${kind} normal variation`).toBeGreaterThan(20);
+        expect(maxR - minR, `${kind} roughness variation`).toBeGreaterThan(10);
+      }
+      expect(createdCanvases.length).toBeGreaterThanOrEqual(10);
+
+      // Build player rig with fresh module context so materials pick up the mock PBR maps
+      const { createCyclistRig3D: createRigFresh } = await import(
+        '../engine3d/cyclist/createCyclistRig3D'
+      );
+      const { resolveLoadout: resolveFresh } = await import('../data/garageCatalog');
+      const loadout = resolveFresh({
+        bikeId: 'colnago-y1rs',
+        wheelsetId: 'enve-ses-45',
+        apparelId: 'wc-rainbow',
+      });
+      const playerRig = createRigFresh({ role: 'player', ...loadout });
+      const holoRig = createRigFresh({ role: 'ghost', ghostStyle: 'holoreplay' });
+      const roboRig = createRigFresh({ role: 'ghost', ghostStyle: 'robopacer' });
+
+      const lycraMaps = loadMicroMaps('lycra')!;
+      const bibMaps = loadMicroMaps('bibs')!;
+      const sockMaps = loadMicroMaps('ribbedSock')!;
+
+      const clothExpectations: Array<[string, typeof lycraMaps, number, number]> = [
+        ['jerseyShell', lycraMaps, 0.55, 0.75],
+        ['jerseyCollar', lycraMaps, 0.55, 0.75],
+        ['bibShortsShell', bibMaps, 0.55, 0.75],
+        ['sockRight', sockMaps, 0.4, 0.5],
+        ['sockAnkleRight', sockMaps, 0.4, 0.5],
+        ['sockBridgeRight', sockMaps, 0.4, 0.5],
+      ];
+
+      for (const [meshName, expectedMaps, minNs, maxNs] of clothExpectations) {
+        const mesh = playerRig.root.getObjectByName(meshName) as THREE.Mesh;
+        expect(mesh, `Missing ${meshName}`).toBeInstanceOf(THREE.Mesh);
+        const mat = mesh.material as THREE.MeshPhysicalMaterial;
+        expect(mat, `${meshName} should be MeshPhysicalMaterial`).toBeInstanceOf(
+          THREE.MeshPhysicalMaterial,
+        );
+        expect(mat.sheen).toBeGreaterThanOrEqual(0.3);
+        expect(mat.sheen).toBeLessThanOrEqual(0.42);
+        expect(mat.sheenRoughness).toBeGreaterThanOrEqual(0.72);
+        expect(mat.sheenRoughness).toBeLessThanOrEqual(0.82);
+        expect(mat.normalMap).toBe(expectedMaps.normalMap);
+        expect(mat.roughnessMap).toBe(expectedMaps.roughnessMap);
+        expect(mat.normalScale.x).toBeGreaterThanOrEqual(minNs);
+        expect(mat.normalScale.x).toBeLessThanOrEqual(maxNs);
+
+        // Verify valid metric UVs (non-collapsed, spanning >= 0.4 tiles)
+        const uv = mesh.geometry.attributes.uv as THREE.BufferAttribute;
+        expect(uv, `${meshName} missing UVs`).toBeDefined();
+        let minU = Infinity;
+        let maxU = -Infinity;
+        let minV = Infinity;
+        let maxV = -Infinity;
+        for (let i = 0; i < uv.count; i++) {
+          const u = uv.getX(i);
+          const v = uv.getY(i);
+          if (u < minU) minU = u;
+          if (u > maxU) maxU = u;
+          if (v < minV) minV = v;
+          if (v > maxV) maxV = v;
+        }
+        expect(maxU - minU, `${meshName} UV U span`).toBeGreaterThan(0.4);
+        expect(maxV - minV, `${meshName} UV V span`).toBeGreaterThan(0.4);
+      }
+
+      // Rear dossard decal must retain its exact [0, 1] UV mapping
+      const dossard = playerRig.root.getObjectByName('raceDossard') as THREE.SkinnedMesh;
+      expect(dossard).toBeInstanceOf(THREE.SkinnedMesh);
+      const dUv = dossard.geometry.attributes.uv as THREE.BufferAttribute;
+      let dMinU = Infinity;
+      let dMaxU = -Infinity;
+      let dMinV = Infinity;
+      let dMaxV = -Infinity;
+      for (let i = 0; i < dUv.count; i++) {
+        dMinU = Math.min(dMinU, dUv.getX(i));
+        dMaxU = Math.max(dMaxU, dUv.getX(i));
+        dMinV = Math.min(dMinV, dUv.getY(i));
+        dMaxV = Math.max(dMaxV, dUv.getY(i));
+      }
+      expect(dMinU).toBeCloseTo(0, 4);
+      expect(dMaxU).toBeCloseTo(1, 4);
+      expect(dMinV).toBeCloseTo(0, 4);
+      expect(dMaxV).toBeCloseTo(1, 4);
+
+      // Ghosts stay unchanged (holo = ShaderMaterial, robo = MeshStandardMaterial non-physical)
+      const holoJersey = holoRig.root.getObjectByName('jerseyShell') as THREE.Mesh;
+      expect(holoJersey.material).toBeInstanceOf(THREE.ShaderMaterial);
+      const roboJersey = roboRig.root.getObjectByName('jerseyShell') as THREE.Mesh;
+      expect(roboJersey.material).toBeInstanceOf(THREE.MeshStandardMaterial);
+      expect(roboJersey.material).not.toBeInstanceOf(THREE.MeshPhysicalMaterial);
+
+      // Verify outward-biased jersey & bib crease AO variation & sock top-cuff band relief
+      const jerseyMesh = playerRig.root.getObjectByName('jerseyShell') as THREE.SkinnedMesh;
+      const jCol = jerseyMesh.geometry.attributes.color as THREE.BufferAttribute;
+      let jLumaMin = Infinity;
+      let jLumaMax = -Infinity;
+      for (let i = 0; i < jCol.count; i++) {
+        const l = 0.2126 * jCol.getX(i) + 0.7152 * jCol.getY(i) + 0.0722 * jCol.getZ(i);
+        if (l < jLumaMin) jLumaMin = l;
+        if (l > jLumaMax) jLumaMax = l;
+      }
+      expect(jLumaMax - jLumaMin).toBeGreaterThan(0.05);
+
+      const bibMesh = playerRig.root.getObjectByName('bibShortsShell') as THREE.SkinnedMesh;
+      const bCol = bibMesh.geometry.attributes.color as THREE.BufferAttribute;
+      let bLumaMin = Infinity;
+      let bLumaMax = -Infinity;
+      for (let i = 0; i < bCol.count; i++) {
+        const l = 0.2126 * bCol.getX(i) + 0.7152 * bCol.getY(i) + 0.0722 * bCol.getZ(i);
+        if (l < bLumaMin) bLumaMin = l;
+        if (l > bLumaMax) bLumaMax = l;
+      }
+      expect(bLumaMax - bLumaMin).toBeGreaterThan(0.01);
+
+      const sockMesh = playerRig.root.getObjectByName('sockRight') as THREE.Mesh;
+      const sPos = sockMesh.geometry.attributes.position as THREE.BufferAttribute;
+      let topBandMaxR = 0;
+      let belowBandMaxR = 0;
+      for (let i = 0; i < sPos.count; i++) {
+        const y = sPos.getY(i);
+        const r = Math.hypot(sPos.getX(i), sPos.getZ(i));
+        if (y >= 0.04 && y <= 0.088) topBandMaxR = Math.max(topBandMaxR, r);
+        if (y >= 0.1 && y <= 0.14) belowBandMaxR = Math.max(belowBandMaxR, r);
+      }
+      expect(topBandMaxR).toBeGreaterThan(belowBandMaxR);
+
+      playerRig.dispose();
+      holoRig.dispose();
+      roboRig.dispose();
+    } finally {
+      vi.resetModules();
+      if (origDocument === undefined) {
+        delete (globalThis as { document?: unknown }).document;
+      } else {
+        (globalThis as { document?: unknown }).document = origDocument;
+      }
+    }
   });
 });

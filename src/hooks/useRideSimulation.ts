@@ -308,6 +308,17 @@ export function useRideSimulation({
     }
   }, []);
 
+  const triggerUTurn = useCallback(() => {
+    const session = sessionRef.current!;
+    const { hud: nextHud, events } = session.triggerUTurn(liveInputsRef.current.activeRoute);
+    setHud(nextHud);
+    for (const evt of events) {
+      if (evt.type === 'notify') {
+        liveInputsRef.current.onNotify(evt.title, evt.subtitle, evt.toastType);
+      }
+    }
+  }, []);
+
   const resetForRouteChange = useCallback((route: RouteDefinition) => {
     const session = sessionRef.current!;
     session.resetForRouteChange(route);
@@ -398,7 +409,7 @@ export function useRideSimulation({
       : simCadenceRpm + (boostActive ? 16 : 0)
     : telemetry.cadenceRpm;
 
-  const ghostGapM = computeGhostGapMeters(activeRoute, hud.distanceM, hud.ghostDistanceM);
+  const ghostGapM = computeGhostGapMeters(activeRoute, hud.routeDistanceM, hud.ghostDistanceM);
   const ghostGapSec = ghostGapM / Math.max(4, hud.speedKmh / 3.6);
 
   return {
@@ -433,6 +444,7 @@ export function useRideSimulation({
     ensureRideStarted,
     startOrTogglePause,
     triggerSprintBoost,
+    triggerUTurn,
     markManualLap,
     finishRide,
     discardRide,

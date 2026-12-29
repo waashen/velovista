@@ -10,9 +10,17 @@ VeloVista is a focused solo indoor smart-trainer platform built around two diffe
 2. **Enhanced Biomechanics + Realistic 3D Avatars** — Pair high-fidelity rigged `.glb` (`SkinnedMesh`) avatars with real-time cycling biomechanics (IK, bike-fit parameterization, torque-coupled kinematics, BLE Cycling Dynamics, and optional EMG-style muscle-activation visualization).
    - **Combined Signature Mode:** Optional 75/25 Split or floating PiP pairing YouTube playback alongside the live 3D Biomechanics Avatar + Muscle Heatmap + slim interval bar.
 
+### Core Values & 5-Pillar Winning Strategy *(Product Guardrails for Every Release)*
+1. **Extremely Lightweight:** Stay a lightweight browser PWA with **<10-second launch** and zero multi-GB mandatory update walls. Enforce strict bundle/asset budgets, lazy-load heavy 3D/modal chunks, and keep WebGL frame pacing smooth on older MacBooks, spare pain-cave laptops, and integrated GPUs.
+2. **Personal Sanctuary — Not a Social Media Platform:** Keep the experience local-first, private, and distraction-free (IndexedDB durability, zero mandatory MMO lobbies, zero cartoon power-ups or social feed clutter). Focus motivation on self-comparison (HoloReplay PB ghost, personal segment PRs, and static W/kg benchmarks).
+3. **Built for Serious Amateur Cyclists:** Prioritize fine-tuned longitudinal bike physics (gravity, rolling resistance, posture/altitude CdA, smooth descent coast-down), native 24-speed zero-shifting virtual gearing, structured training (`.zwo`/`.mrc`, FTP Test, NP/IF/TSS analytics), and real-time biomechanics (Pro Rider Archetypes, parameterized bike-fit, Bio-Scan muscle heatmap).
+4. **"Watch & Train" + Curated Real-World Immersion:** Pair handcrafted curated real-GPS 3D routes with effortless user-supplied YouTube workouts/POV videos, local `MP4`/`MOV` playback, and custom `.GPX` elevation-profile sync in one unified cockpit.
+5. **Zero Lock-In & Honest Local Ownership:** Work cleanly with any standard FTMS smart trainer (no proprietary shifting hardware or third-party helper apps) and guarantee clean `.FIT`/`.TCX` exports and JSON backups so riders always own their data.
+
 ### Explicit Non-Goals
 - MMO multiplayer servers, live peloton chat, or global mass-start racing infrastructure.
-- Massive open-world fantasy maps (keep scenic 3D routes crisp, compact, and focused).
+- Massive open-world fantasy maps or multi-gigabyte native installers (keep scenic 3D routes crisp, compact, and fast-loading).
+- User-uploaded custom `.glb` rider/bike imports (keep Garage 100% first-party curated content).
 
 ---
 
@@ -53,6 +61,7 @@ flowchart LR
 | **Phase 1** | Core Trust, Physics Fixes, Metric/Imperial & Domain Architecture | Done (Phase 1A + Phase 1B Strava Integration) |
 | **Phase 2** | Enhanced Biomechanics & Realistic Avatars *(Highlight #2)* | In Progress (Pro study, `RiderPose` & `RiderStyleProfile` complete) |
 | **Phase 3** | "Watch & Train" YouTube Workouts & Analytics *(Highlight #1)* | Not Started |
+| **Phase 4** | VeloTorq Rebrand, Personal Segments / PB Sync & Stripe Entitlements | Not Started |
 
 ---
 
@@ -188,6 +197,37 @@ flowchart LR
 
 ### Highlight #1 + #2 Combined Mode
 - [ ] Add an optional **75/25 Split-View / floating PiP mode** pairing YouTube playback alongside the live 3D Biomechanics Avatar + Bio-Scan Muscle Heatmap + slim interval bar.
+
+---
+
+## Phase 4 — VeloTorq Rebrand, Personal Segments / PB Sync & Stripe Entitlements
+
+*Goal: Ship production domain/brand polish, rich local+cloud personal PB tracking, and lightweight Stripe + Cloudflare D1 Pro gating without password/auth bloat.*
+
+### Rebrand, Domain & Compliance
+- [ ] Rebrand app title, copy, PWA manifest, icons, and Strava Worker service metadata to **VeloTorq** (`velotorq.com`).
+- [ ] Attach `velotorq.com` custom domain in `wrangler.jsonc` and update `ALLOWED_ORIGINS` + Strava OAuth callback URL.
+- [ ] Add **Privacy Policy** (30-day Strava data deletion clause), **Terms of Service**, and **Pause/Refund Policy** pages/modals.
+- [ ] Align Strava UI with Strava brand guidelines (official **"Connect with Strava"** button, **"View on Strava"** activity links, and editable ride description attribution).
+- [ ] Remove user custom `.GLB` rider/bike upload UI from `src/components/Modals/GarageModal.tsx` (curated first-party Garage content only).
+
+### Curated Content & Personal Segments / PB History
+- [ ] Expand curated real-GPS route library (`src/data/realRoadData.ts`, `src/data/presets.ts`) and support regular route additions.
+- [ ] Clarify in `src/components/Modals/RouteVideoModal.tsx` that imported custom `.GPX` files drive elevation/grade physics only.
+- [ ] Upgrade `src/core/storage/rideDb.ts` (`DB_VERSION = 2`) with a `segmentEfforts` store (`elapsedSec`, `avgWatts`, `avgWkg`, `avgHrBpm`, `avgCadenceRpm`, compact `ghostSplits` on PR rows), JSON backup/import inclusion, and one-time migration from legacy `velovista.bests.v1`.
+- [ ] Add static **Gold / Silver / Bronze W/kg benchmark tiers** per curated segment and a clean post-ride Segment summary teaser for Free users (zero mid-ride popups on Free).
+
+### Stripe Billing, Cloudflare D1 & Feature Gating
+- [ ] Provision **Cloudflare D1** (`velotorq-billing`) with `entitlements`, `webhook_events`, and `segment_efforts` tables and bind it in `wrangler.jsonc` (`run_worker_first: ["/health", "/strava/*", "/billing/*", "/sync/*"]`).
+- [ ] Implement Worker routes in `workers/strava-oauth/src/index.js` (rename to `workers/api/`):
+  - `POST /billing/checkout` (Stripe Checkout for Monthly subscription & one-time Founding Pass)
+  - `POST /billing/webhook` (`Stripe-Signature` verification, `event.id` idempotency, keep Pro active through `current_period_end` on pause/cancel)
+  - `POST /billing/activate` (D1 lookup with direct Stripe `GET /v1/checkout/sessions/{id}` fallback to eliminate redirect race conditions; returns signed HMAC-SHA256 Pro token)
+  - `POST /billing/recover` & `POST /billing/verify-code` (6-digit email recovery via Resend for multi-device / cleared-cookie restore)
+  - `POST /billing/portal` (1-click Stripe Billing Portal session for Pause / Resume / Cancel / Update Card)
+  - `POST /sync/efforts` & `GET /sync/efforts?since=<iso>` (Pro cross-device PB history sync authenticated via signed Pro token)
+- [ ] Add centralized `src/config/entitlements.ts` and `src/hooks/useEntitlement.ts` (14-day no-card trial → Free fallback, 7–14d offline token cache, automatic `?session_id=` activation).
+- [ ] Build `src/components/Modals/UpgradeModal.tsx` and wire non-intrusive `PRO` badges & Membership/Pause controls across `RouteVideoModal`, `WorkoutModal`, `GarageModal`, and `SettingsSummaryModal`.
 
 ---
 

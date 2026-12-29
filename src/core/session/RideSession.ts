@@ -18,7 +18,11 @@ import {
   inferRiderPosture,
   stepBikePhysics,
 } from '../../services/physicsEngine';
-import { resolveRouteDistance, sampleRouteAtDistance } from '../../services/routeEngine';
+import {
+  isClosedRouteLoop,
+  resolveRouteDistance,
+  sampleRouteAtDistance,
+} from '../../services/routeEngine';
 import { computeTargetPlaybackRate } from '../../services/videoSync';
 import { smoothGradePct } from '../../services/virtualDrivetrain';
 import { computeWorkoutTargetWatts, getWorkoutStepAt } from '../../services/workoutEngine';
@@ -28,6 +32,8 @@ export type RideLifecycleState = 'idle' | 'active' | 'paused' | 'finished';
 export interface RideHudSnapshot {
   elapsedSec: number;
   distanceM: number;
+  routeDistanceM: number;
+  uTurnCount: number;
   elevationM: number;
   gradePct: number;
   smoothedGradePct: number;
@@ -48,6 +54,9 @@ export interface PhysicsAccumulator {
   speedMps: number;
   ghostSpeedMps: number;
   distanceM: number;
+  routeDistanceM: number;
+  uTurnCount: number;
+  closedLoopReversed: boolean;
   ghostDistanceM: number;
   elapsedSec: number;
   workoutElapsedSec: number;
@@ -132,6 +141,9 @@ export function createInitialPhysics(route: RouteDefinition): PhysicsAccumulator
     speedMps: 0,
     ghostSpeedMps: 0,
     distanceM: 0,
+    routeDistanceM: 0,
+    uTurnCount: 0,
+    closedLoopReversed: false,
     ghostDistanceM: 12,
     elapsedSec: 0,
     workoutElapsedSec: 0,
@@ -306,10 +318,53 @@ export class RideSession {
     return lap;
   }
 
+  private sampleAtCursor(route: RouteDefinition) {
+    const p = this.phys;
+    const here = sampleRouteAtDistance(route, p.routeDistanceM);
+    if (p.closedLoopReversed && isClosedRouteLoop(route)) {
+      return { ...here, gradePct: -here.gradePct, reversing: true };
+    }
+    return here;
+  }
+
+  triggerUTurn(route: RouteDefinition): { hud: RideHudSnapshot; events: RideSessionEvent[] } {
+    const p = this.phys;
+    const L = Math.max(1, route.distanceM);
+    const isOpen = !isClosedRouteLoop(route);
+    if (isOpen) {
+      const cur = Math.max(0, p.routeDistanceM);
+      const k = Math.floor(cur / L);
+      const rem = cur - k * L;
+      const safeRem = Math.max(0.5, Math.min(L - 0.5, rem));
+      p.routeDistanceM = (k + 2) * L - safeRem;
+    } else {
+      p.closedLoopReversed = !p.closedLoopReversed;
+    }
+    p.uTurnCount += 1;
+    p.activeSegId = null;
+    p.activeSegStartSec = 0;
+    p.smoothedGradePct = -p.smoothedGradePct;
+
+    const resolved = resolveRouteDistance(route, p.routeDistanceM);
+    const reversing = resolved.isClosedLoop ? p.closedLoopReversed : resolved.reversing;
+    return {
+      hud: this.buildHudSnapshot(route),
+      events: [
+        {
+          type: 'notify',
+          title: 'U-Turn!',
+          subtitle: reversing ? 'Heading back toward Start' : 'Heading toward Finish',
+          toastType: 'info',
+        },
+      ],
+    };
+  }
+
   buildHudSnapshot(route: RouteDefinition, playbackRateOverride?: number): RideHudSnapshot {
     const p = this.phys;
-    const here = sampleRouteAtDistance(route, p.distanceM);
-    const resolved = resolveRouteDistance(route, p.distanceM);
+    const here = this.sampleAtCursor(route);
+    const resolved = resolveRouteDistance(route, p.routeDistanceM);
+    const reversing = resolved.isClosedLoop ? p.closedLoopReversed : resolved.reversing;
     const inSeg =
       p.activeSegId !== null
         ? (route.segments.find((s) => s.id === p.activeSegId) ?? null)
@@ -319,6 +374,8 @@ export class RideSession {
     return {
       elapsedSec: p.elapsedSec,
       distanceM: p.distanceM,
+      routeDistanceM: p.routeDistanceM,
+      uTurnCount: p.uTurnCount,
       elevationM: here.elevationM,
       gradePct: here.gradePct,
       smoothedGradePct: p.smoothedGradePct,
@@ -332,7 +389,7 @@ export class RideSession {
       rideXp: p.rideXp,
       activeSegment: inSeg,
       activeSegmentRemainingM: inSeg
-        ? resolved.reversing
+        ? reversing
           ? Math.max(0, effDist - inSeg.startM)
           : Math.max(0, inSeg.endM - effDist)
         : 0,
@@ -517,14 +574,19 @@ export class RideSession {
       this.lastWorkoutBlockIdx = null;
     }
 
-    const here = sampleRouteAtDistance(input.route, p.distanceM);
+    const here = this.sampleAtCursor(input.route);
     p.smoothedGradePct = smoothGradePct(p.smoothedGradePct, here.gradePct, dt);
 
-    const riderResolved = resolveRouteDistance(input.route, p.distanceM);
+    const riderResolved = resolveRouteDistance(input.route, p.routeDistanceM);
+    const riderReversing = riderResolved.isClosedLoop
+      ? p.closedLoopReversed
+      : riderResolved.reversing;
     const ghostResolved = resolveRouteDistance(input.route, p.ghostDistanceM);
     const sameDirection =
-      riderResolved.isClosedLoop || riderResolved.reversing === ghostResolved.reversing;
-    const ghostGapM = computeGhostGapMeters(input.route, p.distanceM, p.ghostDistanceM);
+      riderResolved.isClosedLoop
+        ? !p.closedLoopReversed
+        : riderReversing === ghostResolved.reversing;
+    const ghostGapM = computeGhostGapMeters(input.route, p.routeDistanceM, p.ghostDistanceM);
     const isDrafting =
       input.ghostEnabled && sameDirection && ghostGapM > 1.5 && ghostGapM < 9 && p.speedMps > 3;
 
@@ -554,7 +616,9 @@ export class RideSession {
       dt,
     );
     p.speedMps = nextRider.speedMps;
-    p.distanceM += p.speedMps * dt;
+    const ds = p.speedMps * dt;
+    p.distanceM += ds;
+    p.routeDistanceM += riderResolved.isClosedLoop && p.closedLoopReversed ? -ds : ds;
     p.elapsedSec += dt;
 
     const ghostHere = sampleRouteAtDistance(input.route, p.ghostDistanceM);
@@ -621,7 +685,8 @@ export class RideSession {
     p.rideXp += (livePowerW * 0.015 + (isDrafting ? 0.5 : 0)) * p.flowMultiplier * dt;
 
     // Active Sprint / KOM Segment tracking (out-and-back aware)
-    const newResolved = resolveRouteDistance(input.route, p.distanceM);
+    const newResolved = resolveRouteDistance(input.route, p.routeDistanceM);
+    const newReversing = newResolved.isClosedLoop ? p.closedLoopReversed : newResolved.reversing;
     if (!newResolved.isClosedLoop && newResolved.lapNumber > riderResolved.lapNumber) {
       events.push({
         type: 'notify',
@@ -637,7 +702,7 @@ export class RideSession {
     if (inSeg && p.activeSegId !== inSeg.id) {
       p.activeSegId = inSeg.id;
       p.activeSegStartSec = p.elapsedSec;
-      p.activeSegReversing = newResolved.reversing;
+      p.activeSegReversing = newReversing;
     } else if (!inSeg && p.activeSegId !== null) {
       const finished = input.route.segments.find((s) => s.id === p.activeSegId);
       const exitedPastEnd =
@@ -706,6 +771,8 @@ export class RideSession {
     return {
       elapsedSec: p.elapsedSec,
       distanceM: p.distanceM,
+      routeDistanceM: p.routeDistanceM,
+      uTurnCount: p.uTurnCount,
       elevationM: here.elevationM,
       gradePct: here.gradePct,
       smoothedGradePct: p.smoothedGradePct,
@@ -719,7 +786,7 @@ export class RideSession {
       rideXp: p.rideXp,
       activeSegment: inSeg,
       activeSegmentRemainingM: inSeg
-        ? newResolved.reversing
+        ? newReversing
           ? Math.max(0, newEffective - inSeg.startM)
           : Math.max(0, inSeg.endM - newEffective)
         : 0,
@@ -792,6 +859,9 @@ export class RideSession {
     const startEle = route.points[0]?.elevationM ?? 0;
     const startGrade = route.points[0]?.gradePct ?? 0;
     this.phys.distanceM = 0;
+    this.phys.routeDistanceM = 0;
+    this.phys.uTurnCount = 0;
+    this.phys.closedLoopReversed = false;
     this.phys.ghostDistanceM = 12;
     this.phys.lastEleM = startEle;
     this.phys.smoothedGradePct = startGrade;
@@ -819,6 +889,9 @@ export class RideSession {
     this.phys = {
       ...createInitialPhysics(route),
       ...safePhys,
+      routeDistanceM: safePhys.routeDistanceM ?? safePhys.distanceM ?? 0,
+      uTurnCount: safePhys.uTurnCount ?? 0,
+      closedLoopReversed: safePhys.closedLoopReversed ?? false,
       samples: Array.isArray(safePhys.samples) ? [...safePhys.samples] : [],
     };
     this.pauses = Array.isArray(checkpoint.pauses) ? [...checkpoint.pauses] : [];

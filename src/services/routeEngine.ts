@@ -304,6 +304,7 @@ export interface RouteCurveProfile {
   hasGps: boolean;
   stepM: number;
   offsetsX: Float32Array;
+  curvatures: Float32Array;
 }
 
 /**
@@ -331,6 +332,7 @@ export function buildRouteCurveProfile(
       hasGps: false,
       stepM,
       offsetsX: new Float32Array(0),
+      curvatures: new Float32Array(0),
     };
   }
 
@@ -382,6 +384,7 @@ export function buildRouteCurveProfile(
 
   // 5-point weighted smoothing kernel to remove GPS vertex kinks while keeping real bends
   const offsetsX = new Float32Array(sampleCount);
+  const smoothedGpsK = new Float32Array(sampleCount);
   const headingDecay = Math.exp(-stepM / 95);
   const xDecay = Math.exp(-stepM / 140);
   let heading = 0;
@@ -396,10 +399,40 @@ export function buildRouteCurveProfile(
       0.1 * rawKappa[Math.min(sampleCount - 1, i + 2)];
 
     const clampedK = clamp(k, -0.045, 0.045);
+    smoothedGpsK[i] = clampedK;
     heading = (heading + clampedK * stepM) * headingDecay;
     const clampedH = clamp(heading, -0.72, 0.72);
     x = (x + Math.sin(clampedH) * stepM) * xDecay;
     offsetsX[i] = clamp(x, -28, 28);
+  }
+
+  // Derive smoothed curvature locked to the visible 3D curve (aligned with GPS curvature)
+  const combinedK = new Float32Array(sampleCount);
+  const invStepSq = 1 / (stepM * stepM);
+  for (let i = 0; i < sampleCount; i++) {
+    const iPrev = isClosedLoop ? (i - 1 + sampleCount) % sampleCount : Math.max(0, i - 1);
+    const iNext = isClosedLoop ? (i + 1) % sampleCount : Math.min(sampleCount - 1, i + 1);
+    const d2x =
+      iPrev !== i && iNext !== i
+        ? (offsetsX[iNext] - 2 * offsetsX[i] + offsetsX[iPrev]) * invStepSq
+        : 0;
+    const gpsK = smoothedGpsK[i];
+    const alignedGpsK = d2x * gpsK > 0 ? gpsK : 0;
+    combinedK[i] = clamp(d2x * 0.72 + alignedGpsK * 0.28, -0.045, 0.045);
+  }
+
+  const curvatures = new Float32Array(sampleCount);
+  for (let i = 0; i < sampleCount; i++) {
+    const at = (idx: number) =>
+      isClosedLoop
+        ? combinedK[(idx + sampleCount) % sampleCount]
+        : combinedK[clamp(idx, 0, sampleCount - 1)];
+    curvatures[i] =
+      0.1 * at(i - 2) +
+      0.2 * at(i - 1) +
+      0.4 * at(i) +
+      0.2 * at(i + 1) +
+      0.1 * at(i + 2);
   }
 
   return {
@@ -408,7 +441,79 @@ export function buildRouteCurveProfile(
     hasGps: true,
     stepM,
     offsetsX,
+    curvatures,
   };
+}
+
+/**
+ * Samples signed visual road curvature `kappa` (rad/m; positive bends toward `+X`,
+ * negative bends toward `-X`) at `canonicalDistM`. Smoothly tapers to 0 beyond
+ * open-route endpoints so straightaways past Start/Finish arches level out cleanly.
+ */
+export function sampleRouteCurvature(
+  profile: RouteCurveProfile,
+  canonicalDistM: number,
+  theme: ScenicTheme,
+): number {
+  if (!profile.hasGps || profile.curvatures.length < 2 || profile.totalDistanceM <= 0) {
+    const h = 10;
+    const xm = roadCurveX(canonicalDistM - h, theme);
+    const x0 = roadCurveX(canonicalDistM, theme);
+    const xp = roadCurveX(canonicalDistM + h, theme);
+    return clamp((xp - 2 * x0 + xm) / (h * h), -0.045, 0.045);
+  }
+
+  const arr = profile.curvatures;
+  const maxIdx = arr.length - 1;
+  const totalD = profile.totalDistanceM;
+
+  if (profile.isClosedLoop) {
+    const wrapped = ((canonicalDistM % totalD) + totalD) % totalD;
+    const f = wrapped / profile.stepM;
+    const i0 = Math.min(maxIdx, Math.floor(f));
+    const i1 = (i0 + 1) % arr.length;
+    const t = f - Math.floor(f);
+    return arr[i0] + (arr[i1] - arr[i0]) * t;
+  }
+
+  if (canonicalDistM < 0) {
+    return arr[0] * Math.exp(-Math.abs(canonicalDistM) / 35);
+  }
+  if (canonicalDistM > totalD) {
+    return arr[maxIdx] * Math.exp(-Math.abs(canonicalDistM - totalD) / 35);
+  }
+
+  const f = canonicalDistM / profile.stepM;
+  const i0 = Math.min(maxIdx - 1, Math.max(0, Math.floor(f)));
+  const t = clamp(f - i0, 0, 1);
+  return arr[i0] + (arr[i0 + 1] - arr[i0]) * t;
+}
+
+/**
+ * Computes road superelevation bank angle in radians (`[-0.13, +0.13]` ≈ `±7.5°`),
+ * sharing sign with `signedKappa` so the inside edge drops and the surface normal
+ * tilts toward the center of the corner.
+ */
+export function computeRoadBankAngleRad(signedKappa: number): number {
+  return clamp(signedKappa * 5.2, -0.13, 0.13);
+}
+
+/**
+ * Computes physics-based rider corner lean angle (`leanGroup.rotation.z`, clamped
+ * to `±0.44` rad ≈ `±25°`). Negative `leanRad` tilts `+Y` toward `+X` (screen left)
+ * when `signedKappa > 0`, matching `riderPose.ts` head look-in and level-horizon logic.
+ */
+export function computeCornerLeanRad(
+  signedKappa: number,
+  speedMps: number,
+  bankRad?: number,
+): number {
+  const b = bankRad ?? computeRoadBankAngleRad(signedKappa);
+  if (Math.abs(signedKappa) < 1e-6 && Math.abs(b) < 1e-6) return 0;
+  const v = Math.max(0, speedMps);
+  const centripetal = Math.atan((v * v * Math.abs(signedKappa) * 1.35) / 9.81);
+  const mag = clamp(centripetal + Math.abs(b) * 0.6, 0, 0.44);
+  return -Math.sign(signedKappa || b) * mag;
 }
 
 /**

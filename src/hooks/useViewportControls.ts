@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { CameraViewMode, GhostVisualStyle } from '../types/ride';
-import type { RideToast, RouteOverlayMode } from '../types/ui';
-
-interface BeforeInstallPromptEvent {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
-}
+import type {
+  BikeComputerPage,
+  RideToast,
+  RouteOverlayMode,
+  RouteScaleMode,
+} from '../types/ui';
 
 interface UseViewportControlsOptions {
   keepAwake?: boolean;
   onNotify?: (title: string, subtitle: string, type?: RideToast['type']) => void;
 }
 
+const BIKE_COMPUTER_PAGES: BikeComputerPage[] = ['data', 'map', 'pacer'];
 const CAMERA_ORDER: CameraViewMode[] = ['chase', 'pov', 'side', 'drone'];
 const CAMERA_LABELS: Record<CameraViewMode, string> = {
   chase: '3rd-Person Chase Cam',
@@ -25,11 +26,12 @@ export function useViewportControls(options: UseViewportControlsOptions = {}) {
 
   const [cinemaHud, setCinemaHud] = useState<boolean>(false);
   const [routeOverlayMode, setRouteOverlayMode] = useState<RouteOverlayMode>('mini');
+  const [routeScaleMode, setRouteScaleMode] = useState<RouteScaleMode>('full');
+  const [bikeComputerPage, setBikeComputerPage] = useState<BikeComputerPage>('data');
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [cameraMode, setCameraMode] = useState<CameraViewMode>('chase');
   const [ghostStyle, setGhostStyle] = useState<GhostVisualStyle>('holoreplay');
-  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
   // Screen Wake Lock during active rides so laptops/tablets stay awake
   useEffect(() => {
@@ -67,15 +69,6 @@ export function useViewportControls(options: UseViewportControlsOptions = {}) {
       }
     };
   }, [keepAwake]);
-
-  useEffect(() => {
-    const onBeforeInstall = (e: Event) => {
-      e.preventDefault();
-      setInstallPrompt(e as unknown as BeforeInstallPromptEvent);
-    };
-    window.addEventListener('beforeinstallprompt', onBeforeInstall);
-    return () => window.removeEventListener('beforeinstallprompt', onBeforeInstall);
-  }, []);
 
   useEffect(() => {
     const syncFs = () => {
@@ -124,23 +117,36 @@ export function useViewportControls(options: UseViewportControlsOptions = {}) {
   }, []);
 
   const toggleRouteOverlayButton = useCallback(() => {
-    setRouteOverlayMode((m) => (m === 'hidden' ? 'mini' : m === 'expanded' ? 'mini' : 'hidden'));
+    setRouteOverlayMode((m) => (m === 'expanded' ? 'mini' : 'expanded'));
   }, []);
 
-  const promptInstall = useCallback(() => {
-    if (!installPrompt) return;
-    void installPrompt.prompt().then(() =>
-      installPrompt.userChoice.then((choice) => {
-        if (choice.outcome === 'accepted') setInstallPrompt(null);
-      }),
+  const nextBikeComputerPage = useCallback(() => {
+    setBikeComputerPage(
+      (prev) => BIKE_COMPUTER_PAGES[(BIKE_COMPUTER_PAGES.indexOf(prev) + 1) % BIKE_COMPUTER_PAGES.length],
     );
-  }, [installPrompt]);
+  }, []);
+
+  const prevBikeComputerPage = useCallback(() => {
+    setBikeComputerPage(
+      (prev) =>
+        BIKE_COMPUTER_PAGES[
+          (BIKE_COMPUTER_PAGES.indexOf(prev) - 1 + BIKE_COMPUTER_PAGES.length) %
+            BIKE_COMPUTER_PAGES.length
+        ],
+    );
+  }, []);
 
   return {
     cinemaHud,
     setCinemaHud,
     routeOverlayMode,
     setRouteOverlayMode,
+    routeScaleMode,
+    setRouteScaleMode,
+    bikeComputerPage,
+    setBikeComputerPage,
+    nextBikeComputerPage,
+    prevBikeComputerPage,
     isMuted,
     setIsMuted,
     isFullscreen,
@@ -148,11 +154,9 @@ export function useViewportControls(options: UseViewportControlsOptions = {}) {
     setCameraMode,
     ghostStyle,
     setGhostStyle,
-    installPrompt,
     toggleFullscreen,
     cycleCamera,
     cycleRouteOverlay,
     toggleRouteOverlayButton,
-    promptInstall,
   };
 }

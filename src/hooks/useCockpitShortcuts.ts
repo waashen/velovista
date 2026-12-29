@@ -11,12 +11,15 @@ export interface CockpitShortcutHandlers {
   onSelectZone: (ftpFactor: number) => void;
   onStartOrTogglePause: () => void;
   onTriggerSprintBoost: () => void;
+  onTriggerUTurn: () => void;
   onToggleCinemaHud: () => void;
   onToggleFullscreen: () => void;
   onToggleMute: () => void;
   onCycleCamera: () => void;
   onToggleGarage: () => void;
   onToggleShortcuts: () => void;
+  onPrevComputerPage?: () => void;
+  onNextComputerPage?: () => void;
   onEscape: () => void;
 }
 
@@ -44,6 +47,12 @@ export function useCockpitShortcuts(handlers: CockpitShortcutHandlers) {
         e.preventDefault();
         if (h.controlMode === 'SIM') h.onShiftGear(-1);
         else h.onAdjustErg(e.shiftKey ? -25 : -5);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        h.onPrevComputerPage?.();
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        h.onNextComputerPage?.();
       } else if (['1', '2', '3', '4', '5'].includes(e.key)) {
         const preset = ZONE_PRESETS[Number(e.key) - 1];
         if (preset) h.onSelectZone(preset.ftpFactor);
@@ -53,6 +62,9 @@ export function useCockpitShortcuts(handlers: CockpitShortcutHandlers) {
       } else if (key === 'b' && h.simModeActive) {
         e.preventDefault();
         h.onTriggerSprintBoost();
+      } else if (key === 't') {
+        e.preventDefault();
+        h.onTriggerUTurn();
       } else if (key === 'h') {
         e.preventDefault();
         h.onToggleCinemaHud();

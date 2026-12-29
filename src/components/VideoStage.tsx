@@ -50,6 +50,7 @@ interface VideoStageProps {
   source: VideoSourceConfig;
   route: RouteDefinition;
   distanceM: number;
+  uTurnCount?: number;
   speedKmh: number;
   powerW: number;
   cadenceRpm: number;
@@ -81,6 +82,7 @@ export function VideoStage({
   source,
   route,
   distanceM,
+  uTurnCount,
   speedKmh,
   powerW,
   cadenceRpm,
@@ -383,6 +385,7 @@ export function VideoStage({
             route={route}
             theme={source.theme}
             distanceM={distanceM}
+            uTurnCount={uTurnCount}
             speedKmh={speedKmh}
             powerW={powerW}
             cadenceRpm={cadenceRpm}

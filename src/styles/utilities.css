@@ -11,16 +11,25 @@
 
 /* Responsive adjustments */
 @media (max-width: 1100px) {
-  .bottom-cockpit {
-    grid-template-columns: minmax(310px, 1.2fr) minmax(260px, 1fr) auto;
+  .hud-left-rail {
+    width: 228px;
   }
 
-  .metric-num {
-    font-size: 36px;
+  .bike-computer {
+    width: 316px;
+    height: 312px;
   }
 
-  .sec-metric-num {
-    font-size: 24px;
+  .bc-hero-num {
+    font-size: 44px;
+  }
+
+  .bc-sec-num {
+    font-size: 26px;
+  }
+
+  .bc-meta-row {
+    font-size: 16px;
   }
 
   .route-grid,
@@ -30,13 +39,25 @@
 }
 
 @media (max-width: 860px) {
-  .bottom-cockpit {
-    grid-template-columns: 1fr;
+  .hud-left-rail {
+    width: calc(48% - 14px);
+    min-width: 190px;
   }
 
-  .hud-card-left,
-  .hud-card-right,
-  .route-map-card {
+  .bike-computer {
+    width: calc(52% - 14px);
+    height: 292px;
+  }
+
+  .bc-hero-num {
+    font-size: 36px;
+  }
+
+  .bc-sec-num {
+    font-size: 22px;
+  }
+
+  .welcome-hero {
     display: none;
   }
 
@@ -59,5 +80,37 @@
   .garage-items-list {
     min-height: 140px;
     max-height: 240px;
+  }
+
+  .settings-shell {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: min(680px, 90vh);
+  }
+
+  .settings-sidebar {
+    border-right: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .settings-nav {
+    flex-direction: row;
+    overflow-x: auto;
+    gap: 6px;
+  }
+
+  .settings-nav-group {
+    flex-direction: row;
+    gap: 4px;
+  }
+
+  .settings-nav-heading {
+    display: none;
+  }
+
+  .history-totals-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

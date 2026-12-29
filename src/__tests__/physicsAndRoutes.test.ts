@@ -28,11 +28,14 @@ import {
 import { computeTargetPlaybackRate, extractYouTubeVideoId } from '../services/videoSync';
 import {
   buildRouteCurveProfile,
+  computeCornerLeanRad,
+  computeRoadBankAngleRad,
   isClosedRouteLoop,
   parseGpxToRoute,
   resolveRouteDistance,
   sampleCanonicalElevation,
   sampleRouteAtDistance,
+  sampleRouteCurvature,
   sampleRouteCurveX,
 } from '../services/routeEngine';
 import { computeWorkoutTargetWatts, getWorkoutStepAt } from '../services/workoutEngine';
@@ -156,6 +159,27 @@ describe('Routes, GPX parser & YouTube URL extraction', () => {
     expect(sampleRouteCurveX(leftProfile, 300, 'alpine')).toBeGreaterThan(0);
     expect(sampleRouteCurveX(rightProfile, 300, 'alpine')).toBeLessThan(0);
 
+    // Curvature, superelevation bank angle, and speed-dependent inward corner lean at the turn apex (d = 200 m)
+    const leftK = sampleRouteCurvature(leftProfile, 200, 'alpine');
+    const rightK = sampleRouteCurvature(rightProfile, 200, 'alpine');
+    expect(leftK).toBeGreaterThan(0);
+    expect(rightK).toBeLessThan(0);
+    expect(computeRoadBankAngleRad(leftK)).toBeGreaterThan(0);
+    expect(computeRoadBankAngleRad(rightK)).toBeLessThan(0);
+    expect(computeCornerLeanRad(leftK, 10)).toBeLessThan(0);
+    expect(computeCornerLeanRad(rightK, 10)).toBeGreaterThan(0);
+
+    // Straightaway => zero curvature, zero bank, zero lean
+    expect(computeRoadBankAngleRad(0)).toBe(0);
+    expect(computeCornerLeanRad(0, 12)).toBe(0);
+
+    // Speed scaling and hard safety clamps
+    expect(Math.abs(computeCornerLeanRad(0.015, 14))).toBeGreaterThan(
+      Math.abs(computeCornerLeanRad(0.015, 5)),
+    );
+    expect(Math.abs(computeCornerLeanRad(0.08, 25))).toBeLessThanOrEqual(0.44);
+    expect(Math.abs(computeRoadBankAngleRad(0.08))).toBeLessThanOrEqual(0.13);
+
     for (const route of BUILT_IN_ROUTES) {
       const profile = buildRouteCurveProfile(route, route.theme);
       expect(profile.hasGps).toBe(true);
@@ -164,6 +188,9 @@ describe('Routes, GPX parser & YouTube URL extraction', () => {
         const x = sampleRouteCurveX(profile, d, route.theme);
         expect(Number.isFinite(x)).toBe(true);
         expect(Math.abs(x)).toBeLessThanOrEqual(32);
+        const k = sampleRouteCurvature(profile, d, route.theme);
+        expect(Number.isFinite(k)).toBe(true);
+        expect(Math.abs(computeRoadBankAngleRad(k))).toBeLessThanOrEqual(0.13);
         const ele = sampleCanonicalElevation(route, d);
         expect(Number.isFinite(ele)).toBe(true);
       }

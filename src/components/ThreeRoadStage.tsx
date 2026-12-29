@@ -15,10 +15,13 @@ import { clamp } from '../utils/math';
 import { computeWheelAngularVelocityRadPerSec } from '../services/physicsEngine';
 import {
   buildRouteCurveProfile,
+  computeCornerLeanRad,
+  computeRoadBankAngleRad,
   isClosedRouteLoop,
   resolveRouteDistance,
   sampleCanonicalElevation,
   sampleRouteAtDistance,
+  sampleRouteCurvature,
   sampleRouteCurveX,
 } from '../services/routeEngine';
 import {
@@ -81,6 +84,7 @@ interface ThreeRoadStageProps {
   route: RouteDefinition;
   theme: ScenicTheme;
   distanceM: number;
+  uTurnCount?: number;
   speedKmh: number;
   powerW: number;
   cadenceRpm: number;
@@ -835,6 +839,7 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
     let ghostCrank = 0;
     let playerWheel = 0;
     let ghostWheel = 0;
+    let smoothPlayerLean = 0;
 
     // Out-and-back visual leg & 180° U-turn animation state
     const UTURN_DURATION_SEC = 2.4;
@@ -843,6 +848,9 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
     let uTurnRemainingSec = 0;
     let uTurnFlipped = false;
     let pendingTargetLeg = visualLeg;
+    let lastUTurnCount = propsRef.current.uTurnCount ?? 0;
+    let uTurnHoldLegDistM: number | null = null;
+    let closedLoopVisualRev = false;
 
     const cameraState = createCameraRigState();
     const vAhead = new THREE.Vector3();
@@ -879,15 +887,18 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
       laneOffsetX: number,
       getSignedRoadX: (ld: number) => number,
       getRoadY: (ld: number) => number,
+      getRoadBankRad: (ld: number) => number,
     ) => {
       const rx = getSignedRoadX(legWorldDist) - baseRoadX;
       const ry = getRoadY(legWorldDist) - baseRoadY;
-      obj.position.set(rx + laneOffsetX, ry, relDist);
+      const bank = getRoadBankRad(legWorldDist);
+      obj.position.set(rx + laneOffsetX, ry - laneOffsetX * Math.sin(bank), relDist);
 
       const aheadD = legWorldDist + 2.2;
+      const bankAhead = getRoadBankRad(aheadD);
       vAhead.set(
         getSignedRoadX(aheadD) - baseRoadX + laneOffsetX,
-        getRoadY(aheadD) - baseRoadY,
+        getRoadY(aheadD) - baseRoadY - laneOffsetX * Math.sin(bankAhead),
         relDist + 2.2,
       );
       obj.lookAt(vAhead);
@@ -910,16 +921,39 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
       floraWindUniform.value = elapsed;
       maybeSwapPlayerRig(p.customModelUrl, p.loadout);
 
+      // Detect manual U-Turn button trigger anywhere along the route
+      const nextUTurnCount = p.uTurnCount ?? 0;
+      if (nextUTurnCount !== lastUTurnCount) {
+        lastUTurnCount = nextUTurnCount;
+        uTurnHoldLegDistM = isOpenRoute
+          ? smoothDistM - visualLeg * routeLen
+          : closedLoopVisualRev
+            ? -smoothDistM
+            : smoothDistM;
+        pendingTargetLeg = isOpenRoute
+          ? Math.floor(Math.max(0, p.distanceM) / routeLen)
+          : visualLeg;
+        uTurnRemainingSec = UTURN_DURATION_SEC;
+        uTurnFlipped = false;
+      }
+
       // Dead-reckoning smoothing between 10Hz telemetry ticks
-      if (Math.abs(p.distanceM - smoothDistM) > 25) {
+      if (uTurnRemainingSec > 0) {
+        // Hold visual leg steady until midpoint flip during U-turn animation
+      } else if (Math.abs(p.distanceM - smoothDistM) > 25) {
         smoothDistM = p.distanceM;
         visualLeg = isOpenRoute ? Math.floor(Math.max(0, smoothDistM) / routeLen) : 0;
         uTurnRemainingSec = 0;
         uTurnFlipped = false;
+        uTurnHoldLegDistM = null;
         pendingTargetLeg = visualLeg;
+        smoothPlayerLean = 0;
         invalidateAllRibbonSlots();
       } else {
-        if (!p.isPaused) smoothDistM += (p.speedKmh / 3.6) * dt;
+        if (!p.isPaused) {
+          const ds = (p.speedKmh / 3.6) * dt;
+          smoothDistM += !isOpenRoute && closedLoopVisualRev ? -ds : ds;
+        }
         smoothDistM += (p.distanceM - smoothDistM) * Math.min(1, dt * 8);
       }
       if (Math.abs(p.ghostDistanceM - smoothGhostDistM) > 25) smoothGhostDistM = p.ghostDistanceM;
@@ -932,6 +966,7 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
       const currentLeg = isOpenRoute ? Math.floor(Math.max(0, smoothDistM) / routeLen) : 0;
       if (isOpenRoute && currentLeg !== visualLeg && uTurnRemainingSec <= 0) {
         pendingTargetLeg = currentLeg;
+        uTurnHoldLegDistM = null;
         uTurnRemainingSec = UTURN_DURATION_SEC;
         uTurnFlipped = false;
       }
@@ -939,27 +974,45 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
       let uTurnT = 0;
       if (uTurnRemainingSec > 0) {
         uTurnActive = true;
-        if (!p.isPaused) {
+        if (!p.isPaused || uTurnHoldLegDistM !== null) {
           uTurnRemainingSec = Math.max(0, uTurnRemainingSec - dt);
         }
         uTurnT = 1 - uTurnRemainingSec / UTURN_DURATION_SEC;
         if (uTurnT >= 0.5 && !uTurnFlipped) {
           visualLeg = pendingTargetLeg;
+          if (!isOpenRoute) {
+            closedLoopVisualRev = !closedLoopVisualRev;
+          }
+          if (uTurnHoldLegDistM !== null) {
+            smoothDistM = p.distanceM;
+            uTurnHoldLegDistM = null;
+          }
           uTurnFlipped = true;
           invalidateAllRibbonSlots();
         }
       }
 
-      const visualReversing = isOpenRoute && visualLeg % 2 === 1;
+      const visualReversing = isOpenRoute ? visualLeg % 2 === 1 : closedLoopVisualRev;
       const dirSign = visualReversing ? -1 : 1;
-      const legDistM = isOpenRoute ? smoothDistM - visualLeg * routeLen : smoothDistM;
-      const toCanonS = (ld: number) => (isOpenRoute ? (visualReversing ? routeLen - ld : ld) : ld);
+      const legDistM =
+        uTurnActive && !uTurnFlipped && uTurnHoldLegDistM !== null
+          ? uTurnHoldLegDistM + Math.sin(uTurnT * Math.PI) * 1.6
+          : isOpenRoute
+            ? smoothDistM - visualLeg * routeLen
+            : visualReversing
+              ? -smoothDistM
+              : smoothDistM;
+      const toCanonS = (ld: number) =>
+        isOpenRoute ? (visualReversing ? routeLen - ld : ld) : visualReversing ? -ld : ld;
       const getSignedRoadX = (ld: number) =>
         dirSign * sampleRouteCurveX(curveProfile, toCanonS(ld), theme);
       const getRoadY = (ld: number) =>
         isOpenRoute
           ? sampleCanonicalElevation(route, toCanonS(ld))
           : sampleRouteAtDistance(route, ld).elevationM;
+      const getSignedKappa = (ld: number) =>
+        dirSign * sampleRouteCurvature(curveProfile, toCanonS(ld), theme);
+      const getRoadBankRad = (ld: number) => computeRoadBankAngleRad(getSignedKappa(ld));
       const toCanonSide = (isNegX: boolean): 'left' | 'right' =>
         visualReversing ? (isNegX ? 'right' : 'left') : isNegX ? 'left' : 'right';
       const toCanonWorldX = (worldX: number) => (visualReversing ? -worldX : worldX);
@@ -983,6 +1036,12 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
       // Update camera BEFORE slicing ribbons/flora so world window follows camera view (fixes side-camera rear cutoff)
       const uTurnArc = uTurnActive ? Math.sin(uTurnT * Math.PI) : 0;
       const playerLaneX = uTurnActive ? PLAYER_LANE_X - uTurnArc * 3.1 : PLAYER_LANE_X;
+      const playerKappa = getSignedKappa(legDistM);
+      const playerBank = computeRoadBankAngleRad(playerKappa);
+      const targetPlayerLean = uTurnActive
+        ? uTurnArc * -0.26
+        : computeCornerLeanRad(playerKappa, playerMps, playerBank);
+      smoothPlayerLean += (targetPlayerLean - smoothPlayerLean) * Math.min(1, dt * 6.5);
       updateStageCamera(camera, cameraState, {
         cameraMode: p.cameraMode,
         dt,
@@ -991,6 +1050,7 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
         backWorldY: getRoadY(legDistM - 4.6) - baseRoadY,
         aheadWorldX: getSignedRoadX(legDistM + 10) - baseRoadX,
         aheadWorldY: getRoadY(legDistM + 10) - baseRoadY,
+        bankRollRad: smoothPlayerLean,
       });
       if (uTurnActive) {
         camera.position.x += uTurnArc * 4.2;
@@ -1021,14 +1081,18 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
           const relZ = wd - roadAnchorZ;
           const rx = getSignedRoadX(wd) - roadAnchorX;
           const ry = getRoadY(wd) - roadAnchorY;
+          const bank = getRoadBankRad(wd);
+          const sinB = Math.sin(bank);
+          const cosB = Math.cos(bank);
+          const bankEdgeY = ROAD_HALF_W * sinB;
           const vTex = toCanonS(wd) / (ROAD_TILE_LENGTH_M * ROAD_PATTERN_TILES);
 
           const rIdx = i * 6;
-          roadPositions[rIdx] = rx - ROAD_HALF_W;
-          roadPositions[rIdx + 1] = ry;
+          roadPositions[rIdx] = rx - ROAD_HALF_W * cosB;
+          roadPositions[rIdx + 1] = ry + bankEdgeY;
           roadPositions[rIdx + 2] = relZ;
-          roadPositions[rIdx + 3] = rx + ROAD_HALF_W;
-          roadPositions[rIdx + 4] = ry;
+          roadPositions[rIdx + 3] = rx + ROAD_HALF_W * cosB;
+          roadPositions[rIdx + 4] = ry - bankEdgeY;
           roadPositions[rIdx + 5] = relZ;
 
           const uvIdx = i * 4;
@@ -1061,6 +1125,7 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
           const worldRoadX = getSignedRoadX(wd);
           const rx = worldRoadX - terrAnchorX;
           const ry = getRoadY(wd) - terrAnchorY;
+          const bankEdgeY = ROAD_HALF_W * Math.sin(getRoadBankRad(wd));
           const rowBase = s * vertsPerSlice;
 
           for (let sideIdx = 0; sideIdx < 2; sideIdx++) {
@@ -1078,6 +1143,8 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
               const canonWorldX = toCanonWorldX(worldX);
               const localX = isLeft ? rx - ROAD_HALF_W - lat : rx + ROAD_HALF_W + lat;
               const offY = sampleTerrainOffsetY(canonWorldX, canonS, lat, canonSide, theme);
+              const bankCarry = lat <= 0 ? 1 : Math.exp(-lat / 6.5);
+              const bankOffsetY = (isLeft ? bankEdgeY : -bankEdgeY) * bankCarry;
               const dLat = Math.max(0.25, Math.abs(lat - prevLat));
               const slope = c === 0 ? 0 : Math.abs((offY - prevOffY) / dLat);
               prevOffY = offY;
@@ -1085,7 +1152,7 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
 
               const vIdx = (colBase + c) * 3;
               terrVerts[vIdx] = localX;
-              terrVerts[vIdx + 1] = ry + offY;
+              terrVerts[vIdx + 1] = ry + offY + bankOffsetY;
               terrVerts[vIdx + 2] = relZ;
 
               const uvIdx = (colBase + c) * 2;
@@ -1338,11 +1405,13 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
               : (isShoulderBand ? 0.78 + h1 * 0.48 : 1.0 + (h1 - 0.62) * 1.45) * meadowBoost;
 
           const dYworldX = isLeft ? -dYlat : dYlat;
+          const bankEdgeYG = ROAD_HALF_W * Math.sin(getRoadBankRad(wd));
+          const bankOffsetYG = (isLeft ? bankEdgeYG : -bankEdgeYG) * Math.exp(-lat / 6.5);
           const tiltZ = Math.atan2(dYworldX, slopeEps * 2) * 0.45;
           const tiltX = -Math.atan2(dYz, slopeEps * 2) * 0.45;
           floraDummy.position.set(
             rx + (isLeft ? -(ROAD_HALF_W + lat) : ROAD_HALF_W + lat),
-            ry + offY - 0.035,
+            ry + offY + bankOffsetYG - 0.035,
             relZ,
           );
           floraDummy.rotation.set(tiltX, h2 * Math.PI * 2, tiltZ);
@@ -1437,11 +1506,13 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
               : 0.68 + h2 * 0.46;
 
           const dYworldX = isLeft ? -dYlat : dYlat;
+          const bankEdgeYA = ROAD_HALF_W * Math.sin(getRoadBankRad(wd));
+          const bankOffsetYA = (isLeft ? bankEdgeYA : -bankEdgeYA) * Math.exp(-lat / 6.5);
           const tiltZ = Math.atan2(dYworldX, slopeEps * 2) * 0.4;
           const tiltX = -Math.atan2(dYz, slopeEps * 2) * 0.4;
           floraDummy.position.set(
             rx + (isLeft ? -(ROAD_HALF_W + lat) : ROAD_HALF_W + lat),
-            ry + offY - 0.02,
+            ry + offY + bankOffsetYA - 0.02,
             relZ,
           );
           floraDummy.rotation.set(tiltX, h1 * Math.PI * 2, tiltZ);
@@ -1477,6 +1548,8 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
           const yaw = Math.atan2(dx, 3.0);
 
           const delinLat = 0.55;
+          const delinBankEdgeY = ROAD_HALF_W * Math.sin(getRoadBankRad(wd));
+          const delinBankOff = delinBankEdgeY * Math.exp(-delinLat / 6.5);
           const offDL = sampleTerrainOffsetY(
             toCanonWorldX(worldRoadX - ROAD_HALF_W - delinLat),
             canonS,
@@ -1493,11 +1566,11 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
           );
 
           const dl = delinLeftPool[poolIdx];
-          dl.position.set(rx - ROAD_HALF_W - delinLat, ry + offDL, relZ);
+          dl.position.set(rx - ROAD_HALF_W - delinLat, ry + offDL + delinBankOff, relZ);
           dl.rotation.y = yaw;
 
           const dr = delinRightPool[poolIdx];
-          dr.position.set(rx + ROAD_HALF_W + delinLat, ry + offDR, relZ);
+          dr.position.set(rx + ROAD_HALF_W + delinLat, ry + offDR - delinBankOff, relZ);
           dr.rotation.y = yaw;
         }
       }
@@ -1533,9 +1606,14 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
                   ? -1.4
                   : 1.5
                 : PLAYER_LANE_X;
-          entry.mesh.position.set(rx + laneShift, ry + 0.018, relZ);
-          entry.mesh.rotation.order = 'YXZ';
-          entry.mesh.rotation.set(-Math.PI / 2 + pitch, yaw, 0);
+          const decalBank = getRoadBankRad(wd);
+          entry.mesh.position.set(
+            rx + laneShift,
+            ry - laneShift * Math.sin(decalBank) + 0.018,
+            relZ,
+          );
+          entry.mesh.rotation.order = 'YZX';
+          entry.mesh.rotation.set(-Math.PI / 2 + pitch, yaw, -decalBank);
         }
       }
       decalGroup.position.set(
@@ -1573,16 +1651,12 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
         }
       }
 
-      // 4. Player rider update (with smooth 180° U-turn arc across the road)
-      const curveNow = (getSignedRoadX(legDistM + 3) - getSignedRoadX(legDistM - 3)) * 0.08;
+      // 4. Player rider update (with banked road seating & smooth 180° U-turn arc)
       const uTurnYaw = uTurnActive
         ? uTurnT < 0.5
           ? (uTurnT / 0.5) * (Math.PI / 2)
           : -Math.PI / 2 + ((uTurnT - 0.5) / 0.5) * (Math.PI / 2)
         : 0;
-      const playerLean = uTurnActive
-        ? uTurnArc * -0.22
-        : clamp(-curveNow * 0.55, -0.22, 0.22);
 
       playerRig.root.visible = p.cameraMode !== 'pov';
       playerContactShadow.visible = playerRig.root.visible;
@@ -1595,6 +1669,7 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
         playerLaneX,
         getSignedRoadX,
         getRoadY,
+        getRoadBankRad,
       );
       if (uTurnActive) {
         playerRig.root.rotation.y += uTurnYaw;
@@ -1604,7 +1679,12 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
         playerRig.root.position.y + 0.015,
         playerRig.root.position.z,
       );
-      playerContactShadow.rotation.y = playerRig.root.rotation.y;
+      playerContactShadow.rotation.order = 'YXZ';
+      playerContactShadow.rotation.set(
+        playerRig.root.rotation.x,
+        playerRig.root.rotation.y,
+        -playerBank,
+      );
       playerRig.update(dt, {
         crankAngle: playerCrank,
         wheelAngle: playerWheel,
@@ -1612,7 +1692,7 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
         powerW: p.powerW,
         ftpW: p.ftpWatts,
         gradePct: playerSample.gradePct,
-        leanRad: playerLean,
+        leanRad: smoothPlayerLean,
         drafting: p.isDrafting && !uTurnActive,
         elapsedTime: elapsed,
       });
@@ -1637,7 +1717,7 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
       if (ghostVisible) {
         const gLegD = legDistM + ghostDelta;
         const gSample = sampleRouteAtDistance(route, smoothDistM + ghostDelta);
-        const gCurve = (getSignedRoadX(gLegD + 3) - getSignedRoadX(gLegD - 3)) * 0.08;
+        const gKappa = getSignedKappa(gLegD);
         placeRiderOnRoad(
           ghostRig.root,
           ghostDelta,
@@ -1647,6 +1727,7 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
           ghostLaneX,
           getSignedRoadX,
           getRoadY,
+          getRoadBankRad,
         );
         if (quality.otherRiderShadows) {
           const wantShadow = ghostRig.root.position.distanceTo(camera.position) < 32;
@@ -1662,7 +1743,7 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
           powerW: p.ghostWatts,
           ftpW: p.ftpWatts,
           gradePct: gSample.gradePct,
-          leanRad: clamp(-gCurve * 0.55, -0.22, 0.22),
+          leanRad: computeCornerLeanRad(gKappa, ghostMps),
           drafting: p.isDrafting,
           elapsedTime: elapsed,
         });
@@ -1712,6 +1793,7 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
             amb.laneX,
             getSignedRoadX,
             getRoadY,
+            getRoadBankRad,
           );
           const camDist = amb.rig.root.position.distanceTo(camera.position);
           if (quality.otherRiderShadows) {
@@ -1739,7 +1821,7 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
               powerW: 170,
               ftpW: 220,
               gradePct: sampleRouteAtDistance(route, smoothDistM + dAmb).gradePct,
-              leanRad: 0,
+              leanRad: computeCornerLeanRad(getSignedKappa(awd), amb.speedMps),
               drafting: false,
               elapsedTime: elapsed,
             });

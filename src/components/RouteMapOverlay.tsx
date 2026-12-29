@@ -1,10 +1,12 @@
-import { useMemo } from 'react';
-import { Compass, Flag, Maximize2, Minimize2, Mountain, X, Zap } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Flag, Minimize2, Mountain, X, Zap } from 'lucide-react';
 import type { RouteDefinition, RouteSegment, SegmentBestRecord, UnitSystem } from '../types/ride';
-import type { RouteOverlayMode } from '../types/ui';
-import { getGradeStyle } from '../services/powerZones';
+import type { RouteOverlayMode, RouteScaleMode } from '../types/ui';
 import { resolveRouteDistance } from '../services/routeEngine';
-import { buildRouteMapProjection } from '../services/routeProjection';
+import {
+  buildRouteMapProjection,
+  computeScaledMapTransform,
+} from '../services/routeProjection';
 import {
   formatDistance,
   formatDistanceValue,
@@ -14,12 +16,13 @@ import {
 import { ElevationStrip } from './ElevationStrip';
 
 export { buildRouteMapProjection };
-export type { RouteOverlayMode };
+export type { RouteOverlayMode, RouteScaleMode };
 
 interface RouteMapOverlayProps {
   route: RouteDefinition;
   mode: RouteOverlayMode;
-  rideStarted: boolean;
+  scaleMode?: RouteScaleMode;
+  onChangeScaleMode?: (mode: RouteScaleMode) => void;
   distanceM: number;
   ghostDistanceM: number;
   ghostEnabled: boolean;
@@ -33,7 +36,8 @@ interface RouteMapOverlayProps {
 export function RouteMapOverlay({
   route,
   mode,
-  rideStarted,
+  scaleMode: controlledScaleMode,
+  onChangeScaleMode,
   distanceM,
   ghostDistanceM,
   ghostEnabled,
@@ -43,10 +47,13 @@ export function RouteMapOverlay({
   onChangeMode,
   unitSystem = 'metric',
 }: RouteMapOverlayProps) {
-  const miniProj = useMemo(() => buildRouteMapProjection(route, 200, 124, 14), [route]);
+  const [internalScaleMode, setInternalScaleMode] = useState<RouteScaleMode>('full');
+  const scaleMode = controlledScaleMode ?? internalScaleMode;
+  const setScaleMode = onChangeScaleMode ?? setInternalScaleMode;
+
   const fullProj = useMemo(() => buildRouteMapProjection(route, 460, 320, 30), [route]);
 
-  if (mode === 'hidden') return null;
+  if (mode !== 'expanded') return null;
 
   const routeLen = Math.max(1, route.distanceM);
   const {
@@ -55,233 +62,73 @@ export function RouteMapOverlay({
     reversing,
     isClosedLoop,
   } = resolveRouteDistance(route, distanceM);
-  const distToTurnaroundM = reversing ? wrappedRiderM : Math.max(0, routeLen - wrappedRiderM);
-
-  // Determine nearest upcoming segment along the current leg/direction
-  let nextSegment: RouteSegment | null = null;
-  let distToNextM = Infinity;
-  if (!activeSegment && route.segments.length > 0) {
-    for (const seg of route.segments) {
-      if (isClosedLoop) {
-        let delta = seg.startM - wrappedRiderM;
-        if (delta <= 0) delta += routeLen;
-        if (delta < distToNextM) {
-          distToNextM = delta;
-          nextSegment = seg;
-        }
-      } else if (reversing) {
-        if (seg.endM < wrappedRiderM) {
-          const delta = wrappedRiderM - seg.endM;
-          if (delta < distToNextM) {
-            distToNextM = delta;
-            nextSegment = seg;
-          }
-        }
-      } else if (seg.startM > wrappedRiderM) {
-        const delta = seg.startM - wrappedRiderM;
-        if (delta < distToNextM) {
-          distToNextM = delta;
-          nextSegment = seg;
-        }
-      }
-    }
-  }
-
-  if (mode === 'mini') {
-    const rider = miniProj.projectDistance(distanceM);
-    const ghost = miniProj.projectDistance(ghostDistanceM);
-    const startPt = miniProj.points[0];
-    const endPt = miniProj.points[miniProj.points.length - 1];
-
-    return (
-      <aside className={`route-map-card glass-card ${rideStarted ? 'with-hud' : 'pre-ride'}`}>
-        <div className="mini-card-header route-map-header">
-          <span className="mini-title">
-            <Compass size={13} className="text-sky" /> ROUTE
-          </span>
-          <div className="mini-icon-actions">
-            <span className="lap-pill mono">
-              {isClosedLoop ? `LAP ${lapNumber}` : `${reversing ? 'RET' : 'OUT'} · L${lapNumber}`}
-            </span>
-            <button
-              className="mini-icon-btn"
-              onClick={() => onChangeMode('expanded')}
-              title="Expand Route Map"
-              aria-label="Expand route map"
-            >
-              <Maximize2 size={12} />
-            </button>
-            <button
-              className="mini-icon-btn"
-              onClick={() => onChangeMode('hidden')}
-              title="Hide Route Map"
-              aria-label="Hide route map"
-            >
-              <X size={12} />
-            </button>
-          </div>
-        </div>
-
-        <div
-          className="route-profile-upper"
-          onClick={() => onChangeMode('expanded')}
-          title="Click to expand route & profile"
-        >
-          <ElevationStrip
-            route={route}
-            distanceM={distanceM}
-            ghostDistanceM={ghostDistanceM}
-            ghostEnabled={ghostEnabled}
-            width={220}
-            height={54}
-          />
-        </div>
-
-        <div
-          className="route-map-svg-wrap"
-          onClick={() => onChangeMode('expanded')}
-          title="Click to expand map"
-        >
-          <svg
-            viewBox="0 0 200 124"
-            className="route-map-svg"
-            aria-label={`Route map for ${route.name}`}
-          >
-            {miniProj.hasGps && (
-              <g transform="translate(12, 16)" className="map-north-tag">
-                <polygon points="0,-7 -3.5,2 0,0 3.5,2" fill="#94a3b8" />
-                <text x="0" y="10" textAnchor="middle" fill="#94a3b8" fontSize="7" fontWeight="700">
-                  N
-                </text>
-              </g>
-            )}
-
-            <path
-              d={miniProj.fullPathD}
-              fill="none"
-              stroke="rgba(2, 6, 23, 0.85)"
-              strokeWidth={6.5}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-
-            {miniProj.gradeBuckets.map((b) => (
-              <path
-                key={b.color}
-                d={b.pathD}
-                fill="none"
-                stroke={b.color}
-                strokeWidth={3.2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            ))}
-
-            {miniProj.segments.map((seg) => (
-              <path
-                key={seg.id}
-                d={seg.pathD}
-                fill="none"
-                stroke={seg.type === 'sprint' ? '#10b981' : '#f59e0b'}
-                strokeWidth={4.4}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                opacity={activeSegment?.id === seg.id ? 1 : 0.85}
-              />
-            ))}
-
-            {startPt && (
-              <g transform={`translate(${startPt.x}, ${startPt.y})`}>
-                <circle r={4.2} fill="#0f172a" stroke="#f8fafc" strokeWidth={1.8} />
-                <circle r={1.4} fill="#f8fafc" />
-              </g>
-            )}
-
-            {!miniProj.isClosedLoop && endPt && (
-              <g transform={`translate(${endPt.x}, ${endPt.y})`}>
-                <circle r={4.2} fill="#0f172a" stroke="#f59e0b" strokeWidth={1.8} />
-                <circle r={1.5} fill="#f59e0b" />
-              </g>
-            )}
-
-            {ghostEnabled && (
-              <circle
-                cx={ghost.x}
-                cy={ghost.y}
-                r={3.8}
-                fill="#22d3ee"
-                stroke="#083344"
-                strokeWidth={1.4}
-              />
-            )}
-
-            <g transform={`translate(${rider.x}, ${rider.y})`}>
-              <circle className="rider-map-pulse" r={8.5} fill="rgba(56, 189, 248, 0.35)" />
-              <g transform={`rotate(${rider.headingDeg})`}>
-                <polygon
-                  points="7,0 -5,-4.5 -2.5,0 -5,4.5"
-                  fill="#38bdf8"
-                  stroke="#ffffff"
-                  strokeWidth={1.1}
-                  strokeLinejoin="round"
-                />
-              </g>
-            </g>
-          </svg>
-        </div>
-
-        <div className="route-map-footer">
-          <div className="route-map-progress mono">
-            <span>
-              {formatDistanceValue(wrappedRiderM, unitSystem, 1)} /{' '}
-              {formatDistance(routeLen, unitSystem, 1)}
-            </span>
-            <span>{formatElevation(rider.elevationM, unitSystem)}</span>
-            {(() => {
-              const gs = getGradeStyle(rider.gradePct);
-              return (
-                <span
-                  className={gs.isExtreme ? 'grade-extreme-pill' : undefined}
-                  style={{ color: gs.color, padding: gs.isExtreme ? '0 4px' : undefined }}
-                >
-                  {rider.gradePct >= 0 ? `+${rider.gradePct.toFixed(1)}` : rider.gradePct.toFixed(1)}%
-                </span>
-              );
-            })()}
-          </div>
-
-          <div className="route-next-seg">
-            {activeSegment ? (
-              <span className={`seg-status-inline ${activeSegment.type}`}>
-                {activeSegment.type === 'sprint' ? <Zap size={10} /> : <Mountain size={10} />}
-                {activeSegment.name} · {formatShortDistance(activeSegmentRemainingM, unitSystem)}{' '}
-                left
-              </span>
-            ) : nextSegment ? (
-              <span>
-                Next: <strong>{nextSegment.name}</strong> ·{' '}
-                {formatDistance(distToNextM, unitSystem, 1)}
-              </span>
-            ) : !isClosedLoop ? (
-              <span>
-                Turnaround · {formatDistance(distToTurnaroundM, unitSystem, 1)}
-              </span>
-            ) : (
-              <span>
-                {miniProj.isClosedLoop ? 'Closed GPS Loop' : 'Out & Back GPS'} · +
-                {formatElevation(route.elevationGainM, unitSystem)}
-              </span>
-            )}
-          </div>
-        </div>
-      </aside>
-    );
-  }
 
   const rider = fullProj.projectDistance(distanceM);
   const ghost = fullProj.projectDistance(ghostDistanceM);
   const startPt = fullProj.points[0];
   const endPt = fullProj.points[fullProj.points.length - 1];
+  const isScaled = scaleMode === 'scaled';
+  const fullScaled = isScaled ? computeScaledMapTransform(fullProj, rider, 460, 320) : null;
+
+  const fullRoutePaths = (
+    <>
+      <path
+        d={fullProj.fullPathD}
+        fill="none"
+        stroke="rgba(2, 6, 23, 0.9)"
+        strokeWidth={10}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        vectorEffect={isScaled ? 'non-scaling-stroke' : undefined}
+      />
+
+      {fullProj.gradeBuckets.map((b) => (
+        <path
+          key={b.color}
+          d={b.pathD}
+          fill="none"
+          stroke={b.color}
+          strokeWidth={5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          vectorEffect={isScaled ? 'non-scaling-stroke' : undefined}
+        />
+      ))}
+
+      {fullProj.segments.map((seg) => (
+        <path
+          key={seg.id}
+          d={seg.pathD}
+          fill="none"
+          stroke={seg.type === 'sprint' ? '#10b981' : '#f59e0b'}
+          strokeWidth={6.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          vectorEffect={isScaled ? 'non-scaling-stroke' : undefined}
+        />
+      ))}
+    </>
+  );
+
+  const fullStartScreen =
+    startPt && (!fullScaled || fullScaled.isWithinRadius(startPt))
+      ? fullScaled
+        ? fullScaled.toScreen(startPt)
+        : startPt
+      : null;
+  const fullEndScreen =
+    !fullProj.isClosedLoop && endPt && (!fullScaled || fullScaled.isWithinRadius(endPt))
+      ? fullScaled
+        ? fullScaled.toScreen(endPt)
+        : endPt
+      : null;
+  const fullGhostScreen =
+    ghostEnabled && (!fullScaled || fullScaled.isWithinRadius(ghost))
+      ? fullScaled
+        ? fullScaled.toScreen(ghost)
+        : ghost
+      : null;
+  const fullRiderScreen = fullScaled ? { x: fullScaled.cx, y: fullScaled.cy } : rider;
 
   return (
     <div className="route-overlay-backdrop" onClick={() => onChangeMode('mini')}>
@@ -307,6 +154,24 @@ export function RouteMapOverlay({
             <p className="route-expanded-sub">{route.subtitle}</p>
           </div>
           <div className="mini-icon-actions">
+            <div className="route-scale-segmented" role="group" aria-label="Route scale mode">
+              <button
+                type="button"
+                className={scaleMode === 'full' ? 'active' : undefined}
+                aria-pressed={scaleMode === 'full'}
+                onClick={() => setScaleMode('full')}
+              >
+                Full
+              </button>
+              <button
+                type="button"
+                className={scaleMode === 'scaled' ? 'active' : undefined}
+                aria-pressed={scaleMode === 'scaled'}
+                onClick={() => setScaleMode('scaled')}
+              >
+                Focused
+              </button>
+            </div>
             <button
               className="icon-btn"
               onClick={() => onChangeMode('mini')}
@@ -334,6 +199,7 @@ export function RouteMapOverlay({
                 distanceM={distanceM}
                 ghostDistanceM={ghostDistanceM}
                 ghostEnabled={ghostEnabled}
+                scaleMode={scaleMode}
                 width={460}
                 height={78}
               />
@@ -344,6 +210,33 @@ export function RouteMapOverlay({
               className="route-map-svg"
               aria-label={`Expanded map for ${route.name}`}
             >
+              {fullScaled && (
+                <>
+                  <defs>
+                    <clipPath id="route-scaled-clip-expanded">
+                      <circle cx={fullScaled.cx} cy={fullScaled.cy} r={fullScaled.ringRadiusPx} />
+                    </clipPath>
+                  </defs>
+                  <circle
+                    cx={fullScaled.cx}
+                    cy={fullScaled.cy}
+                    r={fullScaled.ringRadiusPx}
+                    fill="rgba(15, 23, 42, 0.35)"
+                    stroke="rgba(148, 163, 184, 0.34)"
+                    strokeWidth={1.2}
+                  />
+                  <circle
+                    cx={fullScaled.cx}
+                    cy={fullScaled.cy}
+                    r={fullScaled.innerRingRadiusPx}
+                    fill="none"
+                    stroke="rgba(148, 163, 184, 0.16)"
+                    strokeWidth={1}
+                    strokeDasharray="4 4"
+                  />
+                </>
+              )}
+
               {fullProj.hasGps && (
                 <g transform="translate(22, 26)">
                   <polygon points="0,-10 -5,3 0,0 5,3" fill="#cbd5e1" />
@@ -353,69 +246,51 @@ export function RouteMapOverlay({
                 </g>
               )}
 
-              <path
-                d={fullProj.fullPathD}
-                fill="none"
-                stroke="rgba(2, 6, 23, 0.9)"
-                strokeWidth={10}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
+              {fullScaled ? (
+                <g clipPath="url(#route-scaled-clip-expanded)">
+                  <g transform={fullScaled.svgTransform}>{fullRoutePaths}</g>
+                </g>
+              ) : (
+                fullRoutePaths
+              )}
 
-              {fullProj.gradeBuckets.map((b) => (
-                <path
-                  key={b.color}
-                  d={b.pathD}
-                  fill="none"
-                  stroke={b.color}
-                  strokeWidth={5}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              ))}
-
-              {fullProj.segments.map((seg) => (
-                <g key={seg.id}>
-                  <path
-                    d={seg.pathD}
-                    fill="none"
-                    stroke={seg.type === 'sprint' ? '#10b981' : '#f59e0b'}
-                    strokeWidth={6.5}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
+              {fullProj.segments.map((seg) => {
+                if (fullScaled && !fullScaled.isWithinRadius(seg.startPoint)) return null;
+                const pt = fullScaled ? fullScaled.toScreen(seg.startPoint) : seg.startPoint;
+                return (
                   <circle
-                    cx={seg.startPoint.x}
-                    cy={seg.startPoint.y}
+                    key={seg.id}
+                    cx={pt.x}
+                    cy={pt.y}
                     r={5}
                     fill={seg.type === 'sprint' ? '#10b981' : '#f59e0b'}
                     stroke="#0b1220"
                     strokeWidth={1.6}
                   />
-                </g>
-              ))}
+                );
+              })}
 
-              {startPt && (
-                <g transform={`translate(${startPt.x}, ${startPt.y})`}>
+              {fullStartScreen && (
+                <g transform={`translate(${fullStartScreen.x}, ${fullStartScreen.y})`}>
                   <circle r={6.5} fill="#0f172a" stroke="#f8fafc" strokeWidth={2.2} />
                   <circle r={2.2} fill="#f8fafc" />
                 </g>
               )}
 
-              {!fullProj.isClosedLoop && endPt && (
-                <g transform={`translate(${endPt.x}, ${endPt.y})`}>
+              {fullEndScreen && (
+                <g transform={`translate(${fullEndScreen.x}, ${fullEndScreen.y})`}>
                   <circle r={6.5} fill="#0f172a" stroke="#f59e0b" strokeWidth={2.2} />
                   <circle r={2.4} fill="#f59e0b" />
                 </g>
               )}
 
-              {ghostEnabled && (
-                <g transform={`translate(${ghost.x}, ${ghost.y})`}>
+              {fullGhostScreen && (
+                <g transform={`translate(${fullGhostScreen.x}, ${fullGhostScreen.y})`}>
                   <circle r={5.5} fill="#22d3ee" stroke="#083344" strokeWidth={1.8} />
                 </g>
               )}
 
-              <g transform={`translate(${rider.x}, ${rider.y})`}>
+              <g transform={`translate(${fullRiderScreen.x}, ${fullRiderScreen.y})`}>
                 <circle className="rider-map-pulse" r={12} fill="rgba(56, 189, 248, 0.35)" />
                 <g transform={`rotate(${rider.headingDeg})`}>
                   <polygon
@@ -427,6 +302,19 @@ export function RouteMapOverlay({
                   />
                 </g>
               </g>
+
+              {fullScaled && (
+                <text
+                  x={448}
+                  y={21}
+                  textAnchor="end"
+                  fill="rgba(203, 213, 225, 0.85)"
+                  fontSize={11.5}
+                  fontWeight={700}
+                >
+                  2 mi rad
+                </text>
+              )}
             </svg>
 
             <div className="route-map-chip-bl mono">

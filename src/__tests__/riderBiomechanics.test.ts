@@ -779,4 +779,68 @@ describe('Pro cyclist biomechanics & RiderStyleProfile archetypes', () => {
     }
     rig.dispose();
   });
+
+  it('applies dynamic cornering posture (knee flare, drops/lower CG, counter-lean, neck turn, and descending coast outside-pedal-down)', () => {
+    const bb = { x: 0, y: 0.268, z: 0 };
+    const runPose = (overrides: {
+      leanRad: number;
+      cadenceRpm?: number;
+      gradePct?: number;
+      crankAngle?: number;
+      powerW?: number;
+    }) => {
+      const state = createRiderPoseBlendState();
+      return solveRiderPose(state, 1, {
+        crankAngle: overrides.crankAngle ?? Math.PI * 0.5,
+        cadenceRpm: overrides.cadenceRpm ?? 85,
+        powerW: overrides.powerW ?? 180,
+        ftpW: 250,
+        gradePct: overrides.gradePct ?? 0,
+        leanRad: overrides.leanRad,
+        elapsedTime: 1,
+        posture: 'auto',
+        role: 'player',
+        bbPosition: bb,
+      });
+    };
+
+    const straight = runPose({ leanRad: 0 });
+    const leftTurn = runPose({ leanRad: -0.36 });
+    const rightTurn = runPose({ leanRad: 0.36 });
+
+    // 1. Inside knee flares toward corner apex, outside knee tucks toward centerline
+    expect(leftTurn.legs[1].kneePos.x).toBeGreaterThan(straight.legs[1].kneePos.x);
+    expect(leftTurn.legs[0].kneePos.x).toBeGreaterThan(straight.legs[0].kneePos.x);
+    expect(rightTurn.legs[0].kneePos.x).toBeLessThan(straight.legs[0].kneePos.x);
+    expect(rightTurn.legs[1].kneePos.x).toBeLessThan(straight.legs[1].kneePos.x);
+
+    // 2. Deep seated lean blends hands smoothly into Drops and lowers CG
+    expect(leftTurn.handGrip).toBe('drops');
+    expect(leftTurn.cornerDropFactor).toBeGreaterThan(0.8);
+    expect(leftTurn.arms[0].handPos.y).toBeLessThan(straight.arms[0].handPos.y);
+
+    // 3. Upper-body counter-lean (opposite leanRad) and cervical neck turn into apex
+    expect(leftTurn.lumbarRot.z + leftTurn.thoracicRot.z).toBeGreaterThan(
+      straight.lumbarRot.z + straight.thoracicRot.z,
+    );
+    expect(leftTurn.neckTopPos.x).toBeGreaterThan(leftTurn.neckBasePos.x);
+    expect(rightTurn.neckTopPos.x).toBeLessThan(rightTurn.neckBasePos.x);
+
+    // 4. Outside pedal down ONLY when cadence is 0 AND descending
+    const leftCoast = runPose({ leanRad: -0.3, cadenceRpm: 0, gradePct: -5, crankAngle: 0.4 });
+    expect(leftCoast.cornerCoastFactor).toBeGreaterThan(0.95);
+    expect(leftCoast.legs[0].footPos.y).toBeLessThan(leftCoast.legs[1].footPos.y);
+
+    const rightCoast = runPose({ leanRad: 0.3, cadenceRpm: 0, gradePct: -5, crankAngle: 2.6 });
+    expect(rightCoast.cornerCoastFactor).toBeGreaterThan(0.95);
+    expect(rightCoast.legs[1].footPos.y).toBeLessThan(rightCoast.legs[0].footPos.y);
+
+    const pedalingDescent = runPose({ leanRad: -0.3, cadenceRpm: 85, gradePct: -5, crankAngle: 0.4 });
+    expect(pedalingDescent.cornerCoastFactor).toBe(0);
+    expect(pedalingDescent.effectiveCrankAngle).toBeCloseTo(0.4, 6);
+
+    const coastingClimb = runPose({ leanRad: -0.3, cadenceRpm: 0, gradePct: 4, crankAngle: 0.4 });
+    expect(coastingClimb.cornerCoastFactor).toBe(0);
+    expect(coastingClimb.effectiveCrankAngle).toBeCloseTo(0.4, 6);
+  });
 });

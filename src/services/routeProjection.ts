@@ -1,6 +1,14 @@
 import type { RouteDefinition } from '../types/ride';
 import { GRADE_COLOR_BUCKETS } from './powerZones';
-import { isClosedRouteLoop, sampleRouteAtDistance } from './routeEngine';
+import { isClosedRouteLoop, resolveRouteDistance, sampleRouteAtDistance } from './routeEngine';
+
+export const METERS_PER_MILE = 1609.344;
+export const SCALED_MAP_RADIUS_M = 2 * METERS_PER_MILE;
+export const SCALED_PROFILE_SPAN_M = METERS_PER_MILE;
+export const SCALED_PROFILE_RIDER_FRAC = 1 / 3;
+
+const METERS_PER_DEG_LAT = 111320;
+const MIN_SCALED_ELE_SPAN_M = 20;
 
 export interface ProjectedPoint {
   x: number;
@@ -21,6 +29,7 @@ export interface ProjectedSegmentPath {
 export interface RouteMapProjection {
   hasGps: boolean;
   isClosedLoop: boolean;
+  pxPerMeter: number;
   points: ProjectedPoint[];
   fullPathD: string;
   gradeBuckets: Array<{ color: string; pathD: string }>;
@@ -34,6 +43,44 @@ export interface RouteMapProjection {
     elevationM: number;
     gradePct: number;
   };
+}
+
+export interface ScaledMapTransform {
+  cx: number;
+  cy: number;
+  zoom: number;
+  ringRadiusPx: number;
+  innerRingRadiusPx: number;
+  svgTransform: string;
+  toScreen: (pt: { x: number; y: number }) => { x: number; y: number };
+  isWithinRadius: (pt: { x: number; y: number }) => boolean;
+}
+
+export interface ScaledElevationSample {
+  frac: number;
+  offsetM: number;
+  effectiveDistanceM: number;
+  elevationM: number;
+  gradePct: number;
+}
+
+export interface ScaledElevationSegmentBand {
+  key: string;
+  id: string;
+  type: 'sprint' | 'kom';
+  startFrac: number;
+  endFrac: number;
+}
+
+export interface ScaledElevationWindow {
+  samples: ScaledElevationSample[];
+  minEle: number;
+  maxEle: number;
+  riderFrac: number;
+  riderElevationM: number;
+  ghost: { frac: number; elevationM: number } | null;
+  segments: ScaledElevationSegmentBand[];
+  spanM: number;
 }
 
 function gradeToColor(gradePct: number): string {
@@ -76,6 +123,7 @@ export function buildRouteMapProjection(
     return {
       hasGps: false,
       isClosedLoop: false,
+      pxPerMeter: 1,
       points: [],
       fullPathD: '',
       gradeBuckets: [],
@@ -99,6 +147,7 @@ export function buildRouteMapProjection(
   const hasGps = rawPoints.every((p) => hasFiniteGps(p.lat, p.lon));
 
   let isClosedLoop = false;
+  let pxPerMeter = 1;
   let toSvg: (
     lat: number | undefined,
     lon: number | undefined,
@@ -139,6 +188,7 @@ export function buildRouteMapProjection(
     const offsetY = padding + (usableH - drawnH) / 2;
 
     isClosedLoop = isClosedRouteLoop(route);
+    pxPerMeter = scale / METERS_PER_DEG_LAT;
 
     toSvg = (lat, lon) => ({
       x: offsetX + ((lon ?? minLon) * cosLat - minRawX) * scale,
@@ -153,6 +203,7 @@ export function buildRouteMapProjection(
       if (p.elevationM > maxEle) maxEle = p.elevationM;
     }
     const eleSpan = Math.max(10, maxEle - minEle);
+    pxPerMeter = usableW / maxDist;
 
     toSvg = (_lat, _lon, distanceM, elevationM) => ({
       x: padding + (Math.max(0, Math.min(maxDist, distanceM)) / maxDist) * usableW,
@@ -250,10 +301,182 @@ export function buildRouteMapProjection(
   return {
     hasGps,
     isClosedLoop,
+    pxPerMeter,
     points,
     fullPathD,
     gradeBuckets,
     segments,
     projectDistance,
+  };
+}
+
+/**
+ * Computes an SVG zoom/pan transform centered on the rider so that `radiusM`
+ * fits cleanly inside a circular viewport ring centered at (width/2, height/2).
+ */
+export function computeScaledMapTransform(
+  proj: RouteMapProjection,
+  riderPt: { x: number; y: number },
+  width: number,
+  height: number,
+  radiusM = SCALED_MAP_RADIUS_M,
+): ScaledMapTransform {
+  const cx = width / 2;
+  const cy = height / 2;
+  const ringRadiusPx = Math.min(width, height) * 0.46;
+  const innerRingRadiusPx = ringRadiusPx * 0.5;
+  const radiusPxInBase = Math.max(1e-6, radiusM * proj.pxPerMeter);
+  const zoom = ringRadiusPx / radiusPxInBase;
+  const svgTransform = `translate(${cx.toFixed(2)}, ${cy.toFixed(2)}) scale(${zoom.toFixed(4)}) translate(${(-riderPt.x).toFixed(2)}, ${(-riderPt.y).toFixed(2)})`;
+
+  const toScreen = (pt: { x: number; y: number }) => ({
+    x: cx + (pt.x - riderPt.x) * zoom,
+    y: cy + (pt.y - riderPt.y) * zoom,
+  });
+
+  const isWithinRadius = (pt: { x: number; y: number }) =>
+    Math.hypot(pt.x - riderPt.x, pt.y - riderPt.y) * zoom <= ringRadiusPx + 0.5;
+
+  return {
+    cx,
+    cy,
+    zoom,
+    ringRadiusPx,
+    innerRingRadiusPx,
+    svgTransform,
+    toScreen,
+    isWithinRadius,
+  };
+}
+
+/**
+ * Samples a direction-aware elevation window around `distanceM`, placing the
+ * rider at `riderFrac` (default 1/3) so behind is left and ahead is right.
+ */
+export function buildScaledElevationWindow(
+  route: RouteDefinition,
+  distanceM: number,
+  ghostDistanceM: number,
+  spanM = SCALED_PROFILE_SPAN_M,
+  riderFrac = SCALED_PROFILE_RIDER_FRAC,
+  sampleCount = 72,
+): ScaledElevationWindow {
+  const behindM = spanM * riderFrac;
+  const aheadM = spanM * (1 - riderFrac);
+  const isClosedLoop = isClosedRouteLoop(route);
+  const routeLen = Math.max(1, route.distanceM);
+
+  const offsets: number[] = [];
+  for (let i = 0; i <= sampleCount; i++) {
+    const offsetM = -behindM + (i / sampleCount) * spanM;
+    if (!isClosedLoop && distanceM + offsetM < 0) continue;
+    offsets.push(offsetM);
+  }
+
+  if (!isClosedLoop && distanceM >= 0 && distanceM < behindM) {
+    const startOffset = -distanceM;
+    if (!offsets.some((o) => Math.abs(o - startOffset) < 1e-3)) {
+      offsets.push(startOffset);
+    }
+  }
+
+  if (!offsets.some((o) => Math.abs(o) < 1e-3)) {
+    offsets.push(0);
+  }
+
+  offsets.sort((a, b) => a - b);
+
+  const samples: ScaledElevationSample[] = offsets.map((offsetM) => {
+    const sampleDistM = distanceM + offsetM;
+    const sample = sampleRouteAtDistance(route, sampleDistM);
+    const resolved = resolveRouteDistance(route, sampleDistM);
+    const frac = Math.max(0, Math.min(1, (offsetM + behindM) / spanM));
+    return {
+      frac,
+      offsetM,
+      effectiveDistanceM: resolved.effectiveDistanceM,
+      elevationM: sample.elevationM,
+      gradePct: sample.gradePct,
+    };
+  });
+
+  const riderElevationM = sampleRouteAtDistance(route, distanceM).elevationM;
+
+  let minEle = riderElevationM;
+  let maxEle = riderElevationM;
+  for (const s of samples) {
+    if (s.elevationM < minEle) minEle = s.elevationM;
+    if (s.elevationM > maxEle) maxEle = s.elevationM;
+  }
+
+  let displayMinEle = minEle;
+  let displayMaxEle = maxEle;
+  if (maxEle - minEle < MIN_SCALED_ELE_SPAN_M) {
+    const midEle = (minEle + maxEle) / 2;
+    displayMinEle = midEle - MIN_SCALED_ELE_SPAN_M / 2;
+    displayMaxEle = midEle + MIN_SCALED_ELE_SPAN_M / 2;
+  }
+
+  const segments: ScaledElevationSegmentBand[] = [];
+  for (const seg of route.segments) {
+    let runStart: number | null = null;
+    let runEnd: number | null = null;
+    let bandIdx = 0;
+
+    for (const s of samples) {
+      const inside = s.effectiveDistanceM >= seg.startM && s.effectiveDistanceM <= seg.endM;
+      if (inside) {
+        if (runStart === null) {
+          runStart = s.frac;
+        }
+        runEnd = s.frac;
+      } else if (runStart !== null && runEnd !== null) {
+        segments.push({
+          key: `${seg.id}-${bandIdx++}`,
+          id: seg.id,
+          type: seg.type,
+          startFrac: runStart,
+          endFrac: runEnd,
+        });
+        runStart = null;
+        runEnd = null;
+      }
+    }
+
+    if (runStart !== null && runEnd !== null) {
+      segments.push({
+        key: `${seg.id}-${bandIdx++}`,
+        id: seg.id,
+        type: seg.type,
+        startFrac: runStart,
+        endFrac: runEnd,
+      });
+    }
+  }
+
+  let ghostOffsetM = ghostDistanceM - distanceM;
+  if (isClosedLoop) {
+    let delta = (((ghostDistanceM - distanceM) % routeLen) + routeLen) % routeLen;
+    if (delta > routeLen / 2) delta -= routeLen;
+    ghostOffsetM = delta;
+  }
+
+  const ghost =
+    ghostOffsetM >= -behindM && ghostOffsetM <= aheadM && (isClosedLoop || ghostDistanceM >= 0)
+      ? {
+          frac: (ghostOffsetM + behindM) / spanM,
+          elevationM: sampleRouteAtDistance(route, ghostDistanceM).elevationM,
+        }
+      : null;
+
+  return {
+    samples,
+    minEle: displayMinEle,
+    maxEle: displayMaxEle,
+    riderFrac,
+    riderElevationM,
+    ghost,
+    segments,
+    spanM,
   };
 }

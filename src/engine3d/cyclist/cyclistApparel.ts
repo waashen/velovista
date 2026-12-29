@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { ApparelCatalogItem } from '../../types/ride';
+import { ensureMetricBoxUvs } from '../textures/pbrMicroTextures';
 import {
   DEFAULT_SHIN_LEN_REST,
   DEFAULT_THIGH_LEN_REST,
@@ -314,11 +315,62 @@ export function buildCyclistApparel(
     const sinT = Math.sin(theta);
     const absX = Math.abs(cosT);
 
-    // Subtle fabric crease shading on waist for woven realism
-    const waistCrease =
-      sinT < 0 && u >= 0.1 && u <= 0.36
-        ? 1 + Math.sin(u * Math.PI * 24) * 0.055 * -sinT
-        : 1;
+    // Outward-biased fabric crease, zipper placket, hem cuff & 3-pocket seam AO shading
+    let shade = 1;
+    // Lower front waist/abdomen compression folds
+    if (sinT < 0 && u >= 0.12 && u <= 0.44) {
+      const env = Math.sin(((u - 0.12) / 0.32) * Math.PI);
+      const wave = Math.sin(u * Math.PI * 26 + absX * 1.6);
+      shade -= Math.max(0, -wave) * env * -sinT * 0.15;
+      shade += Math.max(0, wave) * env * -sinT * 0.04;
+    }
+    // Lower back horizontal/diagonal posture folds
+    if (sinT > 0 && u >= 0.13 && u <= 0.48) {
+      const env = Math.sin(((u - 0.13) / 0.35) * Math.PI);
+      const wave = Math.sin(u * Math.PI * 26 - absX * 2.4);
+      shade -= Math.max(0, -wave) * env * sinT * 0.14;
+      shade += Math.max(0, wave) * env * sinT * 0.03;
+    }
+    // Crisp front zipper placket center crease shadow & subtle edge highlight
+    if (sinT < -0.55 && u >= 0.12 && u <= 0.935) {
+      const centerAO = Math.exp(-Math.pow(absX / 0.032, 2)) * 0.2;
+      const edgeHi = Math.exp(-Math.pow((absX - 0.068) / 0.026, 2)) * 0.055;
+      shade += edgeHi - centerAO;
+    }
+    // Underarm radiating tension crease AO
+    if (u >= 0.58 && u <= 0.88 && absX > 0.42) {
+      const axDist = Math.hypot((u - 0.72) * 2.15, (absX - 0.96) * 1.15);
+      const axAng = Math.atan2(u - 0.72, 0.98 - absX);
+      const fanEnv = Math.exp(-Math.pow((axDist - 0.33) / 0.22, 2)) * Math.abs(sinT);
+      const fanWave = Math.sin(axAng * 8.5);
+      shade -= Math.max(0, -fanWave) * fanEnv * 0.12;
+    }
+    // Sculpted rear 3-pocket seam outlines & subtle pillow crown highlights
+    if (sinT > 0.25 && u >= 0.14 && u <= 0.41) {
+      const vertMask = Math.exp(-Math.pow((u - 0.255) / 0.11, 2));
+      const divSeam =
+        (Math.exp(-Math.pow((absX - 0.275) / 0.032, 2)) +
+          Math.exp(-Math.pow((absX - 0.78) / 0.035, 2))) *
+        vertMask *
+        0.22;
+      const topHemSeam =
+        Math.exp(-Math.pow((u - 0.375) / 0.018, 2)) *
+        Math.max(0, Math.min(1, (0.82 - absX) / 0.1)) *
+        0.22;
+      const pillowHi =
+        Math.exp(-Math.pow((u - 0.255) / 0.075, 2)) *
+        Math.max(
+          Math.exp(-Math.pow(cosT / 0.16, 2)),
+          Math.exp(-Math.pow((absX - 0.54) / 0.16, 2)),
+        ) *
+        0.065;
+      shade += (pillowHi - divSeam - topHemSeam) * Math.min(1, sinT);
+    }
+    // Waist hem cuff micro-ridge seam shadow
+    if (u >= 0.12 && u <= 0.162) {
+      shade -= Math.exp(-Math.pow((u - 0.152) / 0.01, 2)) * 0.11;
+    }
+    const waistCrease = Math.max(0.68, Math.min(1.08, shade));
 
     if (isRainbow) {
       if (u >= 0.44 && u <= 0.69) {
@@ -386,6 +438,8 @@ export function buildCyclistApparel(
     }),
     jerseyVertexMat,
   );
+  // Uniform metric box UVs (~10 cm tile) so 256×256 aero-mesh weave renders crisply across torso & sleeves
+  ensureMetricBoxUvs(jerseyShell.geometry, 0.1, true);
   jerseyShell.name = 'jerseyShell';
   jerseyShell.castShadow = castShadow;
   jerseyShell.frustumCulled = false;
@@ -483,7 +537,9 @@ export function buildCyclistApparel(
   }
 
   // Standing collar rim trim locked flush to neckBone at n = 2 (covers bottom ~25% of neck only)
-  const collar = new THREE.Mesh(buildJerseyCollarTrimGeometry(0.0072), jerseyMat);
+  const collarGeo = buildJerseyCollarTrimGeometry(0.0072);
+  ensureMetricBoxUvs(collarGeo, 0.09, true);
+  const collar = new THREE.Mesh(collarGeo, jerseyMat);
   collar.name = 'jerseyCollar';
   collar.castShadow = castShadow;
   jerseySpineRig.neckBone.add(collar);
@@ -529,8 +585,8 @@ export function buildCyclistApparel(
           : 0.114 + Math.sin(Math.min(1, (u - 0.22) / 0.6 / 0.9) * Math.PI * 0.54) * 0.054;
       const pocketSwell = Math.exp(-Math.pow((u - 0.25) / 0.095, 2)) * 0.014;
       const baseDepth = 0.088 + Math.sin(Math.min(1, u / 0.78) * Math.PI * 0.78) * 0.032;
-      const yR = baseDepth * 0.96 + pocketSwell + 0.011;
-      const xR = halfX + 0.011;
+      const yR = baseDepth * 0.96 + pocketSwell + 0.0145;
+      const xR = halfX + 0.0145;
 
       for (let c = 0; c <= dCols; c++) {
         const uu = c / dCols;
@@ -622,6 +678,8 @@ export function buildCyclistApparel(
     }),
     bibVertexMat,
   );
+  // Uniform metric box UVs (~10 cm tile) so 256×256 compressive matte Lycra weave stays true-to-scale
+  ensureMetricBoxUvs(bibShortsShell.geometry, 0.1, true);
   bibShortsShell.name = 'bibShortsShell';
   bibShortsShell.castShadow = castShadow;
   bibShortsShell.frustumCulled = false;
@@ -656,32 +714,50 @@ export function buildCyclistApparel(
   const sockStripeColor = isRainbow ? cRainbow[0] : cBase;
 
   for (const side of [-1, 1] as const) {
-    // Mid-calf white athletic socks with two crisp horizontal navy stripes (CGTrader Slide 1 & 2)
+    // Mid-calf white athletic socks with two crisp horizontal navy stripes + top cuff elastic AO
     const sockColorSampler: SurfaceColorSampler = (t) => {
       if (isHolo) return [1, 1, 1];
+      const cuffShadow =
+        t >= 0.54 && t <= 0.592
+          ? 1 - Math.exp(-Math.pow((t - 0.578) / 0.012, 2)) * 0.11
+          : 1;
       if ((t >= 0.585 && t <= 0.606) || (t >= 0.625 && t <= 0.646)) {
-        return sockStripeColor;
+        return [
+          sockStripeColor[0] * cuffShadow,
+          sockStripeColor[1] * cuffShadow,
+          sockStripeColor[2] * cuffShadow,
+        ];
       }
-      return cSock;
+      return [cSock[0] * cuffShadow, cSock[1] * cuffShadow, cSock[2] * cuffShadow];
     };
 
-    const sock = new THREE.Mesh(
-      buildCyclistCalfGeometry(side, 0.0038, 0.54, 1.0, false, sockColorSampler),
-      sockVertexMat,
-    );
+    const sockGeo = buildCyclistCalfGeometry(side, 0.0038, 0.54, 1.0, false, sockColorSampler);
+    // Metric integer-periodic cylindrical UVs (u×3 seamless around calf, v×2.25 vertically)
+    // so vertical aero-ribbed knit normal/roughness lines align straight up the shin/calf with zero seam.
+    const sockUv = sockGeo.attributes.uv as THREE.BufferAttribute | undefined;
+    if (sockUv) {
+      for (let i = 0; i < sockUv.count; i++) {
+        sockUv.setXY(i, sockUv.getX(i) * 3, sockUv.getY(i) * 2.25);
+      }
+      sockUv.needsUpdate = true;
+    } else {
+      ensureMetricBoxUvs(sockGeo, 0.08, true);
+    }
+    const sock = new THREE.Mesh(sockGeo, sockVertexMat);
     sock.name = side === -1 ? 'sockRight' : 'sockLeft';
     sock.castShadow = castShadow;
 
     // Seamless rounded sock ankle joint & collar bridge plunging cleanly inside shoe collar
-    const sockAnkle = new THREE.Mesh(new THREE.SphereGeometry(0.028, 14, 12), sockMat);
+    const sockAnkleGeo = new THREE.SphereGeometry(0.028, 14, 12);
+    ensureMetricBoxUvs(sockAnkleGeo, 0.08, true);
+    const sockAnkle = new THREE.Mesh(sockAnkleGeo, sockMat);
     sockAnkle.name = side === -1 ? 'sockAnkleRight' : 'sockAnkleLeft';
     sockAnkle.scale.set(0.89, 1.14, 1.08);
     sockAnkle.castShadow = castShadow;
 
-    const sockFootBridge = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.026, 0.028, 0.032, 14),
-      sockMat,
-    );
+    const sockFootBridgeGeo = new THREE.CylinderGeometry(0.026, 0.028, 0.032, 14);
+    ensureMetricBoxUvs(sockFootBridgeGeo, 0.08, true);
+    const sockFootBridge = new THREE.Mesh(sockFootBridgeGeo, sockMat);
     sockFootBridge.name = side === -1 ? 'sockBridgeRight' : 'sockBridgeLeft';
     sockFootBridge.scale.set(0.88, 1, 1.06);
 

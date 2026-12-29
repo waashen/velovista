@@ -1,6 +1,17 @@
 export type RouteOverlayMode = 'mini' | 'expanded' | 'hidden';
 
-export type SettingsModalTab = 'settings' | 'graphics' | 'history' | 'summary';
+export type RouteScaleMode = 'full' | 'scaled';
+
+export type BikeComputerPage = 'data' | 'map' | 'pacer';
+
+export type SettingsModalTab =
+  | 'summary'
+  | 'settings'
+  | 'trainer'
+  | 'graphics'
+  | 'strava'
+  | 'history'
+  | 'shortcuts';
 
 export type ActiveModal =
   | 'trainer'

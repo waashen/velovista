@@ -1,16 +1,9 @@
-import { Award, Bike, Minus, Plus, Trophy, Wind } from 'lucide-react';
+import { Award, Trophy } from 'lucide-react';
 import type { RouteSegment, UnitSystem } from '../types/ride';
 import type { RideToast } from '../types/ui';
 import { formatShortDistance } from '../utils/units';
 
 interface GamificationHUDProps {
-  ghostEnabled: boolean;
-  onToggleGhost: () => void;
-  ghostWatts: number;
-  onAdjustGhostWatts: (delta: number) => void;
-  ghostGapMeters: number;
-  ghostGapSeconds: number;
-  isDrafting: boolean;
   activeSegment: RouteSegment | null;
   activeSegmentRemainingM: number;
   activeSegmentElapsedSec: number;
@@ -19,14 +12,11 @@ interface GamificationHUDProps {
   unitSystem?: UnitSystem;
 }
 
+/**
+ * Renders only transient top-center banners (active segment clock & celebration toasts).
+ * Persistent Ghost Pacer & upcoming segment details live on Page 3 of BikeComputerCard.
+ */
 export function GamificationHUD({
-  ghostEnabled,
-  onToggleGhost,
-  ghostWatts,
-  onAdjustGhostWatts,
-  ghostGapMeters,
-  ghostGapSeconds,
-  isDrafting,
   activeSegment,
   activeSegmentRemainingM,
   activeSegmentElapsedSec,
@@ -43,7 +33,6 @@ export function GamificationHUD({
 
   return (
     <>
-      {/* Active Segment Banner */}
       {activeSegment && (
         <div className={`segment-banner ${activeSegment.type === 'kom' ? 'kom' : 'sprint'}`}>
           <div className="segment-icon">
@@ -68,7 +57,6 @@ export function GamificationHUD({
         </div>
       )}
 
-      {/* Celebration Toast */}
       {toast && (
         <div className={`ride-toast ${toast.type}`}>
           <Trophy size={18} />
@@ -78,54 +66,6 @@ export function GamificationHUD({
           </div>
         </div>
       )}
-
-      {/* Left Floating Card: Ghost Pacer */}
-      <div className="hud-card-left glass-card">
-        <div className="mini-card-header">
-          <div className="mini-title">
-            <Bike size={14} className="text-sky" />
-            <span>GHOST PACER</span>
-          </div>
-          <button
-            className={`tiny-toggle ${ghostEnabled ? 'on' : ''}`}
-            onClick={onToggleGhost}
-          >
-            {ghostEnabled ? 'ON' : 'OFF'}
-          </button>
-        </div>
-
-        {ghostEnabled && (
-          <>
-            <div className="ghost-gap-row">
-              <span className={`ghost-gap ${ghostGapMeters <= 0 ? 'ahead' : 'behind'}`}>
-                {ghostGapMeters <= 0
-                  ? `+${Math.abs(ghostGapSeconds).toFixed(1)}s AHEAD`
-                  : `-${Math.abs(ghostGapSeconds).toFixed(1)}s CHASING`}
-              </span>
-              <span className="ghost-dist">
-                {formatShortDistance(Math.abs(ghostGapMeters), unitSystem)}
-              </span>
-            </div>
-
-            {isDrafting && (
-              <div className="draft-pill">
-                <Wind size={12} />
-                <span>DRAFTING · -28% DRAG</span>
-              </div>
-            )}
-
-            <div className="ghost-watts-ctrl">
-              <button onClick={() => onAdjustGhostWatts(-10)} aria-label="Decrease ghost watts">
-                <Minus size={12} />
-              </button>
-              <span className="mono">{ghostWatts} W pace</span>
-              <button onClick={() => onAdjustGhostWatts(10)} aria-label="Increase ghost watts">
-                <Plus size={12} />
-              </button>
-            </div>
-          </>
-        )}
-      </div>
     </>
   );
 }
