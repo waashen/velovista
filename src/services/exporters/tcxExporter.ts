@@ -131,9 +131,9 @@ ${renderTracksXml(tracks)}
     <Activity Sport="Biking">
       <Id>${escapeXml(summary.startedAtIso)}</Id>
 ${lapsXml}
-      <Notes>${escapeXml(`VeloVista Virtual Ride on ${summary.routeName} — Avg ${summary.avgPowerW}W`)}</Notes>
+      <Notes>${escapeXml(`VeloTorq Virtual Ride on ${summary.routeName} — Avg ${summary.avgPowerW}W`)}</Notes>
       <Creator xsi:type="Device_t">
-        <Name>VeloVista Virtual Trainer</Name>
+        <Name>VeloTorq Virtual Trainer</Name>
         <UnitId>0</UnitId>
         <ProductID>0</ProductID>
         <Version>
@@ -146,7 +146,7 @@ ${lapsXml}
     </Activity>
   </Activities>
   <Author xsi:type="Application_t">
-    <Name>VeloVista Virtual Cycling</Name>
+    <Name>VeloTorq Virtual Cycling</Name>
     <Build>
       <Version>
         <VersionMajor>1</VersionMajor>

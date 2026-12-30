@@ -133,7 +133,7 @@ export function TopHeaderBar({
       <div className="brand-cluster">
         <div className="brand-mark">V</div>
         <div>
-          <div className="brand-name">VeloVista</div>
+          <div className="brand-name">VeloTorq</div>
           <div className="route-crumb">{routeName}</div>
         </div>
       </div>

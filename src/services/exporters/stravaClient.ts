@@ -8,10 +8,11 @@ import {
 } from '../../utils/units';
 import { exportRideToFit } from './fitExporter';
 
-export const VELOVISTA_APP_URL = 'https://app.velovista.workers.dev/';
+export const VELOTORQ_APP_URL = 'https://velotorq.com/';
 
-export const STRAVA_SESSION_KEY = 'velovista.strava.session.v1';
-export const STRAVA_OAUTH_STATE_KEY = 'velovista.strava.oauth_state.v1';
+export const STRAVA_SESSION_KEY = 'velotorq.strava.session.v1';
+const LEGACY_STRAVA_SESSION_KEY = 'velovista.strava.session.v1';
+export const STRAVA_OAUTH_STATE_KEY = 'velotorq.strava.oauth_state.v1';
 export const STRAVA_AUTHORIZE_URL = 'https://www.strava.com/oauth/authorize';
 export const STRAVA_UPLOADS_URL = 'https://www.strava.com/api/v3/uploads';
 export const STRAVA_MANUAL_UPLOAD_URL = 'https://www.strava.com/upload/select';
@@ -122,7 +123,9 @@ export function isStravaConfigured(config: StravaConfig): boolean {
 export function loadStravaSession(): StravaSession | null {
   if (typeof localStorage === 'undefined') return null;
   try {
-    const raw = localStorage.getItem(STRAVA_SESSION_KEY);
+    const raw =
+      localStorage.getItem(STRAVA_SESSION_KEY) ??
+      localStorage.getItem(LEGACY_STRAVA_SESSION_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<StravaSession>;
     if (
@@ -159,6 +162,7 @@ export function clearStravaSession(): void {
   if (typeof localStorage === 'undefined') return;
   try {
     localStorage.removeItem(STRAVA_SESSION_KEY);
+    localStorage.removeItem(LEGACY_STRAVA_SESSION_KEY);
   } catch {
     // ignore storage errors
   }
@@ -245,7 +249,7 @@ export function buildStravaActivityDescription(
   unitSystem: UnitSystem = 'metric',
 ): string {
   const lines: string[] = [
-    `VeloVista Indoor Ride — ${summary.routeName}`,
+    `VeloTorq Indoor Ride — ${summary.routeName}`,
     '',
     `Duration: ${formatClock(summary.durationSec)}`,
     `Distance: ${formatDistance(summary.distanceM, unitSystem, 2)}`,
@@ -261,7 +265,7 @@ export function buildStravaActivityDescription(
   if (summary.segmentsCompleted > 0) {
     lines.push(`Segments Completed: ${summary.segmentsCompleted}`);
   }
-  lines.push('', `Ride with VeloVista: ${VELOVISTA_APP_URL}`);
+  lines.push('', `Ride with VeloTorq: ${VELOTORQ_APP_URL}`);
   return lines.join('\n');
 }
 
@@ -437,15 +441,15 @@ function buildUploadFormData(
     fitBytes.byteOffset === 0 && fitBytes.byteLength === fitBytes.buffer.byteLength
       ? (fitBytes.buffer as ArrayBuffer)
       : (fitBytes.slice().buffer as ArrayBuffer);
-  const fileName = `velovista-${summary.routeId}-${summary.startedAtIso.slice(0, 10)}.fit`;
+  const fileName = `velotorq-${summary.routeId}-${summary.startedAtIso.slice(0, 10)}.fit`;
   const fitBlob = new Blob([arrayBuffer], { type: 'application/octet-stream' });
 
   const form = new FormData();
   form.append('file', fitBlob, fileName);
   form.append('data_type', 'fit');
-  form.append('name', `VeloVista: ${summary.routeName}`);
+  form.append('name', `VeloTorq: ${summary.routeName}`);
   form.append('description', buildStravaActivityDescription(summary, unitSystem));
-  form.append('external_id', `velovista-${summary.id}`);
+  form.append('external_id', `velotorq-${summary.id}`);
   return form;
 }
 
@@ -628,7 +632,7 @@ export function openManualStravaUpload(
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `velovista-${summary.routeId}-${summary.startedAtIso.slice(0, 10)}.fit`;
+  a.download = `velotorq-${summary.routeId}-${summary.startedAtIso.slice(0, 10)}.fit`;
   a.click();
   URL.revokeObjectURL(url);
   window.open(STRAVA_MANUAL_UPLOAD_URL, '_blank', 'noopener,noreferrer');

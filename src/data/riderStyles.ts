@@ -10,16 +10,8 @@ export const DEFAULT_RIDER_STYLE_ID: RiderStyleId = 'power-climber';
 export const RIDER_STYLE_CATALOG: RiderStyleProfile[] = [
   {
     id: 'power-climber',
-    name: 'Power Climber',
-    referencePros: 'Tadej Pogačar',
+    name: 'Power All-Rounder',
     avatarUrl: './images/styles/power-climber.svg',
-    proPhotos: [
-      {
-        name: 'Tadej Pogačar',
-        imageUrl: './images/pros/pogacar.jpg',
-        credit: 'Photo: Kakoula10 / Wikimedia Commons (2025, CC BY-SA 4.0)',
-      },
-    ],
     tagline: 'Short 165 mm cranks, open hip angle & punchy high-RPM seated attacks.',
     badge: '165 mm · Balanced',
     summaryTraits: {
@@ -71,15 +63,7 @@ export const RIDER_STYLE_CATALOG: RiderStyleProfile[] = [
   {
     id: 'aero-bullet',
     name: 'Aero Bullet',
-    referencePros: 'Remco Evenepoel',
     avatarUrl: './images/styles/aero-bullet.svg',
-    proPhotos: [
-      {
-        name: 'Remco Evenepoel',
-        imageUrl: './images/pros/evenepoel.jpg',
-        credit: 'Photo: Kakoula10 / Wikimedia Commons (2025, CC BY-SA 4.0)',
-      },
-    ],
     tagline: 'Ultra-flat back, turtled narrow shoulders & horizontal aero-hood forearms.',
     badge: '165 mm · Aero',
     summaryTraits: {
@@ -130,16 +114,8 @@ export const RIDER_STYLE_CATALOG: RiderStyleProfile[] = [
   },
   {
     id: 'mountain-spinner',
-    name: 'Mountain Spinner',
-    referencePros: 'Jonas Vingegaard',
+    name: 'Pure Climber',
     avatarUrl: './images/styles/mountain-spinner.svg',
-    proPhotos: [
-      {
-        name: 'Jonas Vingegaard',
-        imageUrl: './images/pros/vingegaard.jpg',
-        credit: 'Photo: PB84 / Wikimedia Commons (2025, CC0)',
-      },
-    ],
     tagline: 'Ultra-short 160 mm cranks, rock-solid pelvis & smooth high-RPM climbing.',
     badge: '160 mm · Climb',
     summaryTraits: {
@@ -191,15 +167,7 @@ export const RIDER_STYLE_CATALOG: RiderStyleProfile[] = [
   {
     id: 'pure-sprinter',
     name: 'Pure Sprinter',
-    referencePros: 'Jasper Philipsen',
     avatarUrl: './images/styles/pure-sprinter.svg',
-    proPhotos: [
-      {
-        name: 'Jasper Philipsen',
-        imageUrl: './images/pros/philipsen.jpg',
-        credit: 'Photo: Joost Pauwels / Wikimedia Commons (2026, CC0)',
-      },
-    ],
     tagline: '172.5 mm leverage cranks, deep drop-bar sprint crouch & aggressive bike throw.',
     badge: '172.5 mm · Sprint',
     summaryTraits: {
@@ -251,15 +219,7 @@ export const RIDER_STYLE_CATALOG: RiderStyleProfile[] = [
   {
     id: 'agile-puncheur',
     name: 'Puncheur & Descender',
-    referencePros: 'Tom Pidcock · Isaac del Toro',
     avatarUrl: './images/styles/agile-puncheur.svg',
-    proPhotos: [
-      {
-        name: 'Tom Pidcock',
-        imageUrl: './images/pros/pidcock.jpg',
-        credit: 'Photo: Cs-wolves / Wikimedia Commons (2026, CC BY-SA 4.0)',
-      },
-    ],
     tagline: 'Anterior climbs, posterior low-CG drop-bar descending tuck & lively sway.',
     badge: '165 mm · Agile',
     summaryTraits: {
@@ -311,15 +271,7 @@ export const RIDER_STYLE_CATALOG: RiderStyleProfile[] = [
   {
     id: 'gc-allrounder',
     name: 'Tall GC All-Rounder',
-    referencePros: 'Paul Seixas',
     avatarUrl: './images/styles/gc-allrounder.svg',
-    proPhotos: [
-      {
-        name: 'Paul Seixas',
-        imageUrl: './images/pros/seixas.jpg',
-        credit: 'Photo: Kakoula10 / Wikimedia Commons (2025, CC BY-SA 4.0)',
-      },
-    ],
     tagline: 'Longer limb levers paired with balanced 170 mm cranks & calm flat-back aero.',
     badge: '170 mm · Tall GC',
     summaryTraits: {

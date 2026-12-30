@@ -14,10 +14,14 @@ import {
   putRide,
 } from '../core/storage/rideDb';
 
-const SETTINGS_KEY = 'velovista.settings.v1';
-const SEGMENT_BESTS_KEY = 'velovista.bests.v1';
-const VOLUME_KEY = 'velovista.volume.v1';
-const LOADOUT_KEY = 'velovista.loadout.v1';
+const SETTINGS_KEY = 'velotorq.settings.v1';
+const LEGACY_SETTINGS_KEY = 'velovista.settings.v1';
+const SEGMENT_BESTS_KEY = 'velotorq.bests.v1';
+const LEGACY_SEGMENT_BESTS_KEY = 'velovista.bests.v1';
+const VOLUME_KEY = 'velotorq.volume.v1';
+const LEGACY_VOLUME_KEY = 'velovista.volume.v1';
+const LOADOUT_KEY = 'velotorq.loadout.v1';
+const LEGACY_LOADOUT_KEY = 'velovista.loadout.v1';
 
 export const DEFAULT_SETTINGS: RiderSettings = {
   ftpWatts: 220,
@@ -34,9 +38,9 @@ export const DEFAULT_SETTINGS: RiderSettings = {
   shadowSoftness: 'soft',
 };
 
-function loadJson<T>(key: string, fallback: T): T {
+function loadJson<T>(key: string, fallback: T, legacyKey?: string): T {
   try {
-    const raw = localStorage.getItem(key);
+    const raw = localStorage.getItem(key) ?? (legacyKey ? localStorage.getItem(legacyKey) : null);
     return raw ? (JSON.parse(raw) as T) : fallback;
   } catch {
     return fallback;
@@ -46,15 +50,17 @@ function loadJson<T>(key: string, fallback: T): T {
 export function usePersistedRideData() {
   const [settings, setSettings] = useState<RiderSettings>(() => ({
     ...DEFAULT_SETTINGS,
-    ...loadJson<Partial<RiderSettings>>(SETTINGS_KEY, {}),
+    ...loadJson<Partial<RiderSettings>>(SETTINGS_KEY, {}, LEGACY_SETTINGS_KEY),
   }));
   const [history, setHistory] = useState<RideSummary[]>([]);
   const [segmentBests, setSegmentBests] = useState<SegmentBestRecord>(() =>
-    loadJson(SEGMENT_BESTS_KEY, {}),
+    loadJson(SEGMENT_BESTS_KEY, {}, LEGACY_SEGMENT_BESTS_KEY),
   );
-  const [volume, setVolume] = useState<number>(() => loadJson(VOLUME_KEY, 80));
+  const [volume, setVolume] = useState<number>(() =>
+    loadJson(VOLUME_KEY, 80, LEGACY_VOLUME_KEY),
+  );
   const [loadout, setLoadout] = useState<RiderLoadout>(() =>
-    loadJson(LOADOUT_KEY, DEFAULT_LOADOUT),
+    loadJson(LOADOUT_KEY, DEFAULT_LOADOUT, LEGACY_LOADOUT_KEY),
   );
 
   // Hydrate ride history from IndexedDB (migrating any legacy localStorage rides once)
@@ -153,7 +159,7 @@ export function usePersistedRideData() {
         ? (parsed as { rides: unknown[] }).rides
         : null;
     if (!rawRides) {
-      throw new Error('Invalid backup format. Expected a VeloVista JSON ride backup.');
+      throw new Error('Invalid backup format. Expected a VeloTorq JSON ride backup.');
     }
     const validRides = rawRides.filter(
       (r): r is RideSummary =>

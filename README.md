@@ -1,8 +1,8 @@
-# VeloVista
+# VeloTorq
 
 A laptop-friendly **indoor cycling cockpit** combining speed-synced POV cycling videos, a real **Three.js WebGL 3D scenic road world**, and **zero-shifting smart trainer control** over Web Bluetooth (FTMS).
 
-**Live App:** https://app.velovista.workers.dev/
+**Live App:** https://velotorq.com/
 
 ## Features
 - **Zero-Shifting Trainer Control (Web Bluetooth FTMS `0x1826`)**
@@ -23,7 +23,7 @@ A laptop-friendly **indoor cycling cockpit** combining speed-synced POV cycling 
 ## Install as a Desktop App (macOS / Windows)
 1. Open the hosted HTTPS link in **Chrome**, **Edge**, or **Brave** (required for Web Bluetooth smart trainer pairing).
 2. Click **Install App** in the top bar (or the install icon in the browser address bar).
-3. Launch **VeloVista** from your Applications folder / Dock as a standalone fullscreen app.
+3. Launch **VeloTorq** from your Applications folder / Dock as a standalone fullscreen app.
 
 ## Keyboard Shortcuts
 | Key | Action |

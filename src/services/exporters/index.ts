@@ -54,7 +54,7 @@ export function downloadActivityExport(
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `velovista-${summary.routeId}-${summary.startedAtIso.slice(0, 10)}.${exporter.extension}`;
+  a.download = `velotorq-${summary.routeId}-${summary.startedAtIso.slice(0, 10)}.${exporter.extension}`;
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -77,7 +77,7 @@ export {
   STRAVA_OAUTH_STATE_KEY,
   STRAVA_SESSION_KEY,
   STRAVA_UPLOADS_URL,
-  VELOVISTA_APP_URL,
+  VELOTORQ_APP_URL,
   buildStravaActivityDescription,
   buildStravaAuthorizeUrl,
   checkStravaProxyHealth,

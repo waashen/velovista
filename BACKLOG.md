@@ -1,6 +1,6 @@
-# VeloVista Engineering Backlog & Roadmap *(Rebranding to VeloTorq in Stage 1)*
+# VeloTorq Engineering Backlog & Roadmap
 
-**Current Baseline:** `v1.2.0` · **Tests:** 17/17 suites, 168/168 passing · **Live App:** https://app.velovista.workers.dev/  
+**Current Baseline:** `v1.2.0` · **Tests:** 17/17 suites, 168/168 passing · **Live App:** https://velotorq.com/  
 **Companion Doc:** Business strategy, pricing, and founder launch orchestration live in `velotorq_monetization_plan.md`.
 
 ## Product Vision & Signature Highlights
@@ -29,8 +29,8 @@ VeloVista (soon **VeloTorq**) is a focused solo indoor smart-trainer platform bu
 
 | Release Stage | Engineering Scope |
 | --- | --- |
-| **Now — Stage 1: Soft Free Beta** | Polish flagship **Grimsel Pass (`alpine`)** realism & 60 fps performance + localhost Spectator Mode; rebrand to `velotorq.com` + legal pages + Strava code compliance fixes; lightweight **`/` landing page** (mobile-to-laptop email capture + OG tags) + `ErrorBoundary`; remove user `.glb` upload (both modals) & scrub Garage trademarks; fix SW registration; add basic funnel analytics, Sentry & "Report Trainer Issue" button. |
-| **Next — Stage 2: Public Paid Launch** | Polish additional curated routes; fix ERG manual-offset overwrite bug; ship **FTP Test**, expanded 30–90 min workouts, `.zwo`/`.mrc` import, **"Interact with YouTube"** ad-skip toggle & local `MP4`/`MOV` picker; ship **Stripe + Cloudflare D1** billing, 14-day trial & Pro gating (with Cancel-at-Period-End + 1-click Resume, Founding refunds/cap, 6-digit email recovery). |
+| **Now — Stage 1: Soft Free Beta** | Polish flagship **Grimsel Pass (`alpine`)** realism & 60 fps performance + localhost Spectator Mode; polish **2 starter Rider Style archetypes** (clean original names); rebrand to `velotorq.com` + legal pages + Strava code compliance fixes; lightweight **`/` landing page** (mobile-to-laptop email capture + OG tags) + `ErrorBoundary`; remove user `.glb` upload (both modals) & scrub Garage trademarks; fix SW registration; add basic funnel analytics, Sentry & "Report Trainer Issue" button. |
+| **Next — Stage 2: Public Paid Launch** | Polish additional curated routes; expand polished Rider Style archetypes from **2 → 5**; fix ERG manual-offset overwrite bug; ship **FTP Test**, expanded 30–90 min workouts, `.zwo`/`.mrc` import, **"Interact with YouTube"** ad-skip toggle & local `MP4`/`MOV` picker; ship **Stripe + Cloudflare D1** billing, 14-day trial & Pro gating (with Cancel-at-Period-End + 1-click Resume, Founding refunds/cap, 6-digit email recovery). |
 | **Later — v1.1+ Post-Launch** | Full Phase 3 Watch & Train playlists + NP/IF/TSS analytics + Intervals.icu sync; Phase 2 Bio-Scan Muscle Heatmap + BLE Cycling Dynamics + un-hiding Bike-Fit tab; 2-device active cap + D1 cloud PB/profile sync (`rideDb.ts` v2 `segmentEfforts` + `ghostSplits`) + static W/kg Segment benchmark tiers. |
 
 ---
@@ -149,6 +149,12 @@ flowchart LR
   6. **Jasper Philipsen** (pure sprinter with deep drop-bar crouch, low head, aggressive bike throw & high-torque ankling)
   7. **Jonas Vingegaard** (pure mountain GC spinner with quiet upper body, smooth high-RPM cadence & steady climbing form)
 - [x] Distill findings into a reusable **`RiderStyleProfile` / Biomechanical Archetype** feature in Sports Dynamics & Garage (`src/data/riderStyles.ts` + `GarageModal.tsx` **Style** tab + live joint-angle readout) so users can select which type of cyclist they are (*Power Climber*, *Aero Bullet*, *Mountain Spinner*, *Pure Sprinter*, *Puncheur & Descender*, *Tall GC All-Rounder*), tuning crank length (`160–172.5 mm`), joint angles, ankling curve, pelvic tilt, torso/arm posture, bike sway, and baseline CdA.
+- [ ] **Final 5-Style Roster & Polish Scope (2 Beta → 5 Full):** Trim `src/data/riderStyles.ts` from 6 → **5 distinct styles**, each modeled on one real pro biomechanics reference *(pro names & photos already removed from UI — display clean original style names & custom SVGs only; keep `public/images/pros/` temporarily while polishing the 3D rider postures, then remove from `public/` before public deploy so Vite doesn't bundle them into `dist/`)*:
+  1. **Power All-Rounder** *(Ref: Tadej Pogačar)* — **Stage 1 Beta (#1)**
+  2. **Aero Bullet** *(Ref: Remco Evenepoel)* — **Stage 1 Beta (#2)**
+  3. **Pure Climber** *(Ref: Jonas Vingegaard)* — **Stage 2 / Pro**
+  4. **Pure Sprinter** *(Ref: Jasper Philipsen)* — **Stage 2 / Pro**
+  5. **Puncheur & Descender** *(Ref: Tom Pidcock)* — **Stage 2 / Pro**
 
 ### Pure Biomechanics vs. Pluggable Rendering
 - [x] Split pure-TS `RiderPose` (`src/core/dynamics/ikMath.ts`, `src/core/dynamics/riderPose.ts` — Sports Dynamics, zero Three.js) from `createCyclistRig3D.ts` (3D Rendering) so procedural and `.glb` riders share identical kinematics and posture math.
@@ -229,12 +235,13 @@ flowchart LR
 *Goal: Ship production domain/brand polish, Stage 1 beta onboarding/compliance, rich local+cloud personal PB tracking, and hardened Stripe + Cloudflare D1 Pro gating without password bloat.*
 
 ### Stage 1 — Rebrand, Domain, Landing, Compliance & Ops
-- [ ] Rebrand app title, copy, PWA manifest, icons, and Strava Worker metadata to **VeloTorq** (`velotorq.com`), while keeping storage-key fallback (`velovista.*`) and adding a JSON backup/migration prompt on the old `app.velovista.workers.dev` origin.
+- [x] **Rename app from VeloVista → VeloTorq (`velotorq.com`):** Update brand name across UI (`TopHeaderBar`, hero, modals, toasts), `index.html`, `package.json`, `README.md`, `public/manifest.webmanifest`, PWA icons, `.FIT`/`.TCX`/backup export labels, and Strava Worker metadata — while preserving `velovista.*` `localStorage`/IndexedDB read fallback and adding a JSON backup/migration prompt on the old `app.velovista.workers.dev` origin.
 - [ ] Attach `velotorq.com` custom domain in `wrangler.jsonc` (keeping Worker name stable so secrets stay intact; consolidate duplicate `workers/strava-oauth/wrangler.toml`) and update `ALLOWED_ORIGINS` + Strava OAuth callback URL.
 - [ ] Split lightweight mobile-first **`/` landing page** (5 Core Values, demo video, Free/Pro summary, Open Graph/Twitter meta tags, and **"Email Link to My Pain-Cave Laptop"** capture for mobile/Safari visitors) from **`/app` WebGL cockpit**; add upfront non-Chrome BLE banner and React `ErrorBoundary` around `ThreeRoadStage`.
 - [ ] Publish **Privacy Policy** (explicitly stating **48h Strava revocation clearing** + 30d general deletion), **Terms of Service**, and **Pause/Refund Policy** pages/modals.
 - [ ] Fix Strava compliance & security gaps before Standard Tier submission: official **"Connect with Strava"** SVG button & **"View on Strava"** links, editable ride description (remove hardcoded promo footer & `app.velovista.workers.dev` in `stravaClient.ts`), verify `cb.scope` includes `activity:write` and auto-clear tokens on `401` in `useStravaSync.ts`, and reject missing `Origin` in `workers/strava-oauth/src/index.js`.
 - [ ] Remove user custom `.GLB` upload UI from **both** `src/components/Modals/GarageModal.tsx` and `src/components/Modals/RouteVideoModal.tsx` (keep `glbCharacterLoader` for first-party avatar) and scrub third-party bike/wheel/pro trademarks (`Colnago`/`ENVE`/`Alpecin`/pro likenesses) to original names + fair Segment PR physics.
+- [ ] Simplify pacer mode to **HoloReplay only** (remove RoboPacer toggle) and shorten `.MP4` highlight clip duration from 30s → **15s** (`src/services/rideVideoRecorder.ts`) for lower RAM & faster exports.
 - [ ] Audit & re-enable Service Worker PWA registration in `src/main.tsx`, link `public/manifest.webmanifest` in `index.html`, add `"Install App"` button, and update `public/sw.js` to bypass `/billing/*`, `/sync/*`, and `/.well-known/*`.
 - [ ] Add lean launch ops: privacy-friendly funnel analytics (landing, email-to-laptop, trainer pair, trial, upgrade, pause), Sentry client error tracking, and 1-click **"Report Trainer Issue"** modal (auto-capturing browser UA & trainer device/protocol).
 

@@ -253,7 +253,7 @@ export function SettingsSummaryModal({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `velovista-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `velotorq-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     setBackupStatus(`Exported ${history.length} ride(s) to JSON backup.`);
@@ -1059,7 +1059,7 @@ export function SettingsSummaryModal({
                                 placeholder={
                                   strava.proxyUrl
                                     ? `${strava.proxyUrl} (auto)`
-                                    : 'https://app.velovista.workers.dev'
+                                    : 'https://velotorq.com'
                                 }
                                 value={settings.stravaProxyUrl ?? ''}
                                 onChange={(e) =>

@@ -41,6 +41,38 @@ export default function App() {
   const [routeGradePct, setRouteGradePct] = useState(0);
   const [finishPromptOpen, setFinishPromptOpen] = useState(false);
   const [pendingRouteChange, setPendingRouteChange] = useState<RouteDefinition | null>(null);
+  const [originBannerDismissed, setOriginBannerDismissed] = useState(() => {
+    try {
+      return sessionStorage.getItem('velotorq.origin_banner_dismissed') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const showOldOriginBanner =
+    !originBannerDismissed &&
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'app.velovista.workers.dev' ||
+      window.location.hostname === 'app.velotorq.workers.dev');
+
+  const handleExportOriginBackup = useCallback(() => {
+    const json = persisted.exportHistoryBackupJson();
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `velotorq-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }, [persisted.exportHistoryBackupJson]);
+
+  const handleDismissOriginBanner = useCallback(() => {
+    setOriginBannerDismissed(true);
+    try {
+      sessionStorage.setItem('velotorq.origin_banner_dismissed', '1');
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
 
   const unitSystem = persisted.settings.unitSystem ?? 'metric';
 
@@ -457,6 +489,37 @@ export default function App() {
           setActiveModal('settings');
         }}
       />
+
+      {showOldOriginBanner && (
+        <div
+          className="glass-card"
+          role="status"
+          style={{
+            position: 'fixed',
+            top: 76,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 46,
+            padding: '10px 16px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            flexWrap: 'wrap',
+            justifyContent: 'center',
+          }}
+        >
+          <span style={{ fontSize: 13 }}>
+            VeloVista has moved to <strong>VeloTorq</strong> (velotorq.com). Export a backup before
+            switching origins.
+          </span>
+          <button className="btn btn-primary btn-sm" onClick={handleExportOriginBackup}>
+            Export Backup (.json)
+          </button>
+          <button className="btn btn-outline btn-sm" onClick={handleDismissOriginBanner}>
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {!sim.rideStarted && sim.recoverableDraft && (
         <div

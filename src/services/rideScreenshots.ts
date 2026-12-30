@@ -64,7 +64,7 @@ export function buildScreenshotFilename(
   const idx = String(index + 1).padStart(2, '0');
   const routeSlug = slugifyLabel(routeId);
   const labelSlug = slugifyLabel(shot.label);
-  return `velovista-${routeSlug}-${idx}-${labelSlug}.jpg`;
+  return `velotorq-${routeSlug}-${idx}-${labelSlug}.jpg`;
 }
 
 function drawRoundedRect(
@@ -140,7 +140,7 @@ export function drawRideOverlayFrame(
   ctx.fillRect(0, outH - 120, outW, 120);
 
   // Bottom-left brand & route pill
-  const leftText = `VeloVista · ${meta.routeName}`;
+  const leftText = `VeloTorq · ${meta.routeName}`;
   ctx.font = '700 20px system-ui, -apple-system, sans-serif';
   const leftSub = meta.label;
   ctx.font = '600 13px system-ui, -apple-system, sans-serif';

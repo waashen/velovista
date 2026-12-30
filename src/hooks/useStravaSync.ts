@@ -19,7 +19,7 @@ import {
   type StravaUploadPhase,
 } from '../services/exporters/stravaClient';
 
-const STRAVA_PENDING_CONFIG_KEY = 'velovista.strava.oauth_config.v1';
+const STRAVA_PENDING_CONFIG_KEY = 'velotorq.strava.oauth_config.v1';
 
 export interface RideUploadState {
   phase: StravaUploadPhase;

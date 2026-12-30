@@ -53,7 +53,7 @@ function getRaceDossardTexture(): THREE.Texture {
       ctx.font = 'bold 11px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('VELOVISTA', 64, 13);
+      ctx.fillText('VELOTORQ', 64, 13);
 
       ctx.fillStyle = '#0f172a';
       ctx.font = '900 58px system-ui, sans-serif';

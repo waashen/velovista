@@ -1,4 +1,4 @@
-# VeloVista Deployment Rules
+# VeloTorq Deployment Rules
 
 - **Never deploy uncommitted or unpushed changes.** This applies to Cloudflare Workers (`npm run deploy:cf`, `wrangler deploy`), standalone Workers (`workers/strava-oauth`), and any other deploy command or MCP action.
 - Before deploying, verify both conditions are satisfied:

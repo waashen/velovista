@@ -1,4 +1,4 @@
-name: Deploy VeloVista to GitHub Pages
+name: Deploy VeloTorq to GitHub Pages
 
 on:
   push:

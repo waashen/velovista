@@ -20,9 +20,9 @@ function collectRelativeFiles(rootDir: string, subDir: string): string[] {
   return results;
 }
 
-function velovistaSwPrecache(): Plugin {
+function velotorqSwPrecache(): Plugin {
   return {
-    name: 'velovista-sw-precache',
+    name: 'velotorq-sw-precache',
     apply: 'build',
     writeBundle(options) {
       const outDir = options.dir ? path.resolve(options.dir) : path.resolve('dist');
@@ -46,7 +46,7 @@ function velovistaSwPrecache(): Plugin {
       let sw = fs.readFileSync(swPath, 'utf8');
       sw = sw.replace(
         /const CACHE_NAME = '[^']*';/,
-        `const CACHE_NAME = 'velovista-${hash}';`,
+        `const CACHE_NAME = 'velotorq-${hash}';`,
       );
       sw = sw.replace(
         /const PRECACHE_URLS = \[[^\]]*\];/,
@@ -59,7 +59,7 @@ function velovistaSwPrecache(): Plugin {
 
 export default defineConfig({
   base: './',
-  plugins: [react(), velovistaSwPrecache()],
+  plugins: [react(), velotorqSwPrecache()],
   server: {
     port: 5173,
     host: true,

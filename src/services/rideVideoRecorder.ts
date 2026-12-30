@@ -469,7 +469,7 @@ export async function createWebCodecsMp4Session(opts?: {
 
   const recordError = (stage: string, err: unknown) => {
     const msg = err instanceof Error ? err.message : String(err);
-    console.error('[VeloVista Video]', stage, err);
+    console.error('[VeloTorq Video]', stage, err);
     if (!fatalError) {
       fatalError = err;
       fatalErrorMessage = `${stage}: ${msg}`;
@@ -593,7 +593,7 @@ export async function createWebCodecsMp4Session(opts?: {
           fatalErrorMessage = 'no frames captured';
         }
         console.error(
-          '[VeloVista Video] finalize aborted',
+          '[VeloTorq Video] finalize aborted',
           JSON.stringify({
             fatalError: fatalErrorMessage ?? (fatalError ? String(fatalError) : null),
             encodedFrames,
@@ -667,7 +667,7 @@ export function buildClipFilename(
   index: number,
 ): string {
   const idx = String(index + 1).padStart(2, '0');
-  return `velovista-${slugify(routeId)}-clip-${idx}-${slugify(clip.label)}.${clip.extension}`;
+  return `velotorq-${slugify(routeId)}-clip-${idx}-${slugify(clip.label)}.${clip.extension}`;
 }
 
 export function downloadRideVideoClip(

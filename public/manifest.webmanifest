@@ -1,7 +1,7 @@
 {
-  "name": "VeloVista — Indoor Bike Cruiser",
-  "short_name": "VeloVista",
-  "description": "Speed-synced POV cycling video & 3D scenic road trainer with zero-shifting ERG mode and 24-speed virtual shifting.",
+  "name": "VeloTorq — Indoor Smart Trainer",
+  "short_name": "VeloTorq",
+  "description": "Indoor smart-trainer cycling cockpit combining speed-synced 3D scenic routes, YouTube workouts, realistic biomechanics, and 24-speed virtual shifting.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

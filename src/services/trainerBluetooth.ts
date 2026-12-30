@@ -201,7 +201,7 @@ export class TrainerBluetoothManager {
   async connectTrainer(): Promise<void> {
     if (!TrainerBluetoothManager.isSupported() || !navigator.bluetooth) {
       throw new Error(
-        'Web Bluetooth is not available in this browser. Open VeloVista in Chrome or Edge on desktop.',
+        'Web Bluetooth is not available in this browser. Open VeloTorq in Chrome or Edge on desktop.',
       );
     }
 

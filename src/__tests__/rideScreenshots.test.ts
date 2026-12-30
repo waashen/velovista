@@ -102,7 +102,7 @@ describe('rideScreenshots helpers', () => {
       distanceM: 520,
     };
     expect(buildScreenshotFilename('Alpe d’Huez', shot, 0)).toBe(
-      'velovista-alpe-d-huez-01-sprint-peak.jpg',
+      'velotorq-alpe-d-huez-01-sprint-peak.jpg',
     );
   });
 });

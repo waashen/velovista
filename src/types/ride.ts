@@ -18,18 +18,10 @@ export type RiderStyleId =
 
 export type HandGripTarget = 'tops' | 'hoods' | 'aero-hoods' | 'drops';
 
-export interface RiderProPhoto {
-  name: string;
-  imageUrl: string;
-  credit: string;
-}
-
 export interface RiderStyleProfile {
   id: RiderStyleId;
   name: string;
-  referencePros: string;
   avatarUrl: string;
-  proPhotos: RiderProPhoto[];
   tagline: string;
   badge: string;
   summaryTraits: {

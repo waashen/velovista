@@ -54,7 +54,7 @@ describe('rideVideoRecorder helpers', () => {
       objectUrl: 'blob:http://localhost:5173/abc',
     };
     expect(buildClipFilename("Alpine Pass '26", clip, 0)).toBe(
-      'velovista-alpine-pass-26-clip-01-ride-clip.mp4',
+      'velotorq-alpine-pass-26-clip-01-ride-clip.mp4',
     );
   });
 

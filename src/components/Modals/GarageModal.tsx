@@ -482,7 +482,7 @@ export function GarageModal({
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'velovista-cyclist-rig.glb';
+      a.download = 'velotorq-cyclist-rig.glb';
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -510,8 +510,6 @@ export function GarageModal({
     }, 125);
     return () => clearInterval(timer);
   }, [open]);
-
-  const activePhoto = resolved.style.proPhotos[0];
 
   return (
     <ModalShell
@@ -557,30 +555,19 @@ export function GarageModal({
                 draggingRef.current = false;
               }}
             />
-            {activePhoto && (
-              <div
-                className="garage-stage-portrait"
-                title={`${activePhoto.name} — ${activePhoto.credit}`}
-              >
-                <img
-                  key={activePhoto.imageUrl}
-                  src={activePhoto.imageUrl}
-                  alt={activePhoto.name}
-                  width={44}
-                  height={44}
-                  onError={(e) => {
-                    const img = e.currentTarget;
-                    if (img.dataset.fallbackApplied) return;
-                    img.dataset.fallbackApplied = '1';
-                    img.src = resolved.style.avatarUrl;
-                  }}
-                />
-                <div className="garage-stage-portrait-meta">
-                  <strong>{activePhoto.name}</strong>
-                  <span>{resolved.style.name}</span>
-                </div>
+            <div className="garage-stage-portrait" title={resolved.style.name}>
+              <img
+                key={resolved.style.avatarUrl}
+                src={resolved.style.avatarUrl}
+                alt={`${resolved.style.name} posture profile`}
+                width={44}
+                height={44}
+              />
+              <div className="garage-stage-portrait-meta">
+                <strong>{resolved.style.name}</strong>
+                <span>{resolved.style.badge}</span>
               </div>
-            )}
+            </div>
           </div>
           <div className="garage-posture-bar" role="group" aria-label="Rider posture">
             {POSTURE_OPTIONS.map((opt) => (
@@ -815,7 +802,6 @@ export function GarageModal({
             {tab === 'style' &&
               RIDER_STYLE_CATALOG.map((item) => {
                 const selected = resolved.style.id === item.id;
-                const photo = item.proPhotos[0];
                 return (
                   <button
                     key={item.id}
@@ -826,23 +812,6 @@ export function GarageModal({
                     onClick={() => onChangeLoadout({ ...loadout, styleId: item.id })}
                   >
                     <div className="garage-style-media">
-                      {photo ? (
-                        <img
-                          className="garage-style-photo"
-                          src={photo.imageUrl}
-                          alt={`${photo.name} — ${item.name}`}
-                          title={`${photo.name} — ${photo.credit}`}
-                          width={54}
-                          height={54}
-                          loading="lazy"
-                          onError={(e) => {
-                            const img = e.currentTarget;
-                            if (img.dataset.fallbackApplied) return;
-                            img.dataset.fallbackApplied = '1';
-                            img.src = item.avatarUrl;
-                          }}
-                        />
-                      ) : null}
                       <img
                         className="garage-style-avatar-mini"
                         src={item.avatarUrl}
@@ -857,7 +826,6 @@ export function GarageModal({
                         <strong>{item.name}</strong>
                         <span className="garage-badge">{item.badge}</span>
                       </div>
-                      <span className="garage-style-pros">Ref: {item.referencePros}</span>
                       <span className="garage-item-sub">{item.tagline}</span>
                       <div className="garage-style-traits">
                         <span className="garage-trait-chip">{item.summaryTraits.hip}</span>
@@ -1074,7 +1042,7 @@ export function GarageModal({
                 >
                   <div className="garage-item-body">
                     <div className="garage-item-top">
-                      <strong>VeloVista Pro Cyclist</strong>
+                      <strong>VeloTorq Pro Cyclist</strong>
                       <span className="garage-badge">
                         {isDefaultProGlb && glbReport
                           ? `${glbReport.matchedSlots.length}/21 bones · ${glbReport.convention}${glbReport.fingerBoneCount > 0 ? ` · ${glbReport.fingerBoneCount} fingers` : ''} · scale ${glbReport.scaleFactor.toFixed(2)}×`
@@ -1125,7 +1093,7 @@ export function GarageModal({
                   </div>
                   <span className="garage-item-sub">
                     Export the 21-bone rest template to sculpt in Blender, or load a Mixamo /
-                    Blender / VeloVista .GLB character driven by live postures.
+                    Blender / VeloTorq .GLB character driven by live postures.
                   </span>
                   <div className="garage-avatar-actions">
                     <button

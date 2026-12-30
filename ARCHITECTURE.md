@@ -1,6 +1,6 @@
-# VeloVista Architecture
+# VeloTorq Architecture
 
-VeloVista is an indoor smart-trainer cycling app built with **React 19, TypeScript, Vite, and Three.js**. It pairs directly with Bluetooth FTMS smart trainers (or runs offline in Desk Simulator mode) and drives speed-synced **3D scenic worlds**, **local MP4/MOV videos**, or **YouTube POV rides**.
+VeloTorq is an indoor smart-trainer cycling app built with **React 19, TypeScript, Vite, and Three.js**. It pairs directly with Bluetooth FTMS smart trainers (or runs offline in Desk Simulator mode) and drives speed-synced **3D scenic worlds**, **local MP4/MOV videos**, or **YouTube POV rides**.
 
 ## Layer Diagram
 

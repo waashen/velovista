@@ -4,7 +4,7 @@ import {
   STRAVA_OAUTH_STATE_KEY,
   STRAVA_SESSION_KEY,
   STRAVA_UPLOADS_URL,
-  VELOVISTA_APP_URL,
+  VELOTORQ_APP_URL,
   buildStravaActivityDescription,
   buildStravaAuthorizeUrl,
   checkStravaProxyHealth,
@@ -207,13 +207,20 @@ describe('Strava client config, OAuth & storage', () => {
     clearStravaSession();
     expect(localStorage.getItem(STRAVA_SESSION_KEY)).toBeNull();
     expect(loadStravaSession()).toBeNull();
+
+    // Backward-compatible fallback read for legacy velovista.strava.session.v1 key
+    localStorage.setItem('velovista.strava.session.v1', JSON.stringify(BASE_SESSION));
+    expect(loadStravaSession()).toEqual(BASE_SESSION);
+    clearStravaSession();
+    expect(localStorage.getItem('velovista.strava.session.v1')).toBeNull();
+    expect(loadStravaSession()).toBeNull();
   });
 
   it('checks proxy health, exchanges code, refreshes expiring tokens, and deauthorizes', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.endsWith('/health')) {
-        return jsonRes({ ok: true, service: 'velovista-strava-oauth', configured: true, client_id: '99887' });
+        return jsonRes({ ok: true, service: 'velotorq-strava-oauth', configured: true, client_id: '99887' });
       }
       if (url.endsWith('/strava/exchange')) {
         return jsonRes({
@@ -241,7 +248,7 @@ describe('Strava client config, OAuth & storage', () => {
     const health = await checkStravaProxyHealth(TEST_CONFIG.proxyUrl, fetchMock);
     expect(health).toEqual({
       ok: true,
-      service: 'velovista-strava-oauth',
+      service: 'velotorq-strava-oauth',
       configured: true,
       clientId: '99887',
     });
@@ -316,13 +323,13 @@ describe('Strava client config, OAuth & storage', () => {
     expect(phases).toEqual(['exporting', 'uploading', 'processing', 'processing', 'synced']);
     expect(capturedForm).not.toBeNull();
     expect(capturedForm!.get('data_type')).toBe('fit');
-    expect(capturedForm!.get('name')).toBe('VeloVista: Alpine Climb');
-    expect(capturedForm!.get('external_id')).toBe('velovista-ride-strava-test-1');
+    expect(capturedForm!.get('name')).toBe('VeloTorq: Alpine Climb');
+    expect(capturedForm!.get('external_id')).toBe('velotorq-ride-strava-test-1');
     const uploadedDesc = String(capturedForm!.get('description') ?? '');
     expect(uploadedDesc).toContain('Duration: 01:00');
     expect(uploadedDesc).toContain('Avg Power: 245 W (Max: 310 W)');
     expect(uploadedDesc).toContain('Avg Heart Rate: 156 bpm');
-    expect(uploadedDesc).toContain(VELOVISTA_APP_URL);
+    expect(uploadedDesc).toContain(VELOTORQ_APP_URL);
     const file = capturedForm!.get('file') as File;
     expect(file.size).toBeGreaterThan(100);
     const header = new Uint8Array(await file.slice(8, 12).arrayBuffer());
@@ -382,7 +389,7 @@ describe('Strava client config, OAuth & storage', () => {
   it('formats rich Strava activity description in metric and imperial and builds edit URL', () => {
     const ride = makeSampleRide();
     const metric = buildStravaActivityDescription(ride, 'metric');
-    expect(metric).toContain('VeloVista Indoor Ride — Alpine Climb');
+    expect(metric).toContain('VeloTorq Indoor Ride — Alpine Climb');
     expect(metric).toContain('Duration: 01:00');
     expect(metric).toContain('Distance: 0.52 km');
     expect(metric).toContain('Elevation Gain: 18 m');
@@ -392,7 +399,7 @@ describe('Strava client config, OAuth & storage', () => {
     expect(metric).toContain('Avg Heart Rate: 156 bpm');
     expect(metric).toContain('Energy: 15 kJ');
     expect(metric).toContain('Segments Completed: 1');
-    expect(metric).toContain(`Ride with VeloVista: ${VELOVISTA_APP_URL}`);
+    expect(metric).toContain(`Ride with VeloTorq: ${VELOTORQ_APP_URL}`);
 
     const imperialNoHr = buildStravaActivityDescription(
       { ...ride, avgHeartRateBpm: null, segmentsCompleted: 0 },
@@ -403,7 +410,7 @@ describe('Strava client config, OAuth & storage', () => {
     expect(imperialNoHr).toContain('mph');
     expect(imperialNoHr).not.toContain('Avg Heart Rate');
     expect(imperialNoHr).not.toContain('Segments Completed');
-    expect(imperialNoHr).toContain(VELOVISTA_APP_URL);
+    expect(imperialNoHr).toContain(VELOTORQ_APP_URL);
 
     expect(getStravaActivityEditUrl(555666777)).toBe(
       'https://www.strava.com/activities/555666777/edit',
@@ -477,7 +484,7 @@ describe('Cloudflare Worker Strava OAuth proxy', () => {
     const healthJson = await healthRes.json();
     expect(healthJson).toEqual({
       ok: true,
-      service: 'velovista-strava-oauth',
+      service: 'velotorq-strava-oauth',
       configured: true,
       client_id: '12345',
     });
@@ -608,7 +615,7 @@ describe('Cloudflare Worker Strava OAuth proxy', () => {
       if (url === `${origin}/health`) {
         return jsonRes({
           ok: true,
-          service: 'velovista-strava-oauth',
+          service: 'velotorq-strava-oauth',
           configured: true,
           client_id: '14778',
         });

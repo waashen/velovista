@@ -67,7 +67,7 @@ export default {
 
     if (request.method === 'GET' && url.pathname === '/health') {
       const configured = Boolean(env?.STRAVA_CLIENT_ID && env?.STRAVA_CLIENT_SECRET);
-      const payload = { ok: true, service: 'velovista-strava-oauth', configured };
+      const payload = { ok: true, service: 'velotorq-strava-oauth', configured };
       if (env?.STRAVA_CLIENT_ID) {
         payload.client_id = String(env.STRAVA_CLIENT_ID);
       }

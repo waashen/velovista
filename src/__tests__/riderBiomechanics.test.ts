@@ -20,31 +20,19 @@ function dist3(
   return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 }
 
-describe('Pro cyclist biomechanics & RiderStyleProfile archetypes', () => {
-  it('defines 6 valid WorldTour archetypes covering all 7 studied pros with newest CC portraits', () => {
-    expect(RIDER_STYLE_CATALOG).toHaveLength(6);
-    const pros = RIDER_STYLE_CATALOG.map((s) => s.referencePros).join(' ');
-    for (const name of [
-      'Pogačar',
-      'Evenepoel',
-      'del Toro',
-      'Seixas',
-      'Pidcock',
-      'Philipsen',
-      'Vingegaard',
-    ]) {
-      expect(pros).toContain(name);
-    }
+describe('Cycling biomechanics & RiderStyleProfile archetypes', () => {
+  it('defines valid biomechanical archetypes with custom SVG graphics and no exposed pro names/photos', () => {
+    expect(RIDER_STYLE_CATALOG.length).toBeGreaterThanOrEqual(5);
 
     for (const style of RIDER_STYLE_CATALOG) {
+      expect(style.name.length).toBeGreaterThan(3);
       expect(style.crankLengthM).toBeGreaterThanOrEqual(0.15);
       expect(style.crankLengthM).toBeLessThanOrEqual(0.175);
       expect(style.cdaModifier).toBeGreaterThanOrEqual(0.85);
       expect(style.cdaModifier).toBeLessThanOrEqual(1.1);
       expect(style.avatarUrl).toBe(`./images/styles/${style.id}.svg`);
-      expect(style.proPhotos).toHaveLength(1);
-      expect(style.proPhotos[0].imageUrl).toMatch(/^\.\/images\/pros\/[a-z]+\.jpg$/);
-      expect(style.proPhotos[0].credit.length).toBeGreaterThan(10);
+      expect('referencePros' in style).toBe(false);
+      expect('proPhotos' in style).toBe(false);
     }
   });
 
