@@ -178,6 +178,20 @@ export function BikeComputerCard({
 
   const mapRoutePaths = (
     <>
+      {mapProj.waterPolygons.map((w) => (
+        <path
+          key={w.id}
+          d={w.pathD}
+          fill={w.color}
+          fillOpacity={0.55}
+          stroke={w.strokeColor}
+          strokeWidth={0.9}
+          strokeOpacity={0.82}
+          strokeLinejoin="round"
+          vectorEffect={isScaled ? 'non-scaling-stroke' : undefined}
+        />
+      ))}
+
       <path
         d={mapProj.fullPathD}
         fill="none"
@@ -429,8 +443,8 @@ export function BikeComputerCard({
                   onClick={() => onChangeScaleMode(isScaled ? 'full' : 'scaled')}
                   title={
                     isScaled
-                      ? 'Focused view (2 mi map · 1 mi profile) — click for Full route'
-                      : 'Full route view — click for Focused view (2 mi map · 1 mi profile)'
+                      ? 'Focused view (1 km map · 1 mi profile) — click for Full route'
+                      : 'Full route view — click for Focused view (1 km map · 1 mi profile)'
                   }
                   aria-label="Toggle focused route view"
                   aria-pressed={isScaled}
@@ -571,7 +585,7 @@ export function BikeComputerCard({
                     fontSize={10}
                     fontWeight={700}
                   >
-                    2 mi rad
+                    1 km rad
                   </text>
                 )}
               </svg>

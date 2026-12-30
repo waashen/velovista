@@ -1,26 +1,37 @@
-# VeloVista Roadmap & Progress Plan
+# VeloVista Engineering Backlog & Roadmap *(Rebranding to VeloTorq in Stage 1)*
 
-**Current Baseline:** `v1.1.0` (`5a49264`) · **Tests:** 5/5 suites, 40/40 passing · **Live App:** https://waashen.github.io/velovista/
+**Current Baseline:** `v1.2.0` · **Tests:** 17/17 suites, 168/168 passing · **Live App:** https://app.velovista.workers.dev/  
+**Companion Doc:** Business strategy, pricing, and founder launch orchestration live in `velotorq_monetization_plan.md`.
 
 ## Product Vision & Signature Highlights
 
-VeloVista is a focused solo indoor smart-trainer platform built around two differentiators that major platforms do not combine:
+VeloVista (soon **VeloTorq**) is a focused solo indoor smart-trainer platform built around two differentiators that major platforms do not combine:
 
-1. **YouTube During Structured Workouts ("Watch & Train")** — Run full ERG/SIM structured workouts over any YouTube video (race replays, scenic 4K POV, podcasts, films) with minimal unobtrusive HUD, live interval power trace, audio cues, and smooth playback controls.
+1. **YouTube During Structured Workouts ("Watch & Train")** — Run full ERG/SIM structured workouts over embed-enabled YouTube videos (race replays, scenic 4K POV, podcasts, films) with minimal unobtrusive HUD, live interval power trace, audio cues, and smooth playback controls.
 2. **Enhanced Biomechanics + Realistic 3D Avatars** — Pair high-fidelity rigged `.glb` (`SkinnedMesh`) avatars with real-time cycling biomechanics (IK, bike-fit parameterization, torque-coupled kinematics, BLE Cycling Dynamics, and optional EMG-style muscle-activation visualization).
    - **Combined Signature Mode:** Optional 75/25 Split or floating PiP pairing YouTube playback alongside the live 3D Biomechanics Avatar + Muscle Heatmap + slim interval bar.
 
-### Core Values & 5-Pillar Winning Strategy *(Product Guardrails for Every Release)*
-1. **Extremely Lightweight:** Stay a lightweight browser PWA with **<10-second launch** and zero multi-GB mandatory update walls. Enforce strict bundle/asset budgets, lazy-load heavy 3D/modal chunks, and keep WebGL frame pacing smooth on older MacBooks, spare pain-cave laptops, and integrated GPUs.
-2. **Personal Sanctuary — Not a Social Media Platform:** Keep the experience local-first, private, and distraction-free (IndexedDB durability, zero mandatory MMO lobbies, zero cartoon power-ups or social feed clutter). Focus motivation on self-comparison (HoloReplay PB ghost, personal segment PRs, and static W/kg benchmarks).
-3. **Built for Serious Amateur Cyclists:** Prioritize fine-tuned longitudinal bike physics (gravity, rolling resistance, posture/altitude CdA, smooth descent coast-down), native 24-speed zero-shifting virtual gearing, structured training (`.zwo`/`.mrc`, FTP Test, NP/IF/TSS analytics), and real-time biomechanics (Pro Rider Archetypes, parameterized bike-fit, Bio-Scan muscle heatmap).
-4. **"Watch & Train" + Curated Real-World Immersion:** Pair handcrafted curated real-GPS 3D routes with effortless user-supplied YouTube workouts/POV videos, local `MP4`/`MOV` playback, and custom `.GPX` elevation-profile sync in one unified cockpit.
-5. **Zero Lock-In & Honest Local Ownership:** Work cleanly with any standard FTMS smart trainer (no proprietary shifting hardware or third-party helper apps) and guarantee clean `.FIT`/`.TCX` exports and JSON backups so riders always own their data.
+### Engineering Guardrails *(Enforce in Every Release)*
+- **Lightweight & Fast (<10s / 60 fps):** Keep strict bundle/asset budgets, lazy-load heavy 3D/modal chunks, and maintain smooth 60 fps on older pain-cave laptops and integrated GPUs.
+- **Local-First & Offline-Safe:** Persist rides, checkpoints, and PBs locally in IndexedDB; rides must never break when Wi-Fi drops.
+- **Hardware-Agnostic Physics Core:** Standard Web Bluetooth FTMS/CPS/HRM + native 24-speed virtual shifting (zero proprietary shifting hardware) and fair, realistic physics.
+- **Curated First-Party Content Only:** Keep Garage 100% first-party curated (no user `.glb` upload; clean original names without third-party bike/pro trademarks).
+- **Clean Data Ownership:** Always preserve manual `.FIT`/`.TCX` export and JSON backups.
 
 ### Explicit Non-Goals
 - MMO multiplayer servers, live peloton chat, or global mass-start racing infrastructure.
-- Massive open-world fantasy maps or multi-gigabyte native installers (keep scenic 3D routes crisp, compact, and fast-loading).
-- User-uploaded custom `.glb` rider/bike imports (keep Garage 100% first-party curated content).
+- Massive open-world fantasy maps or multi-gigabyte native installers.
+- User-uploaded custom `.glb` rider/bike imports.
+
+---
+
+## Release Cutline *(What’s Next — Maps Backlog to Launch Stages)*
+
+| Release Stage | Engineering Scope |
+| --- | --- |
+| **Now — Stage 1: Soft Free Beta** | Polish flagship **Grimsel Pass (`alpine`)** realism & 60 fps performance + localhost Spectator Mode; rebrand to `velotorq.com` + legal pages + Strava code compliance fixes; lightweight **`/` landing page** (mobile-to-laptop email capture + OG tags) + `ErrorBoundary`; remove user `.glb` upload (both modals) & scrub Garage trademarks; fix SW registration; add basic funnel analytics, Sentry & "Report Trainer Issue" button. |
+| **Next — Stage 2: Public Paid Launch** | Polish additional curated routes; fix ERG manual-offset overwrite bug; ship **FTP Test**, expanded 30–90 min workouts, `.zwo`/`.mrc` import, **"Interact with YouTube"** ad-skip toggle & local `MP4`/`MOV` picker; ship **Stripe + Cloudflare D1** billing, 14-day trial & Pro gating (with Cancel-at-Period-End + 1-click Resume, Founding refunds/cap, 6-digit email recovery). |
+| **Later — v1.1+ Post-Launch** | Full Phase 3 Watch & Train playlists + NP/IF/TSS analytics + Intervals.icu sync; Phase 2 Bio-Scan Muscle Heatmap + BLE Cycling Dynamics + un-hiding Bike-Fit tab; 2-device active cap + D1 cloud PB/profile sync (`rideDb.ts` v2 `segmentEfforts` + `ghostSplits`) + static W/kg Segment benchmark tiers. |
 
 ---
 
@@ -59,7 +70,7 @@ flowchart LR
 | --- | --- | --- |
 | **Baseline (`v1.1.0`)** | Prototype foundation, Garage, virtual `.FIT`/`.TCX`, separated procedural anatomy | Done |
 | **Phase 1** | Core Trust, Physics Fixes, Metric/Imperial & Domain Architecture | Done (Phase 1A + Phase 1B Strava Integration) |
-| **Phase 2** | Enhanced Biomechanics & Realistic Avatars *(Highlight #2)* | In Progress (Pro study, `RiderPose` & `RiderStyleProfile` complete) |
+| **Phase 2** | Enhanced Biomechanics, Realistic Avatars & Lightweight World Polish *(Highlight #2)* | In Progress (Pro study, `RiderPose`, rigged `.glb`, PMREM/PBR, real-DEM terrain done; Grimsel Pass polish next) |
 | **Phase 3** | "Watch & Train" YouTube Workouts & Analytics *(Highlight #1)* | Not Started |
 | **Phase 4** | VeloTorq Rebrand, Personal Segments / PB Sync & Stripe Entitlements | Not Started |
 
@@ -141,13 +152,26 @@ flowchart LR
 
 ### Pure Biomechanics vs. Pluggable Rendering
 - [x] Split pure-TS `RiderPose` (`src/core/dynamics/ikMath.ts`, `src/core/dynamics/riderPose.ts` — Sports Dynamics, zero Three.js) from `createCyclistRig3D.ts` (3D Rendering) so procedural and `.glb` riders share identical kinematics and posture math.
-- [ ] Implement humanoid bone-retargeting IK in `src/engine3d/cyclist/glbRigLoader.ts` so loaded rigged `.glb` `SkinnedMesh` avatars pedal smoothly, phase-lock to the crank, and blend postures instead of freezing or looping static clips.
+- [x] Implement humanoid bone-retargeting IK (`src/engine3d/cyclist/humanoidBoneDriver.ts`, `glbCharacterLoader.ts`) so loaded rigged `.glb` `SkinnedMesh` avatars pedal smoothly, phase-lock to the crank, and blend postures.
 
 ### Realistic `.glb` Avatar & Materials
-- [ ] Produce and integrate a realistic rigged `.glb` `SkinnedMesh` cyclist with separated apparel layers (body, jersey, bibs, socks, shoes, gloves, helmet, glasses) and clean UVs for dynamic kit textures.
-- [ ] Upgrade materials with PBR micro-normal/roughness maps and `MeshPhysicalMaterial` cloth sheen for Lycra jerseys, carbon weave, skin, and asphalt.
-- [ ] Add scene-wide `PMREMGenerator` IBL (`scene.environment`) in `src/components/ThreeRoadStage.tsx` and `src/components/Modals/GarageModal.tsx`.
-- [ ] Tighten the player directional shadow frustum (2048px) and add soft tire contact shadows.
+- [x] Produce and integrate a realistic rigged `.glb` `SkinnedMesh` cyclist (`public/models/velovista-quad-cyclist.glb`) with separated apparel layers and dynamic kit materials.
+- [x] Upgrade materials with PBR micro-normal/roughness maps (`src/engine3d/textures/pbrMicroTextures.ts`) and `MeshPhysicalMaterial` cloth sheen.
+- [x] Add scene-wide `PMREMGenerator` IBL (`createOutdoorEnvironment` in `src/components/ThreeRoadStage.tsx` and `GarageModal.tsx`).
+- [x] Tighten the player directional shadow frustum (`riderShadowSun` + dual crisp shadow shader) and add soft tire/ground contact shadows.
+- [x] Bake real-world DEM roadside terrain profiles (`scripts/bake-real-terrain.mjs`, `src/data/realTerrainData.ts`) and regional `ez-tree` flora (`src/engine3d/world/ezTreeFactory.ts`, `regionalFlora.ts`).
+
+### Lightweight World Realism & GPU/CPU Performance *(60 fps on Pain-Cave Laptops)*
+> **v1 Polish Scope:** Focus all v1 visual realism upgrades strictly on **Grimsel Pass — Swiss Alps (`alpine`)** as the flagship showcase route. Keep **Big Sur (`coastal`)** and **Kyoto (`kyoto`)** intact in the app—do **not** delete or modify them for now.
+
+- [ ] **Photographic Sky, Cloud Shadows & Atmospheric Depth:** Upgrade `createSkyDome` (`src/engine3d/world/worldMeshes.ts`) to compressed 2K panoramic WebP skies per theme (or baked/scrolling cloud layer) + matching horizon haze band, cool sky-blue hemisphere shadow fill with warmer sun key / ACES Filmic contrast, exponential fog matched to lower sky horizon, **scrolling valley cloud shadows** multiplying road & terrain sunlight (`0.82–1.0` slow 2D noise in fragment shaders), and **distant mountain horizon rock/snow breakup + cool blue aerial perspective** in `buildMountainHorizon`.
+- [ ] **Water Shading Realism (Anti-Moiré, Fresnel & Wet Shore):** In `buildCurvedLakeWaterRibbon` / `buildCorridorWaterSurfaceMesh` (`src/engine3d/world/terrainEngine.ts`), switch to dual-scale scrolling normal maps with mipmaps + anisotropy to eliminate grazing-angle moiré striping, add cheap analytic Fresnel sky-horizon reflection (`pow(1.0 - dot(N, V), 4.0)` — zero extra render pass), and darken a damp shoreline terrain band (`~1.5 m` above water level).
+- [ ] **Photographic PBR Surface Textures:** Replace pure canvas-noise road/terrain fills with compact tileable CC0 photographic PBR textures (albedo + normal + roughness WebP/KTX2 for weathered alpine tarmac, fractured cliff rock, pine soil, coastal grass) layered with existing `applyTerrainAntiTilingShader`, slope-based rock/grass blending, and a softened/feathered gravel road-to-terrain edge transition.
+- [ ] **Instanced Trees + Baked Far-Hillside Billboards:** Convert near-road `ez-tree` props (`src/engine3d/world/ezTreeFactory.ts`, `ThreeRoadStage.tsx`) to `THREE.InstancedMesh` with **per-instance `instanceColor` foliage tint variation** (dark spruce, olive, sun-lit tips) and pre-bake tree impostor billboards (2 crossed alpha-tested quads, 4 tris) for 70–350 m hillsides (dense forests in ~2 draw calls).
+- [ ] **Low-Poly Hero Landmarks, Roadside Micro-Clutter & Grounding AO:** Add theme-authentic instanced landmarks with baked vertex-color base AO (alpine snow-poles, granite guard stones, stone retaining walls/galleries, km markers/trail signs, coastal bridge arches, wooden guardrails, Kyoto cedar posts/torii gates), instanced roadside scree pebbles/wildflowers, and baked base AO (~30% darkened bottom vertices) on rocks, posts, and grass clumps plus soft ground contact AO under props.
+- [ ] **Incremental Ring-Buffer Slot Updates:** In `src/components/ThreeRoadStage.tsx`, recompute only newly entered slots (`delta = firstSlot - lastSlot`) on `prop`, `grass`, and `accent` advance instead of rebuilding entire pools (~95% less slot-advance CPU spike).
+- [ ] **Shadow Budget, Dynamic DPR & Asset Compression:** Decouple world `sun` shadow resolution (512–1024px / optional half-rate update) from crisp `riderShadowSun`, add automatic FPS-aware dynamic DPR scaling (`2.0 → 1.25` when `<50 fps`), delete orphaned `public/models/velovista-pro-cyclist.glb` (5.5 MB), and Meshopt/Draco-compress `velovista-quad-cyclist.glb` (12 MB).
+- [ ] **Localhost-Only Spectator / Route Flythrough Mode *(Dev Tooling)*:** Strictly gated to localhost (`import.meta.env.DEV` / `localhost` / `127.0.0.1`, never exposed in production builds) for rapid 3D route & scenery QA: toggleable fast-travel speed multiplier (`1× / 5× / 15× / 30×`), route distance scrubber / jump-to-meter slider (e.g., jump straight to KOMs/bridges/landmarks), `←`/`→` distance nudge, and automatic suppression of ride recording, PB writes, and Strava export while active.
 
 ### Parameterized Bike-Fit & Advanced Kinematics
 - [ ] Parameterize Rider Anthropometry & Bike-Fit (height, inseam, torso/arm ratio, saddle height & setback, crank length `165–175 mm`, bar stack/reach, cleat fore-aft) and expose controls in `GarageModal.tsx`.
@@ -200,34 +224,38 @@ flowchart LR
 
 ---
 
-## Phase 4 — VeloTorq Rebrand, Personal Segments / PB Sync & Stripe Entitlements
+## Phase 4 — VeloTorq Rebrand, Landing / Ops, Personal PB Sync & Stripe Entitlements
 
-*Goal: Ship production domain/brand polish, rich local+cloud personal PB tracking, and lightweight Stripe + Cloudflare D1 Pro gating without password/auth bloat.*
+*Goal: Ship production domain/brand polish, Stage 1 beta onboarding/compliance, rich local+cloud personal PB tracking, and hardened Stripe + Cloudflare D1 Pro gating without password bloat.*
 
-### Rebrand, Domain & Compliance
-- [ ] Rebrand app title, copy, PWA manifest, icons, and Strava Worker service metadata to **VeloTorq** (`velotorq.com`).
-- [ ] Attach `velotorq.com` custom domain in `wrangler.jsonc` and update `ALLOWED_ORIGINS` + Strava OAuth callback URL.
-- [ ] Add **Privacy Policy** (30-day Strava data deletion clause), **Terms of Service**, and **Pause/Refund Policy** pages/modals.
-- [ ] Align Strava UI with Strava brand guidelines (official **"Connect with Strava"** button, **"View on Strava"** activity links, and editable ride description attribution).
-- [ ] Remove user custom `.GLB` rider/bike upload UI from `src/components/Modals/GarageModal.tsx` (curated first-party Garage content only).
+### Stage 1 — Rebrand, Domain, Landing, Compliance & Ops
+- [ ] Rebrand app title, copy, PWA manifest, icons, and Strava Worker metadata to **VeloTorq** (`velotorq.com`), while keeping storage-key fallback (`velovista.*`) and adding a JSON backup/migration prompt on the old `app.velovista.workers.dev` origin.
+- [ ] Attach `velotorq.com` custom domain in `wrangler.jsonc` (keeping Worker name stable so secrets stay intact; consolidate duplicate `workers/strava-oauth/wrangler.toml`) and update `ALLOWED_ORIGINS` + Strava OAuth callback URL.
+- [ ] Split lightweight mobile-first **`/` landing page** (5 Core Values, demo video, Free/Pro summary, Open Graph/Twitter meta tags, and **"Email Link to My Pain-Cave Laptop"** capture for mobile/Safari visitors) from **`/app` WebGL cockpit**; add upfront non-Chrome BLE banner and React `ErrorBoundary` around `ThreeRoadStage`.
+- [ ] Publish **Privacy Policy** (explicitly stating **48h Strava revocation clearing** + 30d general deletion), **Terms of Service**, and **Pause/Refund Policy** pages/modals.
+- [ ] Fix Strava compliance & security gaps before Standard Tier submission: official **"Connect with Strava"** SVG button & **"View on Strava"** links, editable ride description (remove hardcoded promo footer & `app.velovista.workers.dev` in `stravaClient.ts`), verify `cb.scope` includes `activity:write` and auto-clear tokens on `401` in `useStravaSync.ts`, and reject missing `Origin` in `workers/strava-oauth/src/index.js`.
+- [ ] Remove user custom `.GLB` upload UI from **both** `src/components/Modals/GarageModal.tsx` and `src/components/Modals/RouteVideoModal.tsx` (keep `glbCharacterLoader` for first-party avatar) and scrub third-party bike/wheel/pro trademarks (`Colnago`/`ENVE`/`Alpecin`/pro likenesses) to original names + fair Segment PR physics.
+- [ ] Audit & re-enable Service Worker PWA registration in `src/main.tsx`, link `public/manifest.webmanifest` in `index.html`, add `"Install App"` button, and update `public/sw.js` to bypass `/billing/*`, `/sync/*`, and `/.well-known/*`.
+- [ ] Add lean launch ops: privacy-friendly funnel analytics (landing, email-to-laptop, trainer pair, trial, upgrade, pause), Sentry client error tracking, and 1-click **"Report Trainer Issue"** modal (auto-capturing browser UA & trainer device/protocol).
 
-### Curated Content & Personal Segments / PB History
+### Stage 2 — Curated Content, Video Picker & Stripe Billing
+- [ ] Re-wire missing local `MP4`/`MOV` video file picker in `src/components/Modals/RouteVideoModal.tsx` and clarify that imported custom `.GPX` files drive elevation/grade physics only.
 - [ ] Expand curated real-GPS route library (`src/data/realRoadData.ts`, `src/data/presets.ts`) and support regular route additions.
-- [ ] Clarify in `src/components/Modals/RouteVideoModal.tsx` that imported custom `.GPX` files drive elevation/grade physics only.
-- [ ] Upgrade `src/core/storage/rideDb.ts` (`DB_VERSION = 2`) with a `segmentEfforts` store (`elapsedSec`, `avgWatts`, `avgWkg`, `avgHrBpm`, `avgCadenceRpm`, compact `ghostSplits` on PR rows), JSON backup/import inclusion, and one-time migration from legacy `velovista.bests.v1`.
-- [ ] Add static **Gold / Silver / Bronze W/kg benchmark tiers** per curated segment and a clean post-ride Segment summary teaser for Free users (zero mid-ride popups on Free).
-
-### Stripe Billing, Cloudflare D1 & Feature Gating
-- [ ] Provision **Cloudflare D1** (`velotorq-billing`) with `entitlements`, `webhook_events`, and `segment_efforts` tables and bind it in `wrangler.jsonc` (`run_worker_first: ["/health", "/strava/*", "/billing/*", "/sync/*"]`).
-- [ ] Implement Worker routes in `workers/strava-oauth/src/index.js` (rename to `workers/api/`):
-  - `POST /billing/checkout` (Stripe Checkout for Monthly subscription & one-time Founding Pass)
-  - `POST /billing/webhook` (`Stripe-Signature` verification, `event.id` idempotency, keep Pro active through `current_period_end` on pause/cancel)
-  - `POST /billing/activate` (D1 lookup with direct Stripe `GET /v1/checkout/sessions/{id}` fallback to eliminate redirect race conditions; returns signed HMAC-SHA256 Pro token)
-  - `POST /billing/recover` & `POST /billing/verify-code` (6-digit email recovery via Resend for multi-device / cleared-cookie restore)
-  - `POST /billing/portal` (1-click Stripe Billing Portal session for Pause / Resume / Cancel / Update Card)
-  - `POST /sync/efforts` & `GET /sync/efforts?since=<iso>` (Pro cross-device PB history sync authenticated via signed Pro token)
-- [ ] Add centralized `src/config/entitlements.ts` and `src/hooks/useEntitlement.ts` (14-day no-card trial → Free fallback, 7–14d offline token cache, automatic `?session_id=` activation).
+- [ ] Provision **Cloudflare D1** (`velotorq-billing`) with `entitlements`, `webhook_events`, `recovery_codes`, `active_devices`, `profiles`, and `segment_efforts` tables and bind it in `wrangler.jsonc` (`run_worker_first: ["/health", "/strava/*", "/billing/*", "/sync/*"]`).
+- [ ] Update Worker router & CORS (`GET/POST/PUT/DELETE` + `Authorization` header + raw `request.text()` body for `Stripe-Signature`) and implement hardened billing routes:
+  - `POST /billing/checkout` (Stripe Checkout for Monthly subscription & one-time \$79 Founding Pass)
+  - `POST /billing/webhook` (`crypto.subtle.timingSafeEqual` `Stripe-Signature` check, atomic `env.DB.batch` with `webhook_events` `event.id` idempotency; handles `checkout.session.completed` [auto-canceling monthly sub on Founding upgrade + atomic Founding cap], `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated` [Cancel-at-Period-End + 1-click Resume], `customer.subscription.deleted`, `charge.refunded`, `charge.dispute.created`)
+  - `POST /billing/activate` (single-use `?session_id=` with direct Stripe `GET /v1/checkout/sessions/{id}` race-condition fallback, strips query param via `history.replaceState`, returns signed HMAC-SHA256 Pro token with `kid`/`dev`/`ver`)
+  - `POST /billing/recover` & `POST /billing/verify-code` (Cloudflare Turnstile + rate-limited 6-digit hashed single-use OTP via Resend `auth.velotorq.com`, normalized lowercase email, generic `200 OK`, 10-min TTL / 5-attempt max)
+  - `POST /billing/portal` (verified against D1; returns short-lived Stripe Billing Portal session for Cancel-at-Period-End / Resume / Update Card)
+- [ ] Add centralized `src/config/entitlements.ts` and `src/hooks/useEntitlement.ts` (14-day no-card trial → Free fallback, 7–14d offline token cache, automatic `?session_id=` activation without colliding with `useStravaSync` URL cleanup).
 - [ ] Build `src/components/Modals/UpgradeModal.tsx` and wire non-intrusive `PRO` badges & Membership/Pause controls across `RouteVideoModal`, `WorkoutModal`, `GarageModal`, and `SettingsSummaryModal`.
+
+### Later (v1.1+) — 2-Device Cap & Cross-Device PB / Profile Sync
+- [ ] Enforce configurable **2-device active cap** (`active_devices` table, `device_swap_token` for 3rd-device replacement, `POST /billing/refresh` & `DELETE /billing/devices/:deviceId`).
+- [ ] Upgrade `src/core/storage/rideDb.ts` (`DB_VERSION = 2`) with `segmentEfforts` store (`elapsedSec`, `avgWatts`, `avgWkg`, `avgHrBpm`, `avgCadenceRpm`, compact `ghostSplits` on PR rows), JSON backup/import inclusion, and legacy `velovista.bests.v1` migration.
+- [ ] Add static **Gold / Silver / Bronze W/kg benchmark tiers** per curated segment and a clean post-ride Segment summary teaser for Free users (zero mid-ride popups on Free).
+- [ ] Implement D1-verified Pro sync endpoints: `GET/PUT /sync/profile` (`profile_json` ≤16 KB: FTP, weight, units, bike-fit, RiderStyleProfile, Garage loadout), `POST/GET /sync/efforts`, and `DELETE /sync/data` (GDPR erasure).
 
 ---
 

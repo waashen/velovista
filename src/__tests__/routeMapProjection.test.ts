@@ -83,7 +83,8 @@ describe('Route Map Overlay 2D projection', () => {
     expect(diff).toBeGreaterThan(170);
   });
 
-  it('computes accurate pxPerMeter and 2-mile scaled map transforms', () => {
+  it('computes accurate pxPerMeter and 1 km scaled map transforms', () => {
+    expect(SCALED_MAP_RADIUS_M).toBe(1000);
     const width = 460;
     const height = 320;
     for (const route of BUILT_IN_ROUTES) {
@@ -109,17 +110,17 @@ describe('Route Map Overlay 2D projection', () => {
       expect(riderScreen.x).toBeCloseTo(width / 2, 4);
       expect(riderScreen.y).toBeCloseTo(height / 2, 4);
 
-      const twoMilesBasePx = SCALED_MAP_RADIUS_M * proj.pxPerMeter;
-      const edgePt = { x: riderPt.x + twoMilesBasePx, y: riderPt.y };
+      const oneKmBasePx = SCALED_MAP_RADIUS_M * proj.pxPerMeter;
+      const edgePt = { x: riderPt.x + oneKmBasePx, y: riderPt.y };
       const edgeScreen = scaled.toScreen(edgePt);
       expect(Math.hypot(edgeScreen.x - scaled.cx, edgeScreen.y - scaled.cy)).toBeCloseTo(
         scaled.ringRadiusPx,
         3,
       );
-      expect(scaled.isWithinRadius({ x: riderPt.x + twoMilesBasePx * 0.9, y: riderPt.y })).toBe(
+      expect(scaled.isWithinRadius({ x: riderPt.x + oneKmBasePx * 0.9, y: riderPt.y })).toBe(
         true,
       );
-      expect(scaled.isWithinRadius({ x: riderPt.x + twoMilesBasePx * 1.1, y: riderPt.y })).toBe(
+      expect(scaled.isWithinRadius({ x: riderPt.x + oneKmBasePx * 1.1, y: riderPt.y })).toBe(
         false,
       );
     }
@@ -166,5 +167,25 @@ describe('Route Map Overlay 2D projection', () => {
     const flatRoute = parseGpxToRoute(flatGpx, 'flat.gpx');
     const flatWin = buildScaledElevationWindow(flatRoute, 1000, 1000);
     expect(flatWin.maxEle - flatWin.minEle).toBeGreaterThanOrEqual(20);
+  });
+
+  it('projects Grimsel Pass real alpine lake polygons without affecting non-Grimsel routes', () => {
+    const grimsel = BUILT_IN_ROUTES.find((r) => r.theme === 'alpine')!;
+    const proj = buildRouteMapProjection(grimsel, 460, 320, 30);
+    expect(proj.waterPolygons.map((w) => w.id)).toEqual([
+      'raeterichsbodensee',
+      'grimselsee',
+      'totensee',
+    ]);
+    for (const lake of proj.waterPolygons) {
+      expect(lake.pathD.startsWith('M ')).toBe(true);
+      expect(lake.pathD.endsWith('Z')).toBe(true);
+      expect(Number.isFinite(lake.labelPoint.x)).toBe(true);
+      expect(Number.isFinite(lake.labelPoint.y)).toBe(true);
+    }
+
+    const coastal = BUILT_IN_ROUTES.find((r) => r.theme === 'coastal')!;
+    const coastalProj = buildRouteMapProjection(coastal, 460, 320, 30);
+    expect(coastalProj.waterPolygons).toHaveLength(0);
   });
 });

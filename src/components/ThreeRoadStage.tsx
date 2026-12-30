@@ -10,6 +10,11 @@ import type {
   ScenicTheme,
   ShadowSoftness,
 } from '../types/ride';
+import {
+  REAL_TERRAIN_TRACKS,
+  type BakedWaterBody,
+  type RealTerrainTrackId,
+} from '../data/realTerrainData';
 import { resolveLoadout } from '../data/garageCatalog';
 import { clamp } from '../utils/math';
 import { computeWheelAngularVelocityRadPerSec } from '../services/physicsEngine';
@@ -27,6 +32,7 @@ import {
 import {
   COASTAL_WATER_Y,
   GRAPHICS_QUALITY_PRESETS,
+  LAKE_WATER_LAT_OFFSETS,
   LOD_DISTANCE_PRESETS,
   RIDER_SHADOW_LAYER,
   SHADOW_SOFTNESS_PRESETS,
@@ -42,6 +48,8 @@ import {
   buildArchGantry,
   buildBackgroundTreeProp,
   buildCoastalOceanMesh,
+  buildCorridorWaterSurfaceMesh,
+  buildCurvedLakeWaterRibbon,
   buildMountainHorizon,
   buildRoadSurfaceDecal,
   buildRoadsideDelineator,
@@ -72,10 +80,12 @@ import {
   loadCustomGlbRig,
   loadEzTreeTemplateCache,
   sampleTerrainColor,
+  sampleTerrainLandcover,
   sampleTerrainOffsetY,
   teardownRenderer,
   updateStageCamera,
   wrapPropWithLod,
+  type CurvedLakeWaterRibbon,
   type CyclistRig3D,
   type EzTreeTemplateCache,
 } from '../engine3d';
@@ -139,6 +149,11 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
+
+    const terrainId: RealTerrainTrackId | undefined =
+      !route.isCustomGpx && (theme === 'alpine' || theme === 'coastal' || theme === 'kyoto')
+        ? theme
+        : undefined;
 
     const quality = GRAPHICS_QUALITY_PRESETS[graphicsQuality];
     const lodPreset = LOD_DISTANCE_PRESETS[lodAggressiveness];
@@ -351,9 +366,44 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
       scene.add(coastalOcean.mesh);
     }
 
-    // Continuous 360° procedural mountain horizon sharing the theme's randomized rock detail texture
-    const mountainHorizon = buildMountainHorizon(theme, terrainDetail);
+    // Continuous 360° real DEM mountain horizon sharing the theme's randomized rock detail texture
+    const mountainHorizon = buildMountainHorizon(theme, terrainDetail, terrainId);
     scene.add(mountainHorizon);
+
+    // Curated real lake & river water surfaces:
+    // - Curved opaque ribbons locked to the terrain window for flat alpine reservoirs
+    // - Planar water strips for sloping river corridors (e.g., Kyoto)
+    const curvedLakeEntries: Array<
+      CurvedLakeWaterRibbon & {
+        meta: BakedWaterBody;
+        hasActiveRange: boolean;
+      }
+    > = [];
+    const corridorWaterEntries: Array<{
+      meta: BakedWaterBody;
+      mesh: THREE.Mesh;
+      update: (elapsedSec: number) => void;
+    }> = [];
+    if (terrainId) {
+      for (const wb of REAL_TERRAIN_TRACKS[terrainId].waterBodies) {
+        if (typeof wb.waterElevationM === 'number') {
+          const built = buildCurvedLakeWaterRibbon(
+            TERRAIN_SLICE_COUNT,
+            wb.colorHex,
+            wb.deepColorHex,
+          );
+          built.mesh.visible = false;
+          scene.add(built.mesh);
+          curvedLakeEntries.push({ meta: wb, hasActiveRange: false, ...built });
+        } else {
+          const lenM = Math.max(40, wb.endS - wb.startS);
+          const built = buildCorridorWaterSurfaceMesh(wb.widthM, lenM, wb.colorHex, wb.deepColorHex);
+          built.mesh.visible = false;
+          scene.add(built.mesh);
+          corridorWaterEntries.push({ meta: wb, ...built });
+        }
+      }
+    }
 
     // Theme-tuned density config matching Google Maps satellite vegetation patterns
     const floraCfg = getThemeFloraDensityConfig(theme);
@@ -645,6 +695,7 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
             }
             nextLod.position.copy(oldLod.position);
             nextLod.rotation.copy(oldLod.rotation);
+            nextLod.scale.copy(oldLod.scale);
             nextLod.visible = oldLod.visible;
             parentGroup.remove(oldLod);
             disposeObject3D(oldLod);
@@ -1142,7 +1193,14 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
                 : worldRoadX + ROAD_HALF_W + lat;
               const canonWorldX = toCanonWorldX(worldX);
               const localX = isLeft ? rx - ROAD_HALF_W - lat : rx + ROAD_HALF_W + lat;
-              const offY = sampleTerrainOffsetY(canonWorldX, canonS, lat, canonSide, theme);
+              const offY = sampleTerrainOffsetY(
+                canonWorldX,
+                canonS,
+                lat,
+                canonSide,
+                theme,
+                terrainId,
+              );
               const bankCarry = lat <= 0 ? 1 : Math.exp(-lat / 6.5);
               const bankOffsetY = (isLeft ? bankEdgeY : -bankEdgeY) * bankCarry;
               const dLat = Math.max(0.25, Math.abs(lat - prevLat));
@@ -1159,7 +1217,17 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
               terrUvs[uvIdx] = canonWorldX / 18;
               terrUvs[uvIdx + 1] = canonS / 18;
 
-              sampleTerrainColor(offY, slope, lat, canonWorldX, canonS, theme, terrColorScratch);
+              const landcover = sampleTerrainLandcover(canonS, lat, canonSide, terrainId);
+              sampleTerrainColor(
+                offY,
+                slope,
+                lat,
+                canonWorldX,
+                canonS,
+                theme,
+                terrColorScratch,
+                landcover,
+              );
               terrCols[vIdx] = terrColorScratch.r;
               terrCols[vIdx + 1] = terrColorScratch.g;
               terrCols[vIdx + 2] = terrColorScratch.b;
@@ -1170,12 +1238,82 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
         terrainGeo.attributes.uv.needsUpdate = true;
         terrainGeo.attributes.color.needsUpdate = true;
         terrainGeo.computeVertexNormals();
+
+        // Update curved opaque lake ribbons in lockstep with the active terrain ribbon window
+        const lakeCols = LAKE_WATER_LAT_OFFSETS.length;
+        for (const entry of curvedLakeEntries) {
+          const wb = entry.meta;
+          const spanStart = Math.max(0, wb.startS - 45);
+          const spanEnd = Math.min(routeLen - 4, wb.endS + 45);
+          const isScreenLeft = visualReversing ? wb.side === 'right' : wb.side === 'left';
+
+          let firstActive = TERRAIN_SLICE_COUNT;
+          let lastActive = -1;
+          for (let s = 0; s < TERRAIN_SLICE_COUNT; s++) {
+            const wd = (firstTerrSlot + s) * TERRAIN_STEP_M;
+            const canonS = toCanonS(wd);
+            if (canonS >= spanStart && canonS <= spanEnd) {
+              if (s < firstActive) firstActive = s;
+              if (s > lastActive) lastActive = s;
+            }
+          }
+
+          if (lastActive > firstActive) {
+            const localY = wb.waterElevationM! - terrAnchorY;
+            for (let s = firstActive; s <= lastActive; s++) {
+              const wd = (firstTerrSlot + s) * TERRAIN_STEP_M;
+              const canonS = toCanonS(wd);
+              const relZ = wd - terrAnchorZ;
+              const worldRoadX = getSignedRoadX(wd);
+              const rx = worldRoadX - terrAnchorX;
+              const rowBase = s * lakeCols;
+              for (let c = 0; c < lakeCols; c++) {
+                const lat = isScreenLeft
+                  ? LAKE_WATER_LAT_OFFSETS[lakeCols - 1 - c]
+                  : LAKE_WATER_LAT_OFFSETS[c];
+                const localX = isScreenLeft ? rx - ROAD_HALF_W - lat : rx + ROAD_HALF_W + lat;
+                const worldX = isScreenLeft
+                  ? worldRoadX - ROAD_HALF_W - lat
+                  : worldRoadX + ROAD_HALF_W + lat;
+                const vIdx = (rowBase + c) * 3;
+                entry.positions[vIdx] = localX;
+                entry.positions[vIdx + 1] = localY;
+                entry.positions[vIdx + 2] = relZ;
+                const uvIdx = (rowBase + c) * 2;
+                entry.uvs[uvIdx] = toCanonWorldX(worldX) / 36;
+                entry.uvs[uvIdx + 1] = canonS / 36;
+              }
+            }
+            entry.geometry.attributes.position.needsUpdate = true;
+            entry.geometry.attributes.uv.needsUpdate = true;
+            entry.geometry.computeVertexNormals();
+            entry.geometry.setDrawRange(
+              firstActive * (lakeCols - 1) * 6,
+              (lastActive - firstActive) * (lakeCols - 1) * 6,
+            );
+            entry.hasActiveRange = true;
+          } else {
+            entry.geometry.setDrawRange(0, 0);
+            entry.hasActiveRange = false;
+          }
+        }
       }
       terrainMesh.position.set(
         terrAnchorX - baseRoadX,
         terrAnchorY - baseRoadY,
         terrAnchorZ - legDistM,
       );
+      for (const entry of curvedLakeEntries) {
+        entry.mesh.visible = entry.hasActiveRange;
+        if (entry.hasActiveRange) {
+          entry.mesh.position.set(
+            terrAnchorX - baseRoadX,
+            terrAnchorY - baseRoadY,
+            terrAnchorZ - legDistM,
+          );
+          entry.update(elapsed);
+        }
+      }
 
       // 2. World-slot-locked roadside scenery props (rebuild only on slot advance)
       const firstPropSlot = Math.floor((legDistM + propWindowStartM) / floraCfg.propSlotM);
@@ -1213,9 +1351,43 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
 
           const worldXL = toCanonWorldX(worldRoadX - ROAD_HALF_W - latL);
           const worldXR = toCanonWorldX(worldRoadX + ROAD_HALF_W + latR);
-          const offYL = sampleTerrainOffsetY(worldXL, canonS, latL, canonSideL, theme);
-          const offYR = sampleTerrainOffsetY(worldXR, canonS, latR, canonSideR, theme);
+          const offYL = sampleTerrainOffsetY(worldXL, canonS, latL, canonSideL, theme, terrainId);
+          const offYR = sampleTerrainOffsetY(worldXR, canonS, latR, canonSideR, theme, terrainId);
 
+          const lcL = sampleTerrainLandcover(canonS, latL, canonSideL, terrainId);
+          const lcR = sampleTerrainLandcover(canonS, latR, canonSideR, terrainId);
+
+          const slotHash = (sVal: number, salt: number) => {
+            let h = Math.imul(sVal ^ Math.imul(salt, 374761393), 668265263);
+            h = Math.imul(h ^ (h >>> 13), 1274126177);
+            return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+          };
+          const applyPropPose = (obj: THREE.Object3D, slotVal: number, salt: number) => {
+            const sp = String(obj.userData.species ?? '');
+            const isRock = sp === 'granite-krummholz' || sp === 'bluff-succulent-rock';
+            if (isRock) {
+              const sx = 0.58 + slotHash(slotVal, salt + 1) * 1.15;
+              const sy = 0.5 + slotHash(slotVal, salt + 2) * 1.25;
+              const sz = 0.58 + slotHash(slotVal, salt + 3) * 1.15;
+              obj.scale.set(sx, sy, sz);
+              obj.rotation.set(
+                (slotHash(slotVal, salt + 4) - 0.5) * 0.45,
+                slotHash(slotVal, salt + 6) * Math.PI * 2,
+                (slotHash(slotVal, salt + 5) - 0.5) * 0.45,
+              );
+              return Math.max(0, sy - 1) * 0.14;
+            }
+            const uScale = 0.84 + slotHash(slotVal, salt + 1) * 0.34;
+            obj.scale.set(uScale, uScale, uScale);
+            if (sp === 'monterey-cypress') {
+              obj.rotation.set(0, (((Math.abs(slotVal * (salt === 17 ? 137 : 251)) % 51) - 25) * Math.PI) / 180, 0);
+            } else {
+              obj.rotation.set(0, slotHash(slotVal, salt + 6) * Math.PI * 2, 0);
+            }
+            return 0;
+          };
+
+          const sinkL = applyPropPose(pl, slot, 17);
           const showL =
             evaluateRoadsideFloraVisibility({
               theme,
@@ -1226,15 +1398,12 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
               layer: 'foreground',
               elevNorm,
               slot,
+              landcover: lcL,
             }) && !(theme === 'coastal' && canonSideL === 'left' && offYL < COASTAL_WATER_Y + 5.0);
           pl.visible = showL;
-          pl.position.set(rx - ROAD_HALF_W - latL, ry + offYL - 0.14, relZ);
-          if (pl.userData.species === 'monterey-cypress') {
-            pl.rotation.y = (((Math.abs(slot * 137) % 51) - 25) * Math.PI) / 180;
-          } else {
-            pl.rotation.y = (Math.abs(slot * 137) % 360) * (Math.PI / 180);
-          }
+          pl.position.set(rx - ROAD_HALF_W - latL, ry + offYL - 0.14 - sinkL, relZ);
 
+          const sinkR = applyPropPose(pr, slot, 83);
           const showR =
             evaluateRoadsideFloraVisibility({
               theme,
@@ -1245,14 +1414,10 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
               layer: 'foreground',
               elevNorm,
               slot,
+              landcover: lcR,
             }) && !(theme === 'coastal' && canonSideR === 'left' && offYR < COASTAL_WATER_Y + 5.0);
           pr.visible = showR;
-          pr.position.set(rx + ROAD_HALF_W + latR, ry + offYR - 0.14, relZ);
-          if (pr.userData.species === 'monterey-cypress') {
-            pr.rotation.y = (((Math.abs(slot * 251) % 51) - 25) * Math.PI) / 180;
-          } else {
-            pr.rotation.y = (Math.abs(slot * 251) % 360) * (Math.PI / 180);
-          }
+          pr.position.set(rx + ROAD_HALF_W + latR, ry + offYR - 0.14 - sinkR, relZ);
         }
       }
       propGroup.position.set(
@@ -1293,7 +1458,9 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
             latR,
             canonSideR,
             theme,
+            terrainId,
           );
+          const bgLcR = sampleTerrainLandcover(canonS, latR, canonSideR, terrainId);
           br.visible = evaluateRoadsideFloraVisibility({
             theme,
             worldDistM: canonS,
@@ -1303,6 +1470,7 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
             layer: 'background',
             elevNorm,
             slot: slot + 401,
+            landcover: bgLcR,
           });
           br.position.set(rx + ROAD_HALF_W + latR, ry + offYR - 0.18, relZ);
           br.rotation.y = (Math.abs(slot * 179) % 360) * (Math.PI / 180);
@@ -1315,7 +1483,9 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
             latL,
             canonSideL,
             theme,
+            terrainId,
           );
+          const bgLcL = sampleTerrainLandcover(canonS, latL, canonSideL, terrainId);
           bl.visible = evaluateRoadsideFloraVisibility({
             theme,
             worldDistM: canonS,
@@ -1325,6 +1495,7 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
             layer: 'background',
             elevNorm,
             slot: slot + 211,
+            landcover: bgLcL,
           });
           bl.position.set(rx - ROAD_HALF_W - latL, ry + offYL - 0.18, relZ);
           bl.rotation.y = (Math.abs(slot * 293) % 360) * (Math.PI / 180);
@@ -1364,7 +1535,7 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
           const worldX = toCanonWorldX(
             isLeft ? worldRoadX - ROAD_HALF_W - lat : worldRoadX + ROAD_HALF_W + lat,
           );
-          const offY = sampleTerrainOffsetY(worldX, canonS, lat, canonSide, theme);
+          const offY = sampleTerrainOffsetY(worldX, canonS, lat, canonSide, theme, terrainId);
           const slopeEps = 0.65;
           const offLatP = sampleTerrainOffsetY(
             toCanonWorldX(
@@ -1376,6 +1547,7 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
             lat + slopeEps,
             canonSide,
             theme,
+            terrainId,
           );
           const offLatM = sampleTerrainOffsetY(
             toCanonWorldX(
@@ -1387,9 +1559,24 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
             Math.max(0, lat - slopeEps),
             canonSide,
             theme,
+            terrainId,
           );
-          const offZP = sampleTerrainOffsetY(worldX, canonS + slopeEps, lat, canonSide, theme);
-          const offZM = sampleTerrainOffsetY(worldX, canonS - slopeEps, lat, canonSide, theme);
+          const offZP = sampleTerrainOffsetY(
+            worldX,
+            canonS + slopeEps,
+            lat,
+            canonSide,
+            theme,
+            terrainId,
+          );
+          const offZM = sampleTerrainOffsetY(
+            worldX,
+            canonS - slopeEps,
+            lat,
+            canonSide,
+            theme,
+            terrainId,
+          );
           const dYlat = offLatP - offLatM;
           const dYz = offZP - offZM;
           const slope = Math.min(1, Math.hypot(dYlat, dYz) / (slopeEps * 2));
@@ -1397,7 +1584,10 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
           const barePatch =
             (theme === 'alpine' || theme === 'coastal') && meadowNoise < -0.26;
           const meadowBoost = 0.82 + Math.max(0, meadowNoise + 0.25) * 0.56;
+          const grassLc = sampleTerrainLandcover(canonS, lat, canonSide, terrainId);
           const scale =
+            grassLc === 1 ||
+            grassLc === 2 ||
             (theme === 'coastal' && canonSide === 'left' && offY < -6.5) ||
             slope > 0.65 ||
             barePatch
@@ -1468,7 +1658,7 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
           const worldX = toCanonWorldX(
             isLeft ? worldRoadX - ROAD_HALF_W - lat : worldRoadX + ROAD_HALF_W + lat,
           );
-          const offY = sampleTerrainOffsetY(worldX, canonS, lat, canonSide, theme);
+          const offY = sampleTerrainOffsetY(worldX, canonS, lat, canonSide, theme, terrainId);
           const slopeEps = 0.65;
           const offLatP = sampleTerrainOffsetY(
             toCanonWorldX(
@@ -1480,6 +1670,7 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
             lat + slopeEps,
             canonSide,
             theme,
+            terrainId,
           );
           const offLatM = sampleTerrainOffsetY(
             toCanonWorldX(
@@ -1491,14 +1682,32 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
             Math.max(0, lat - slopeEps),
             canonSide,
             theme,
+            terrainId,
           );
-          const offZP = sampleTerrainOffsetY(worldX, canonS + slopeEps, lat, canonSide, theme);
-          const offZM = sampleTerrainOffsetY(worldX, canonS - slopeEps, lat, canonSide, theme);
+          const offZP = sampleTerrainOffsetY(
+            worldX,
+            canonS + slopeEps,
+            lat,
+            canonSide,
+            theme,
+            terrainId,
+          );
+          const offZM = sampleTerrainOffsetY(
+            worldX,
+            canonS - slopeEps,
+            lat,
+            canonSide,
+            theme,
+            terrainId,
+          );
           const dYlat = offLatP - offLatM;
           const dYz = offZP - offZM;
           const slope = Math.min(1, Math.hypot(dYlat, dYz) / (slopeEps * 2));
           const driftNoise = fbm2D(worldX * 0.06 + 13.7, canonS * 0.06 - 8.3, 2);
+          const accentLc = sampleTerrainLandcover(canonS, lat, canonSide, terrainId);
           const scale =
+            accentLc === 1 ||
+            accentLc === 2 ||
             (theme === 'coastal' && canonSide === 'left' && offY < -6.5) ||
             slope > 0.62 ||
             driftNoise < -0.18
@@ -1556,6 +1765,7 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
             delinLat,
             toCanonSide(true),
             theme,
+            terrainId,
           );
           const offDR = sampleTerrainOffsetY(
             toCanonWorldX(worldRoadX + ROAD_HALF_W + delinLat),
@@ -1563,6 +1773,7 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
             delinLat,
             toCanonSide(false),
             theme,
+            terrainId,
           );
 
           const dl = delinLeftPool[poolIdx];
@@ -1860,6 +2071,35 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
       if (coastalOcean) {
         coastalOcean.mesh.rotation.y = visualReversing ? Math.PI : 0;
         coastalOcean.update(elapsed);
+      }
+      if (corridorWaterEntries.length > 0) {
+        const canonHere = toCanonS(legDistM);
+        for (const entry of corridorWaterEntries) {
+          const wb = entry.meta;
+          const midS = (wb.startS + wb.endS) * 0.5;
+          const lenM = wb.endS - wb.startS;
+          const relZ = visualReversing ? canonHere - midS : midS - canonHere;
+          const near = Math.abs(relZ) <= lenM * 0.5 + 340;
+          entry.mesh.visible = near;
+          if (near) {
+            const isScreenLeft = visualReversing ? wb.side === 'right' : wb.side === 'left';
+            const latCenter = ROAD_HALF_W + wb.innerLatM + wb.widthM * 0.5;
+            const wbStartWd = legDistM + (visualReversing ? canonHere - wb.endS : wb.startS - canonHere);
+            const wbEndWd = legDistM + (visualReversing ? canonHere - wb.startS : wb.endS - canonHere);
+            const clampedWd = clamp(legDistM, wbStartWd, wbEndWd);
+            const rx = getSignedRoadX(clampedWd) - baseRoadX;
+            const waterY =
+              typeof wb.waterElevationM === 'number'
+                ? wb.waterElevationM - baseRoadY
+                : getRoadY(legDistM + relZ) - baseRoadY + wb.offsetY;
+            entry.mesh.position.set(
+              rx + (isScreenLeft ? -latCenter : latCenter),
+              waterY,
+              relZ,
+            );
+            entry.update(elapsed);
+          }
+        }
       }
 
       renderer.render(scene, camera);

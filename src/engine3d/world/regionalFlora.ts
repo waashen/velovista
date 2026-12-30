@@ -1,6 +1,110 @@
 import * as THREE from 'three';
 import type { ScenicTheme } from '../../types/ride';
 import { cloneEzTreeFromCache, type EzTreeTemplateCache } from './ezTreeFactory';
+import { getRockPbrTextures } from './terrainEngine';
+
+const ROCK_MAT_CACHE = new Map<ScenicTheme, THREE.MeshStandardMaterial>();
+
+function getSharedRockMaterial(theme: ScenicTheme): THREE.MeshStandardMaterial {
+  const cached = ROCK_MAT_CACHE.get(theme);
+  if (cached) return cached;
+  const pbr = getRockPbrTextures(theme);
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: pbr.map,
+    normalMap: pbr.normalMap,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughnessMap: pbr.roughnessMap,
+    roughness: 0.92,
+    metalness: 0.04,
+  });
+  mat.userData.shared = true;
+  ROCK_MAT_CACHE.set(theme, mat);
+  return mat;
+}
+
+/**
+ * Builds an organic sculpted boulder mesh using displaced `IcosahedronGeometry`
+ * with metric box UVs and cached procedural rock PBR textures (`map`, `normalMap`,
+ * `roughnessMap`) matching the route's geology.
+ */
+function buildTexturedRockMesh(
+  radius: number,
+  theme: ScenicTheme,
+  rng: () => number,
+): THREE.Mesh {
+  const geo = new THREE.IcosahedronGeometry(radius, 2);
+  const pos = geo.getAttribute('position');
+  const p1 = rng() * 10;
+  const p2 = rng() * 10;
+  const p3 = rng() * 10;
+
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const len = Math.max(1e-6, Math.hypot(x, y, z));
+    const nx = x / len;
+    const ny = y / len;
+    const nz = z / len;
+
+    let disp: number;
+    if (theme === 'alpine') {
+      // Angular fractured Swiss granite faces
+      disp =
+        1 +
+        Math.sin(nx * 3.8 + p1) * 0.14 +
+        Math.cos(ny * 4.2 + p2) * 0.11 +
+        Math.sin((nx - nz) * 5.6 + p3) * 0.08;
+    } else if (theme === 'coastal') {
+      // Stratified Big Sur sandstone ledges
+      disp =
+        1 +
+        Math.sin(ny * 6.5 + p1) * 0.12 +
+        Math.cos(nx * 3.2 + nz * 2.8 + p2) * 0.1 +
+        (ny < -0.25 ? -0.08 : 0);
+    } else {
+      // Smooth river-worn Kyoto mossy boulders
+      disp =
+        1 +
+        Math.sin(nx * 2.6 + p1) * 0.08 +
+        Math.cos(nz * 2.9 + p2) * 0.08 +
+        Math.sin(ny * 3.1 + p3) * 0.06;
+    }
+
+    pos.setXYZ(i, x * disp, y * disp, z * disp);
+  }
+  geo.computeVertexNormals();
+
+  // Metric box UVs so rock grain scale stays uniform across boulder sizes
+  const norm = geo.getAttribute('normal');
+  const uvs = new Float32Array(pos.count * 2);
+  const invTile = 1 / 1.1;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const ax = Math.abs(norm.getX(i));
+    const ay = Math.abs(norm.getY(i));
+    const az = Math.abs(norm.getZ(i));
+    if (ax >= ay && ax >= az) {
+      uvs[i * 2] = z * invTile;
+      uvs[i * 2 + 1] = y * invTile;
+    } else if (ay >= ax && ay >= az) {
+      uvs[i * 2] = x * invTile;
+      uvs[i * 2 + 1] = z * invTile;
+    } else {
+      uvs[i * 2] = x * invTile;
+      uvs[i * 2 + 1] = y * invTile;
+    }
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+
+  const mesh = new THREE.Mesh(geo, getSharedRockMaterial(theme));
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
 
 export const REGIONAL_FLORA_SPECIES = {
   alpine: [
@@ -1345,44 +1449,103 @@ function buildAlpenroseMeadow(g: THREE.Group, rng: () => number): void {
 }
 
 function buildGraniteKrummholz(g: THREE.Group, rng: () => number): void {
-  const rockA = stdMat(0x64748b, 0.93);
-  const rockB = stdMat(0x788596, 0.92);
   const mossMat = stdMat(0x3f6a3f, 0.9);
   const mugoDark = stdMat(0x183827, 0.9);
   const mugoMid = stdMat(0x255239, 0.87);
+  const archetype = Math.floor(rng() * 4);
 
-  const count = 3 + Math.floor(rng() * 2);
-  for (let i = 0; i < count; i++) {
-    const r = i === 0 ? range(rng, 0.85, 1.32) : range(rng, 0.42, 0.78);
-    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), i % 2 === 0 ? rockA : rockB);
-    rock.scale.set(range(rng, 1.1, 1.48), range(rng, 0.56, 0.82), range(rng, 0.9, 1.25));
-    rock.position.set(i === 0 ? 0 : range(rng, -1.05, 1.05), r * 0.36, i === 0 ? 0 : range(rng, -0.72, 0.72));
-    rock.rotation.set(range(rng, -0.2, 0.2), rng() * Math.PI * 2, range(rng, -0.2, 0.2));
-    rock.castShadow = true;
-    g.add(rock);
-  }
+  if (archetype === 0) {
+    // Tall craggy alpine granite outcrop + scree base
+    const mainR = range(rng, 0.92, 1.46);
+    const main = buildTexturedRockMesh(mainR, 'alpine', rng);
+    main.scale.set(range(rng, 0.82, 1.24), range(rng, 1.08, 1.56), range(rng, 0.78, 1.18));
+    main.position.set(0, mainR * 0.56, 0);
+    main.rotation.set(range(rng, -0.42, 0.42), rng() * Math.PI * 2, range(rng, -0.42, 0.42));
+    g.add(main);
 
-  // Moss cushions
-  for (let m = 0; m < 2; m++) {
-    const moss = new THREE.Mesh(new THREE.DodecahedronGeometry(range(rng, 0.34, 0.48), 0), mossMat);
-    moss.scale.set(1.25, 0.28, 0.95);
-    moss.position.set(range(rng, -0.35, 0.35), 0.72 - m * 0.14, range(rng, -0.25, 0.25));
+    const screeCount = 2 + Math.floor(rng() * 2);
+    for (let i = 0; i < screeCount; i++) {
+      const r = range(rng, 0.34, 0.68);
+      const rock = buildTexturedRockMesh(r, 'alpine', rng);
+      rock.scale.set(range(rng, 0.85, 1.48), range(rng, 0.48, 0.95), range(rng, 0.8, 1.32));
+      rock.position.set(range(rng, -1.25, 1.25), r * 0.28, range(rng, -0.95, 0.95));
+      rock.rotation.set(range(rng, -0.45, 0.45), rng() * Math.PI * 2, range(rng, -0.45, 0.45));
+      g.add(rock);
+    }
+
+    const moss = new THREE.Mesh(new THREE.DodecahedronGeometry(range(rng, 0.3, 0.46), 0), mossMat);
+    moss.scale.set(1.2, 0.26, 0.92);
+    moss.position.set(range(rng, -0.45, 0.45), 0.32, range(rng, -0.35, 0.35));
     g.add(moss);
-  }
+  } else if (archetype === 1) {
+    // Broad slanted granite slab + shattered scree stones
+    const slabR = range(rng, 1.0, 1.52);
+    const slab = buildTexturedRockMesh(slabR, 'alpine', rng);
+    slab.scale.set(range(rng, 1.3, 1.85), range(rng, 0.42, 0.68), range(rng, 0.88, 1.32));
+    slab.position.set(0, slabR * 0.3, 0);
+    slab.rotation.set(range(rng, -0.45, 0.45), rng() * Math.PI * 2, range(rng, -0.45, 0.45));
+    g.add(slab);
 
-  // Multi-pad wind-bent Pinus mugo dwarf pine
-  for (let p = 0; p < 4; p++) {
-    addLayeredPad(
-      g,
-      new THREE.Vector3(0.72 + p * 0.28, 0.28 + p * 0.14, range(rng, -0.32, 0.32)),
-      range(rng, 0.42, 0.68),
-      1.3,
-      0.5,
-      1.0,
-      mugoDark,
-      mugoMid,
-      rng,
-    );
+    const screeCount = 2 + Math.floor(rng() * 3);
+    for (let i = 0; i < screeCount; i++) {
+      const r = range(rng, 0.28, 0.64);
+      const stone = buildTexturedRockMesh(r, 'alpine', rng);
+      stone.scale.set(range(rng, 0.78, 1.55), range(rng, 0.52, 1.15), range(rng, 0.72, 1.38));
+      stone.position.set(range(rng, -1.4, 1.4), r * 0.26, range(rng, -1.05, 1.05));
+      stone.rotation.set(range(rng, -0.45, 0.45), rng() * Math.PI * 2, range(rng, -0.45, 0.45));
+      g.add(stone);
+    }
+  } else if (archetype === 2) {
+    // Twin contrasting boulders + wind-bent Pinus mugo dwarf pine
+    const rA = range(rng, 0.85, 1.32);
+    const bA = buildTexturedRockMesh(rA, 'alpine', rng);
+    bA.scale.set(range(rng, 1.15, 1.52), range(rng, 0.54, 0.85), range(rng, 0.9, 1.28));
+    bA.position.set(-0.35, rA * 0.34, range(rng, -0.25, 0.25));
+    bA.rotation.set(range(rng, -0.35, 0.35), rng() * Math.PI * 2, range(rng, -0.35, 0.35));
+    g.add(bA);
+
+    const rB = range(rng, 0.62, 1.02);
+    const bB = buildTexturedRockMesh(rB, 'alpine', rng);
+    bB.scale.set(range(rng, 0.78, 1.15), range(rng, 0.92, 1.34), range(rng, 0.75, 1.15));
+    bB.position.set(0.68, rB * 0.46, range(rng, -0.45, 0.45));
+    bB.rotation.set(range(rng, -0.42, 0.42), rng() * Math.PI * 2, range(rng, -0.42, 0.42));
+    g.add(bB);
+
+    for (let m = 0; m < 2; m++) {
+      const moss = new THREE.Mesh(new THREE.DodecahedronGeometry(range(rng, 0.34, 0.48), 0), mossMat);
+      moss.scale.set(1.25, 0.28, 0.95);
+      moss.position.set(range(rng, -0.4, 0.4), 0.66 - m * 0.14, range(rng, -0.25, 0.25));
+      g.add(moss);
+    }
+
+    for (let p = 0; p < 4; p++) {
+      addLayeredPad(
+        g,
+        new THREE.Vector3(0.72 + p * 0.28, 0.28 + p * 0.14, range(rng, -0.32, 0.32)),
+        range(rng, 0.42, 0.68),
+        1.3,
+        0.5,
+        1.0,
+        mugoDark,
+        mugoMid,
+        rng,
+      );
+    }
+  } else {
+    // Scattered mixed-size granite boulder cluster
+    const count = 4 + Math.floor(rng() * 3);
+    for (let i = 0; i < count; i++) {
+      const r = i === 0 ? range(rng, 0.78, 1.18) : range(rng, 0.28, 0.88);
+      const rock = buildTexturedRockMesh(r, 'alpine', rng);
+      rock.scale.set(range(rng, 0.75, 1.52), range(rng, 0.48, 1.32), range(rng, 0.72, 1.44));
+      rock.position.set(
+        i === 0 ? range(rng, -0.3, 0.3) : range(rng, -1.35, 1.35),
+        r * 0.32,
+        i === 0 ? range(rng, -0.25, 0.25) : range(rng, -1.05, 1.05),
+      );
+      rock.rotation.set(range(rng, -0.45, 0.45), rng() * Math.PI * 2, range(rng, -0.45, 0.45));
+      g.add(rock);
+    }
   }
 
   addBasalTufts(g, rng, 8, 1.3, 0x4b8736, 0.42);
@@ -1679,29 +1842,34 @@ function buildCaliforniaPoppy(g: THREE.Group, rng: () => number): void {
 }
 
 function buildBluffSucculentRock(g: THREE.Group, rng: () => number): void {
-  const rockA = stdMat(0x786d68, 0.92);
-  const rockB = stdMat(0x645d63, 0.92);
-  const rockC = stdMat(0x8a7e77, 0.9);
   const padMat = stdMat(0x5c8470, 0.82);
   const dudleyaMat = stdMat(0x8ab09d, 0.8);
+  const archetype = Math.floor(rng() * 3);
 
-  const mainRock = new THREE.Mesh(new THREE.DodecahedronGeometry(range(rng, 0.95, 1.42), 0), rockA);
-  mainRock.scale.set(range(rng, 1.25, 1.65), range(rng, 0.58, 0.84), range(rng, 0.95, 1.3));
-  mainRock.position.y = 0.48;
-  mainRock.rotation.y = rng() * Math.PI * 2;
-  mainRock.castShadow = true;
+  const mainR = range(rng, 0.92, 1.48);
+  const mainRock = buildTexturedRockMesh(mainR, 'coastal', rng);
+  if (archetype === 0) {
+    mainRock.scale.set(range(rng, 1.25, 1.72), range(rng, 0.48, 0.78), range(rng, 0.95, 1.35));
+    mainRock.position.y = 0.42;
+  } else if (archetype === 1) {
+    mainRock.scale.set(range(rng, 0.82, 1.18), range(rng, 1.0, 1.46), range(rng, 0.78, 1.16));
+    mainRock.position.y = mainR * 0.52;
+  } else {
+    mainRock.scale.set(range(rng, 1.05, 1.42), range(rng, 0.62, 0.95), range(rng, 0.9, 1.28));
+    mainRock.position.y = 0.48;
+  }
+  mainRock.rotation.set(range(rng, -0.42, 0.42), rng() * Math.PI * 2, range(rng, -0.42, 0.42));
   g.add(mainRock);
 
-  const sideRock = new THREE.Mesh(new THREE.DodecahedronGeometry(range(rng, 0.52, 0.82), 0), rockB);
-  sideRock.scale.set(1.2, 0.62, 1.0);
-  sideRock.position.set(range(rng, -0.98, 0.98), 0.28, range(rng, -0.62, 0.62));
-  sideRock.castShadow = true;
-  g.add(sideRock);
-
-  const ledge = new THREE.Mesh(new THREE.DodecahedronGeometry(range(rng, 0.4, 0.65), 0), rockC);
-  ledge.scale.set(1.3, 0.34, 0.9);
-  ledge.position.set(range(rng, -0.6, 0.6), 0.22, range(rng, 0.4, 0.8));
-  g.add(ledge);
+  const extras = archetype === 2 ? 4 : 2;
+  for (let i = 0; i < extras; i++) {
+    const r = range(rng, 0.36, 0.82);
+    const rock = buildTexturedRockMesh(r, 'coastal', rng);
+    rock.scale.set(range(rng, 0.82, 1.48), range(rng, 0.34, 0.92), range(rng, 0.75, 1.28));
+    rock.position.set(range(rng, -1.15, 1.15), r * 0.3, range(rng, -0.78, 0.78));
+    rock.rotation.set(range(rng, -0.42, 0.42), rng() * Math.PI * 2, range(rng, -0.42, 0.42));
+    g.add(rock);
+  }
 
   // Stacked coastal prickly pear pads
   for (let s = 0; s < 3; s++) {
@@ -1865,7 +2033,7 @@ function buildJapaneseMaple(g: THREE.Group, rng: () => number): void {
   }
 
   // Mossy Kyoto garden rock beside trunk
-  const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.46, 0), stdMat(0x64748b, 0.94));
+  const stone = buildTexturedRockMesh(0.46, 'kyoto', rng);
   stone.scale.set(1.25, 0.62, 0.95);
   stone.position.set(range(rng, 0.55, 0.95), 0.22, range(rng, -0.4, 0.4));
   g.add(stone);
@@ -2152,9 +2320,35 @@ export function evaluateRoadsideFloraVisibility(params: {
   layer: 'foreground' | 'background';
   elevNorm: number;
   slot: number;
+  /** Optional baked landcover code (0=meadow, 1=water, 2=bare_rock, 3=forest). */
+  landcover?: number;
 }): boolean {
-  const { theme, worldDistM, side, isLowFlora, species, layer, elevNorm, slot } = params;
+  const {
+    theme,
+    worldDistM,
+    side,
+    isLowFlora,
+    species,
+    layer,
+    elevNorm,
+    slot,
+    landcover = 0,
+  } = params;
   const h = slotHash01(slot, side === 'left' ? 1.7 : 3.9);
+
+  // Never spawn flora in lakes, rivers, or ocean
+  if (landcover === 1) return false;
+
+  // Bare rock / scree zones suppress tall trees, allowing only hardy rock/krummholz props
+  if (landcover === 2) {
+    if (layer === 'background') return false;
+    return isLowFlora && (species.includes('rock') || species.includes('krummholz'));
+  }
+
+  // Real forest polygons boost tree presence cleanly
+  if (landcover === 3 && !isLowFlora) {
+    return h < (layer === 'foreground' ? 0.94 : 0.92);
+  }
 
   if (theme === 'alpine') {
     if (layer === 'background' && isLowFlora) return false;
@@ -2298,12 +2492,12 @@ export function buildSceneryProp(
 
   if (theme === 'alpine') {
     species = weightedPick(rng, [
-      ['norway-spruce', 30],
-      ['european-larch', 22],
-      ['swiss-stone-pine', 16],
-      ['alpine-birch', 12],
+      ['norway-spruce', 28],
+      ['european-larch', 20],
+      ['swiss-stone-pine', 15],
+      ['alpine-birch', 11],
       ['alpenrose-meadow', 12],
-      ['granite-krummholz', 8],
+      ['granite-krummholz', 14],
     ]);
   } else if (theme === 'coastal') {
     const isOceanSide = side === 'left';

@@ -72,6 +72,20 @@ export function RouteMapOverlay({
 
   const fullRoutePaths = (
     <>
+      {fullProj.waterPolygons.map((w) => (
+        <path
+          key={w.id}
+          d={w.pathD}
+          fill={w.color}
+          fillOpacity={0.58}
+          stroke={w.strokeColor}
+          strokeWidth={1.1}
+          strokeOpacity={0.88}
+          strokeLinejoin="round"
+          vectorEffect={isScaled ? 'non-scaling-stroke' : undefined}
+        />
+      ))}
+
       <path
         d={fullProj.fullPathD}
         fill="none"
@@ -254,6 +268,39 @@ export function RouteMapOverlay({
                 fullRoutePaths
               )}
 
+              {fullProj.waterPolygons.map((w) => {
+                if (fullScaled && !fullScaled.isWithinRadius(w.labelPoint)) return null;
+                const pt = fullScaled ? fullScaled.toScreen(w.labelPoint) : w.labelPoint;
+                const anchor =
+                  w.id === 'raeterichsbodensee'
+                    ? 'end'
+                    : w.id === 'totensee'
+                      ? 'start'
+                      : 'middle';
+                const dx =
+                  w.id === 'raeterichsbodensee' ? -8 : w.id === 'totensee' ? 10 : 0;
+                return (
+                  <text
+                    key={`${w.id}-label`}
+                    x={pt.x + dx}
+                    y={pt.y}
+                    textAnchor={anchor}
+                    dominantBaseline="middle"
+                    fill="#d4f1f4"
+                    fontSize={9}
+                    fontWeight={600}
+                    style={{
+                      paintOrder: 'stroke',
+                      stroke: 'rgba(2, 6, 23, 0.85)',
+                      strokeWidth: 2.5,
+                      pointerEvents: 'none',
+                    }}
+                  >
+                    {w.name}
+                  </text>
+                );
+              })}
+
               {fullProj.segments.map((seg) => {
                 if (fullScaled && !fullScaled.isWithinRadius(seg.startPoint)) return null;
                 const pt = fullScaled ? fullScaled.toScreen(seg.startPoint) : seg.startPoint;
@@ -312,7 +359,7 @@ export function RouteMapOverlay({
                   fontSize={11.5}
                   fontWeight={700}
                 >
-                  2 mi rad
+                  1 km rad
                 </text>
               )}
             </svg>
@@ -322,6 +369,7 @@ export function RouteMapOverlay({
                 ? `${rider.lat.toFixed(4)}°, ${rider.lon.toFixed(4)}° · ${formatElevation(rider.elevationM, unitSystem)}`
                 : formatElevation(rider.elevationM, unitSystem)}
             </div>
+          </div>
 
             <div className="route-slope-legend">
               <span>
@@ -349,7 +397,6 @@ export function RouteMapOverlay({
                 15%+
               </span>
             </div>
-          </div>
           </div>
 
           <div className="route-expanded-side">

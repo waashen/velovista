@@ -1,4 +1,9 @@
 import * as THREE from 'three';
+import {
+  DEM_LAT_OFFSETS,
+  REAL_TERRAIN_TRACKS,
+  type RealTerrainTrackId,
+} from '../../data/realTerrainData';
 import type { ScenicTheme } from '../../types/ride';
 
 /**
@@ -91,9 +96,59 @@ export function ridged2D(x: number, z: number, octaves = 4): number {
 // Biome terrain heightfield & slope/altitude color splatting
 // ---------------------------------------------------------------------------
 
+function sampleDemStationLatM(
+  offsetsDm: readonly number[],
+  stationIdx: number,
+  sideBase: number,
+  latM: number,
+): number {
+  const stride = DEM_LAT_OFFSETS.length * 2;
+  const rowBase = stationIdx * stride + sideBase;
+
+  const firstLat = DEM_LAT_OFFSETS[0];
+  if (latM <= firstLat) {
+    const t = smoothstep(0, 1, (latM - 0.6) / (firstLat - 0.6));
+    const vFirst = offsetsDm[rowBase] * 0.1;
+    return -0.04 + (vFirst + 0.04) * t;
+  }
+
+  for (let c = 1; c < DEM_LAT_OFFSETS.length; c++) {
+    const l1 = DEM_LAT_OFFSETS[c];
+    if (latM <= l1) {
+      const l0 = DEM_LAT_OFFSETS[c - 1];
+      const t = (latM - l0) / Math.max(1e-6, l1 - l0);
+      const v0 = offsetsDm[rowBase + c - 1] * 0.1;
+      const v1 = offsetsDm[rowBase + c] * 0.1;
+      return v0 + (v1 - v0) * t;
+    }
+  }
+
+  return offsetsDm[rowBase + DEM_LAT_OFFSETS.length - 1] * 0.1;
+}
+
+function sampleBakedDemOffsetY(
+  canonS: number,
+  latM: number,
+  side: 'left' | 'right',
+  trackId: RealTerrainTrackId,
+): number {
+  const track = REAL_TERRAIN_TRACKS[trackId];
+  const stFloat = Math.max(0, Math.min(track.stationCount - 1, canonS / track.stepM));
+  const i0 = Math.floor(stFloat);
+  const i1 = Math.min(track.stationCount - 1, i0 + 1);
+  const ft = stFloat - i0;
+  const sideBase = side === 'left' ? 0 : DEM_LAT_OFFSETS.length;
+
+  const v0 = sampleDemStationLatM(track.offsetsDm, i0, sideBase, latM);
+  const v1 = sampleDemStationLatM(track.offsetsDm, i1, sideBase, latM);
+  return v0 + (v1 - v0) * ft;
+}
+
 /**
  * Computes vertical terrain displacement relative to the road elevation at
  * (`worldX`, `worldZ`) and distance `latM` outside the road edge.
+ * When `terrainId` is provided, blends smoothly from the road shoulder into
+ * the pre-baked real-world corridor DEM heightfield with subtle micro-detail.
  */
 export function sampleTerrainOffsetY(
   worldX: number,
@@ -101,9 +156,30 @@ export function sampleTerrainOffsetY(
   latM: number,
   side: 'left' | 'right',
   theme: ScenicTheme,
+  terrainId?: RealTerrainTrackId,
 ): number {
   if (latM <= 0) {
     return -0.04 - Math.abs(latM) * 0.06;
+  }
+
+  if (terrainId && terrainId in REAL_TERRAIN_TRACKS) {
+    const demY = sampleBakedDemOffsetY(worldZ, latM, side, terrainId);
+    const microMask = smoothstep(1.5, 18, latM);
+    let micro = 0;
+    if (theme === 'alpine') {
+      micro =
+        (fbm2D(worldX * 0.032, worldZ * 0.032, 3) * 1.4 +
+          (ridged2D(worldX * 0.025 + 4.3, worldZ * 0.025 - 2.1, 3) - 0.45) * 2.2) *
+        microMask;
+    } else if (theme === 'coastal') {
+      micro = fbm2D(worldX * 0.038 + 3.1, worldZ * 0.038, 3) * 1.1 * microMask;
+      if (side === 'left') {
+        return Math.max(-21, demY + micro);
+      }
+    } else {
+      micro = fbm2D(worldX * 0.034 - 1.9, worldZ * 0.034 + 3.4, 3) * 1.0 * microMask;
+    }
+    return demY + micro;
   }
 
   const nearBlend = smoothstep(0, 1, (latM - 0.6) / 7.5);
@@ -172,9 +248,38 @@ function applyBakedTerrainLighting(
   }
 }
 
+export function sampleTerrainLandcover(
+  canonS: number,
+  latM: number,
+  side: 'left' | 'right',
+  terrainId?: RealTerrainTrackId,
+): number {
+  if (!terrainId || !(terrainId in REAL_TERRAIN_TRACKS) || latM < 6) {
+    return 0;
+  }
+  const track = REAL_TERRAIN_TRACKS[terrainId];
+  const stIdx = Math.max(
+    0,
+    Math.min(track.stationCount - 1, Math.round(canonS / track.stepM)),
+  );
+  let bestC = 0;
+  let bestDist = Infinity;
+  for (let c = 0; c < DEM_LAT_OFFSETS.length; c++) {
+    const d = Math.abs(DEM_LAT_OFFSETS[c] - latM);
+    if (d < bestDist) {
+      bestDist = d;
+      bestC = c;
+    }
+  }
+  const stride = DEM_LAT_OFFSETS.length * 2;
+  const sideBase = side === 'left' ? 0 : DEM_LAT_OFFSETS.length;
+  return track.landcover[stIdx * stride + sideBase + bestC] ?? 0;
+}
+
 /**
  * Deterministic biome color splatting based on road shoulder proximity, local
- * terrain slope, relative altitude, and multi-scale FBM micro-variation.
+ * terrain slope, relative altitude, multi-scale FBM micro-variation, and
+ * optional baked landcover code (0=meadow, 1=water, 2=bare_rock, 3=forest).
  */
 export function sampleTerrainColor(
   offsetY: number,
@@ -184,62 +289,77 @@ export function sampleTerrainColor(
   worldZ: number,
   theme: ScenicTheme,
   out: THREE.Color,
+  landcover = 0,
 ): void {
   const n = fbm2D(worldX * 0.055, worldZ * 0.055, 2) * 0.5 + 0.5;
   const n2 = fbm2D(worldX * 0.13 + 7.1, worldZ * 0.13 - 3.9, 2) * 0.5 + 0.5;
   const shoulderBlend = 1 - smoothstep(0.0, 2.2, latM);
 
   if (theme === 'alpine') {
-    // Grass / alpine meadow base with subtle heather & dry turf variation
-    C_TMP_A.setHex(0x3e703d);
-    C_TMP_B.setHex(0x558742);
+    // Grass / alpine meadow base calibrated from Google Maps (mottled olive/moss alpine grass)
+    C_TMP_A.setHex(0x4a5e39);
+    C_TMP_B.setHex(0x637546);
     out.copy(C_TMP_A).lerp(C_TMP_B, n);
-    C_TMP_C.setHex(0x6b7c46);
-    out.lerp(C_TMP_C, smoothstep(0.62, 0.94, n2) * 0.28);
+    C_TMP_C.setHex(0x6c764d);
+    out.lerp(C_TMP_C, smoothstep(0.62, 0.94, n2) * 0.3);
 
     // Compacted alpine gravel shoulder
     C_TMP_C.setHex(0x706c64);
     out.lerp(C_TMP_C, shoulderBlend * 0.85);
 
-    // Exposed Swiss grey granite rock & scree on steeper faces
-    const rockFactor = smoothstep(0.36, 0.72, slope);
-    C_TMP_C.setHex(0x626c78);
-    C_TMP_D.setHex(0x848d99);
-    C_TMP_C.lerp(C_TMP_D, n * 0.65 + n2 * 0.35);
+    // Exposed Swiss cool silver-grey granite rock & scree
+    const rockFactor = Math.max(
+      smoothstep(0.36, 0.72, slope),
+      landcover === 2 ? 0.88 : 0,
+    );
+    C_TMP_C.setHex(0x6d6e69);
+    C_TMP_D.setHex(0x9a9c97);
+    C_TMP_C.lerp(C_TMP_D, n * 0.6 + n2 * 0.4);
     out.lerp(C_TMP_C, rockFactor);
 
+    if (landcover === 1) {
+      C_TMP_D.setHex(0x364244);
+      out.lerp(C_TMP_D, 0.78);
+    }
+
     // High alpine snowfields on upper gentler ridges
-    const snowAlt = smoothstep(20, 32, offsetY + (n - 0.5) * 6 + (n2 - 0.5) * 3);
+    const snowAlt = smoothstep(24, 38, offsetY + (n - 0.5) * 6 + (n2 - 0.5) * 3);
     const snowSlope = 1 - smoothstep(0.55, 0.82, slope);
-    C_TMP_D.setHex(0xe6eff6);
-    out.lerp(C_TMP_D, snowAlt * snowSlope);
+    C_TMP_D.setHex(0xe8ecee);
+    out.lerp(C_TMP_D, snowAlt * snowSlope * (landcover === 1 ? 0 : 1));
     applyBakedTerrainLighting(out, n, slope, offsetY);
     return;
   }
 
   if (theme === 'coastal') {
-    // Golden coastal chaparral & olive sage scrub with ochre soil patches
-    C_TMP_A.setHex(0x827d4e);
-    C_TMP_B.setHex(0x5a6e47);
+    // Golden-tan Big Sur chaparral & olive-sage scrub calibrated from Google Maps
+    C_TMP_A.setHex(0x9c875c);
+    C_TMP_B.setHex(0x5e6443);
     out.copy(C_TMP_A).lerp(C_TMP_B, n);
-    C_TMP_D.setHex(0x9c8b5c);
-    out.lerp(C_TMP_D, smoothstep(0.58, 0.9, n) * 0.55);
+    C_TMP_D.setHex(0xb29d6e);
+    out.lerp(C_TMP_D, smoothstep(0.56, 0.9, n) * 0.55);
     C_TMP_C.setHex(0x9a7d56);
-    out.lerp(C_TMP_C, smoothstep(0.66, 0.96, n2) * 0.26);
+    out.lerp(C_TMP_C, smoothstep(0.66, 0.96, n2) * 0.24);
 
     // Sandy highway shoulder
     C_TMP_C.setHex(0x8f7e62);
     out.lerp(C_TMP_C, shoulderBlend * 0.88);
 
-    // Warm Big Sur sandstone cliff faces
-    const rockFactor = smoothstep(0.34, 0.7, slope);
-    C_TMP_C.setHex(0x8a7560);
-    C_TMP_D.setHex(0x6b5d56);
+    // Dark charcoal/warm-grey Big Sur cliff rock
+    const rockFactor = Math.max(
+      smoothstep(0.34, 0.7, slope),
+      landcover === 2 ? 0.86 : 0,
+    );
+    C_TMP_C.setHex(0x58554e);
+    C_TMP_D.setHex(0x8a7560);
     C_TMP_C.lerp(C_TMP_D, n * 0.6 + n2 * 0.4);
     out.lerp(C_TMP_C, rockFactor);
 
-    // Wet dark basalt near tidal zone
-    const wetFactor = 1 - smoothstep(-13.0, -8.5, offsetY);
+    // Wet dark basalt near tidal zone / ocean basin
+    const wetFactor = Math.max(
+      1 - smoothstep(-13.0, -8.5, offsetY),
+      landcover === 1 ? 0.85 : 0,
+    );
     C_TMP_D.setHex(0x2f3136);
     out.lerp(C_TMP_D, wetFactor * 0.85);
     applyBakedTerrainLighting(out, n, slope, offsetY);
@@ -247,21 +367,29 @@ export function sampleTerrainColor(
   }
 
   // Kyoto mossy emerald forest floor & damp earth shoulder
-  C_TMP_A.setHex(0x285434);
-  C_TMP_B.setHex(0x36693d);
+  C_TMP_A.setHex(0x263b20);
+  C_TMP_B.setHex(0x3a5430);
   out.copy(C_TMP_A).lerp(C_TMP_B, n);
-  C_TMP_D.setHex(0x4a5e35);
-  out.lerp(C_TMP_D, smoothstep(0.6, 0.95, n2) * 0.28);
+  C_TMP_D.setHex(0x4e6533);
+  out.lerp(C_TMP_D, smoothstep(0.6, 0.95, n2) * 0.3);
 
   C_TMP_C.setHex(0x46523d);
   out.lerp(C_TMP_C, shoulderBlend * 0.82);
 
   // Mossy slate on steeper hillside cuts
-  const rockFactor = smoothstep(0.38, 0.74, slope);
-  C_TMP_C.setHex(0x46524d);
-  C_TMP_D.setHex(0x5b6762);
+  const rockFactor = Math.max(
+    smoothstep(0.38, 0.74, slope),
+    landcover === 2 ? 0.85 : 0,
+  );
+  C_TMP_C.setHex(0x45504c);
+  C_TMP_D.setHex(0x5e6a64);
   C_TMP_C.lerp(C_TMP_D, n * 0.65 + n2 * 0.35);
   out.lerp(C_TMP_C, rockFactor);
+
+  if (landcover === 1) {
+    C_TMP_D.setHex(0x283834);
+    out.lerp(C_TMP_D, 0.78);
+  }
   applyBakedTerrainLighting(out, n, slope, offsetY);
 }
 
@@ -542,6 +670,169 @@ export function createTerrainDetailTexture(
   };
 }
 
+const ROCK_PBR_CACHE = new Map<ScenicTheme, RockPbrTextures>();
+
+export interface RockPbrTextures {
+  map: THREE.DataTexture;
+  normalMap: THREE.DataTexture;
+  roughnessMap: THREE.DataTexture;
+}
+
+/**
+ * Generates and caches seamless 256×256 procedural PBR textures (albedo, tangent-space
+ * normalMap, roughnessMap) for 3D boulders and rock outcrops matching each route's geology:
+ * - `alpine`: fractured Swiss cool grey granite with dark mica crevices & lichen flecks
+ * - `coastal`: warm layered Big Sur sandstone/basalt with strata cracks
+ * - `kyoto`: damp mossy Kyoto river slate with cleavage seams & moss patches
+ * Pure zero-DOM `DataTexture` implementation (Node/Vitest safe).
+ */
+export function getRockPbrTextures(theme: ScenicTheme): RockPbrTextures {
+  const cached = ROCK_PBR_CACHE.get(theme);
+  if (cached) return cached;
+
+  const size = 256;
+  const height = new Float32Array(size * size);
+  const mapData = new Uint8Array(size * size * 4);
+  const normData = new Uint8Array(size * size * 4);
+  const roughData = new Uint8Array(size * size * 4);
+  const seedBase = theme === 'alpine' ? 311 : theme === 'coastal' ? 547 : 787;
+
+  for (let y = 0; y < size; y++) {
+    const v = y / size;
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      const wBig = periodicWorley2D(u, v, 5, seedBase + 13);
+      const wFine = periodicWorley2D(u, v, 14, seedBase + 31);
+      const fbm1 = periodicNoise2D(u, v, 8, 8, seedBase + 47) * 0.5 + 0.5;
+      const fbm2 = periodicNoise2D(u, v, 24, 24, seedBase + 61) * 0.5 + 0.5;
+      const grain = periodicNoise2D(u, v, 56, 56, seedBase + 89) * 0.5 + 0.5;
+      const crack = Math.max(0, 1 - (wBig.f2 - wBig.f1) * 7.5);
+      const fineCrack = Math.max(0, 1 - (wFine.f2 - wFine.f1) * 9.0);
+
+      let r = 128;
+      let g = 128;
+      let b = 128;
+      let h = 0.5;
+      let rough = 0.9;
+
+      if (theme === 'alpine') {
+        // Fractured Swiss cool silver-grey granite + dark mica + pale lichen
+        const base = 118 + fbm1 * 34 + (wBig.cellHash - 0.5) * 28 + (grain - 0.5) * 22;
+        r = base - 2;
+        g = base;
+        b = base + 4;
+        if (crack > 0.15 || fineCrack > 0.35) {
+          const cf = Math.max(crack * 0.42, fineCrack * 0.25);
+          r *= 1 - cf;
+          g *= 1 - cf;
+          b *= 1 - cf;
+        }
+        // Subtle green-gold alpine crustose lichen flecks
+        if (fbm2 > 0.78 && grain > 0.55) {
+          r += 8;
+          g += 16;
+          b -= 10;
+        }
+        h = 0.55 + (1 - wBig.f1) * 0.28 + fbm2 * 0.14 + grain * 0.08 - crack * 0.42 - fineCrack * 0.18;
+        rough = 0.82 + (1 - fbm2) * 0.1 + crack * 0.06;
+      } else if (theme === 'coastal') {
+        // Warm layered Big Sur sandstone/basalt with horizontal strata lines
+        const strata = periodicNoise2D(u * 0.5, v * 1.0 + fbm1 * 0.12, 4, 22, seedBase + 101) * 0.5 + 0.5;
+        const base = 104 + strata * 36 + fbm1 * 22 + (grain - 0.5) * 18;
+        r = base + 12 + (wBig.cellHash - 0.5) * 18;
+        g = base + 2;
+        b = base - 12;
+        if (crack > 0.18) {
+          const cf = crack * 0.38;
+          r *= 1 - cf;
+          g *= 1 - cf * 1.04;
+          b *= 1 - cf * 1.08;
+        }
+        h = 0.5 + strata * 0.26 + fbm2 * 0.16 + grain * 0.08 - crack * 0.35;
+        rough = 0.8 + (1 - strata) * 0.12 + crack * 0.06;
+      } else {
+        // Damp mossy Kyoto river slate
+        const cleavage = periodicNoise2D(u + fbm1 * 0.08, v, 20, 6, seedBase + 113) * 0.5 + 0.5;
+        const base = 76 + cleavage * 20 + fbm1 * 18 + (grain - 0.5) * 14;
+        r = base - 3;
+        g = base + 4;
+        b = base + 1;
+        if (crack > 0.16) {
+          const cf = crack * 0.34;
+          r *= 1 - cf;
+          g *= 1 - cf;
+          b *= 1 - cf;
+        }
+        // Soft emerald moss patches on upper crevices
+        if (fbm1 > 0.62 && fbm2 > 0.48) {
+          const mf = Math.min(1, (fbm1 - 0.62) * 3.0);
+          r = r * (1 - mf) + 56 * mf;
+          g = g * (1 - mf) + 92 * mf;
+          b = b * (1 - mf) + 48 * mf;
+          rough = 0.92;
+        } else {
+          rough = 0.72 + (1 - cleavage) * 0.16 + crack * 0.06;
+        }
+        h = 0.52 + cleavage * 0.2 + (1 - wFine.f1) * 0.16 + grain * 0.08 - crack * 0.3;
+      }
+
+      const idx = y * size + x;
+      height[idx] = Math.max(0, Math.min(1, h));
+      const p = idx * 4;
+      mapData[p] = clampByte(r);
+      mapData[p + 1] = clampByte(g);
+      mapData[p + 2] = clampByte(b);
+      mapData[p + 3] = 255;
+
+      const rByte = clampByte(Math.max(0.65, Math.min(0.98, rough)) * 255);
+      roughData[p] = rByte;
+      roughData[p + 1] = rByte;
+      roughData[p + 2] = rByte;
+      roughData[p + 3] = 255;
+    }
+  }
+
+  const slopeStrength = theme === 'alpine' ? 3.2 : theme === 'coastal' ? 2.8 : 2.5;
+  for (let y = 0; y < size; y++) {
+    const ym = (y - 1 + size) % size;
+    const yp = (y + 1) % size;
+    for (let x = 0; x < size; x++) {
+      const xm = (x - 1 + size) % size;
+      const xp = (x + 1) % size;
+      const dx = (height[y * size + xp] - height[y * size + xm]) * slopeStrength;
+      const dy = (height[yp * size + x] - height[ym * size + x]) * slopeStrength;
+      const invLen = 1 / Math.hypot(dx, dy, 1);
+      const p = (y * size + x) * 4;
+      normData[p] = clampByte(((-dx * invLen) * 0.5 + 0.5) * 255);
+      normData[p + 1] = clampByte(((-dy * invLen) * 0.5 + 0.5) * 255);
+      normData[p + 2] = clampByte((invLen * 0.5 + 0.5) * 255);
+      normData[p + 3] = 255;
+    }
+  }
+
+  const configureTex = (data: Uint8Array, srgb: boolean): THREE.DataTexture => {
+    const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.magFilter = THREE.LinearFilter;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.generateMipmaps = true;
+    tex.anisotropy = 4;
+    tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    tex.userData.shared = true;
+    tex.needsUpdate = true;
+    return tex;
+  };
+
+  const result: RockPbrTextures = {
+    map: configureTex(mapData, true),
+    normalMap: configureTex(normData, false),
+    roughnessMap: configureTex(roughData, false),
+  };
+  ROCK_PBR_CACHE.set(theme, result);
+  return result;
+}
+
 const TERRAIN_DETAIL_CACHE = new Map<ScenicTheme, TerrainDetailTextures>();
 
 /**
@@ -698,15 +989,19 @@ export function applyTerrainAntiTilingShader(
 export function buildMountainHorizon(
   theme: ScenicTheme,
   detail?: Pick<TerrainDetailTextures, 'map' | 'bumpMap'>,
+  terrainId?: RealTerrainTrackId,
 ): THREE.Mesh {
   const segs = 144;
   const bands = 7;
-  const stride = segs + 1;
-  const positions = new Float32Array(stride * bands * 3);
-  const uvs = new Float32Array(stride * bands * 2);
-  const colors = new Float32Array(stride * bands * 3);
+  const positions = new Float32Array((segs + 1) * bands * 3);
+  const uvs = new Float32Array((segs + 1) * bands * 2);
+  const colors = new Float32Array((segs + 1) * bands * 3);
   const indices: number[] = [];
   const tmpColor = new THREE.Color();
+  const bakedHorizon =
+    terrainId && terrainId in REAL_TERRAIN_TRACKS
+      ? REAL_TERRAIN_TRACKS[terrainId].horizonM
+      : null;
 
   for (let s = 0; s <= segs; s++) {
     const frac = s / segs;
@@ -719,7 +1014,15 @@ export function buildMountainHorizon(
     const baseRadius = 248 + (1 - rNoise) * 26;
 
     let maxH: number;
-    if (theme === 'alpine') {
+    if (bakedHorizon && bakedHorizon.length >= 4) {
+      const hLen = bakedHorizon.length;
+      const idxF = frac * hLen;
+      const i0 = Math.floor(idxF) % hLen;
+      const i1 = (i0 + 1) % hLen;
+      const ft = idxF - Math.floor(idxF);
+      const realH = bakedHorizon[i0] + (bakedHorizon[i1] - bakedHorizon[i0]) * ft;
+      maxH = realH + (detailNoise - 0.5) * (theme === 'coastal' && cosA < -0.22 ? 0 : 12);
+    } else if (theme === 'alpine') {
       maxH = 44 + rNoise * 98 + detailNoise * 22;
     } else if (theme === 'kyoto') {
       maxH = 26 + rNoise * 56 + detailNoise * 16;
@@ -818,9 +1121,9 @@ export function buildCoastalOceanMesh(): {
 
   const pos = geo.getAttribute('position');
   const colData = new Float32Array(pos.count * 3);
-  const cShallow = new THREE.Color(0x3ba8b8);
-  const cMid = new THREE.Color(0x1b6d94);
-  const cDeep = new THREE.Color(0x0f3b61);
+  const cShallow = new THREE.Color(0x4b7e8c);
+  const cMid = new THREE.Color(0x284a68);
+  const cDeep = new THREE.Color(0x1b314c);
   const cOut = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
@@ -879,6 +1182,182 @@ export function buildCoastalOceanMesh(): {
     update(elapsedSec: number) {
       normalMap.offset.x = (elapsedSec * 0.022) % 1;
       normalMap.offset.y = (elapsedSec * 0.015) % 1;
+    },
+  };
+}
+
+let cachedWaterNormalMap: THREE.DataTexture | null = null;
+
+function getSharedWaterNormalMap(): THREE.DataTexture {
+  if (cachedWaterNormalMap) return cachedWaterNormalMap;
+  const size = 128;
+  const nData = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    const ty = (y / size) * Math.PI * 2;
+    for (let x = 0; x < size; x++) {
+      const tx = (x / size) * Math.PI * 2;
+      const dx =
+        Math.cos(tx * 2 + Math.sin(ty * 2) * 0.5) * 0.28 +
+        Math.cos(tx * 5 - ty * 3) * 0.14;
+      const dy =
+        Math.sin(ty * 3 + Math.cos(tx * 2) * 0.45) * 0.26 +
+        Math.sin(ty * 6 + tx * 2) * 0.12;
+      const idx = (y * size + x) * 4;
+      nData[idx] = Math.round(Math.max(0, Math.min(255, 128 + dx * 64)));
+      nData[idx + 1] = Math.round(Math.max(0, Math.min(255, 128 + dy * 64)));
+      nData[idx + 2] = 238;
+      nData[idx + 3] = 255;
+    }
+  }
+  const tex = new THREE.DataTexture(nData, size, size, THREE.RGBAFormat);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(8, 12);
+  tex.userData.shared = true;
+  tex.needsUpdate = true;
+  cachedWaterNormalMap = tex;
+  return tex;
+}
+
+/**
+ * Builds an animated lake or river water surface plane calibrated to Google Maps
+ * satellite hues (glacial celadon/sage reservoirs, dark alpine tarn, jade river).
+ */
+export function buildCorridorWaterSurfaceMesh(
+  widthM: number,
+  lengthM: number,
+  colorHex: number,
+  deepColorHex: number,
+): {
+  mesh: THREE.Mesh;
+  update: (elapsedSec: number) => void;
+} {
+  const geo = new THREE.PlaneGeometry(widthM, lengthM, 14, 24);
+  geo.rotateX(-Math.PI / 2);
+
+  const pos = geo.getAttribute('position');
+  const colData = new Float32Array(pos.count * 3);
+  const cEdge = new THREE.Color(colorHex);
+  const cDeep = new THREE.Color(deepColorHex);
+  const cOut = new THREE.Color();
+  const halfW = Math.max(1, widthM * 0.5);
+
+  for (let i = 0; i < pos.count; i++) {
+    const t = Math.min(1, Math.abs(pos.getX(i)) / halfW);
+    cOut.copy(cDeep).lerp(cEdge, smoothstep(0.1, 0.92, t));
+    colData[i * 3] = cOut.r;
+    colData[i * 3 + 1] = cOut.g;
+    colData[i * 3 + 2] = cOut.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colData, 3));
+
+  const baseNorm = getSharedWaterNormalMap();
+  const mat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    normalMap: baseNorm,
+    normalScale: new THREE.Vector2(0.32, 0.32),
+    roughness: 0.22,
+    metalness: 0.38,
+    transparent: false,
+    opacity: 1.0,
+    depthWrite: true,
+  });
+
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.name = 'corridorWaterSurface';
+  return {
+    mesh,
+    update(elapsedSec: number) {
+      baseNorm.offset.x = (elapsedSec * 0.012) % 1;
+      baseNorm.offset.y = (elapsedSec * 0.008) % 1;
+    },
+  };
+}
+
+/** Lateral offsets (meters outside the road edge) for curved lake water ribbons. */
+export const LAKE_WATER_LAT_OFFSETS = [1.0, 18, 55, 98, 144] as const;
+
+export interface CurvedLakeWaterRibbon {
+  mesh: THREE.Mesh;
+  geometry: THREE.BufferGeometry;
+  positions: Float32Array;
+  uvs: Float32Array;
+  update: (elapsedSec: number) => void;
+}
+
+/**
+ * Builds an opaque road-conforming curved water ribbon whose vertices update in lockstep
+ * with the active terrain ribbon window so shorelines stay sealed inside the sculpted bowl.
+ */
+export function buildCurvedLakeWaterRibbon(
+  sliceCount: number,
+  colorHex: number,
+  deepColorHex: number,
+): CurvedLakeWaterRibbon {
+  const cols = LAKE_WATER_LAT_OFFSETS.length;
+  const vertCount = sliceCount * cols;
+  const positions = new Float32Array(vertCount * 3);
+  const uvs = new Float32Array(vertCount * 2);
+  const colors = new Float32Array(vertCount * 3);
+
+  const cEdge = new THREE.Color(colorHex);
+  const cMid = new THREE.Color(colorHex).lerp(new THREE.Color(deepColorHex), 0.45);
+  const cDeep = new THREE.Color(deepColorHex);
+  const colPalette = [cEdge, cMid, cDeep, cMid, cEdge];
+
+  for (let s = 0; s < sliceCount; s++) {
+    const rowBase = s * cols;
+    for (let c = 0; c < cols; c++) {
+      const col = colPalette[c];
+      const idx = (rowBase + c) * 3;
+      colors[idx] = col.r;
+      colors[idx + 1] = col.g;
+      colors[idx + 2] = col.b;
+    }
+  }
+
+  const indices: number[] = [];
+  for (let s = 0; s < sliceCount - 1; s++) {
+    const rowA = s * cols;
+    const rowB = (s + 1) * cols;
+    for (let c = 0; c < cols - 1; c++) {
+      const a = rowA + c;
+      const b = rowB + c;
+      indices.push(a, b, a + 1, a + 1, b, b + 1);
+    }
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  geometry.setDrawRange(0, 0);
+
+  const baseNorm = getSharedWaterNormalMap();
+  const mat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    normalMap: baseNorm,
+    normalScale: new THREE.Vector2(0.28, 0.28),
+    roughness: 0.22,
+    metalness: 0.32,
+    transparent: false,
+    depthWrite: true,
+    side: THREE.FrontSide,
+  });
+
+  const mesh = new THREE.Mesh(geometry, mat);
+  mesh.name = 'curvedLakeWaterRibbon';
+  mesh.frustumCulled = false;
+
+  return {
+    mesh,
+    geometry,
+    positions,
+    uvs,
+    update(elapsedSec: number) {
+      baseNorm.offset.x = (elapsedSec * 0.012) % 1;
+      baseNorm.offset.y = (elapsedSec * 0.008) % 1;
     },
   };
 }

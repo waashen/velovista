@@ -1,9 +1,10 @@
 import type { RouteDefinition } from '../types/ride';
+import { REAL_MAP_LAKES, type RealTerrainTrackId } from '../data/realTerrainData';
 import { GRADE_COLOR_BUCKETS } from './powerZones';
 import { isClosedRouteLoop, resolveRouteDistance, sampleRouteAtDistance } from './routeEngine';
 
 export const METERS_PER_MILE = 1609.344;
-export const SCALED_MAP_RADIUS_M = 2 * METERS_PER_MILE;
+export const SCALED_MAP_RADIUS_M = 1000;
 export const SCALED_PROFILE_SPAN_M = METERS_PER_MILE;
 export const SCALED_PROFILE_RIDER_FRAC = 1 / 3;
 
@@ -26,6 +27,15 @@ export interface ProjectedSegmentPath {
   startPoint: { x: number; y: number };
 }
 
+export interface ProjectedWaterPolygon {
+  id: string;
+  name: string;
+  color: string;
+  strokeColor: string;
+  pathD: string;
+  labelPoint: { x: number; y: number };
+}
+
 export interface RouteMapProjection {
   hasGps: boolean;
   isClosedLoop: boolean;
@@ -34,6 +44,7 @@ export interface RouteMapProjection {
   fullPathD: string;
   gradeBuckets: Array<{ color: string; pathD: string }>;
   segments: ProjectedSegmentPath[];
+  waterPolygons: ProjectedWaterPolygon[];
   projectDistance: (distanceM: number) => {
     x: number;
     y: number;
@@ -128,6 +139,7 @@ export function buildRouteMapProjection(
       fullPathD: '',
       gradeBuckets: [],
       segments: [],
+      waterPolygons: [],
       projectDistance: (distanceM: number) => {
         const s = sampleRouteAtDistance(route, distanceM);
         return {
@@ -148,6 +160,7 @@ export function buildRouteMapProjection(
 
   let isClosedLoop = false;
   let pxPerMeter = 1;
+  let gpsBounds: { minLat: number; maxLat: number; minLon: number; maxLon: number } | null = null;
   let toSvg: (
     lat: number | undefined,
     lon: number | undefined,
@@ -170,6 +183,7 @@ export function buildRouteMapProjection(
       if (p.lon! < minLon) minLon = p.lon!;
       if (p.lon! > maxLon) maxLon = p.lon!;
     }
+    gpsBounds = { minLat, maxLat, minLon, maxLon };
 
     const midLatRad = (((minLat + maxLat) / 2) * Math.PI) / 180;
     const cosLat = Math.max(0.2, Math.cos(midLatRad));
@@ -298,6 +312,35 @@ export function buildRouteMapProjection(
     };
   };
 
+  const waterPolygons: ProjectedWaterPolygon[] = [];
+  if (hasGps && gpsBounds) {
+    const lakes = REAL_MAP_LAKES[route.theme as RealTerrainTrackId];
+    if (lakes) {
+      const padDeg = 0.05;
+      for (const lake of lakes) {
+        const [lLat, lLon] = lake.labelAt;
+        if (
+          lLat < gpsBounds.minLat - padDeg ||
+          lLat > gpsBounds.maxLat + padDeg ||
+          lLon < gpsBounds.minLon - padDeg ||
+          lLon > gpsBounds.maxLon + padDeg
+        ) {
+          continue;
+        }
+        const projected = lake.coords.map(([lat, lon]) => toSvg(lat, lon, 0, 0));
+        if (projected.length < 3) continue;
+        waterPolygons.push({
+          id: lake.id,
+          name: lake.name,
+          color: lake.color,
+          strokeColor: lake.strokeColor,
+          pathD: `${buildPolylinePath(projected)} Z`,
+          labelPoint: toSvg(lLat, lLon, 0, 0),
+        });
+      }
+    }
+  }
+
   return {
     hasGps,
     isClosedLoop,
@@ -306,6 +349,7 @@ export function buildRouteMapProjection(
     fullPathD,
     gradeBuckets,
     segments,
+    waterPolygons,
     projectDistance,
   };
 }
