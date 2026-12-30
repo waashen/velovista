@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BUILT_IN_ROUTES } from '../data/presets';
 import { createTickClock } from '../core/session/tickClock';
 import {
+  DB_NAME,
+  IDB_MIGRATED_KEY,
+  LEGACY_DB_NAME,
   clearActiveDraft,
   clearAllRides,
   deleteCustomRoute,
@@ -19,11 +22,17 @@ import type { RideSummary } from '../types/ride';
 
 function makeMockIndexedDb(failFirstOpen = false) {
   let openCount = 0;
-  const stores = new Map<string, Map<string, unknown>>();
+  const dbs = new Map<string, Map<string, Map<string, unknown>>>();
+  const deletedNames: string[] = [];
 
-  const ensureStore = (name: string) => {
-    if (!stores.has(name)) stores.set(name, new Map());
-    return stores.get(name)!;
+  const ensureDb = (name: string) => {
+    if (!dbs.has(name)) dbs.set(name, new Map());
+    return dbs.get(name)!;
+  };
+
+  const ensureStore = (dbMap: Map<string, Map<string, unknown>>, name: string) => {
+    if (!dbMap.has(name)) dbMap.set(name, new Map());
+    return dbMap.get(name)!;
   };
 
   const makeReq = <T>(executor: (ok: (v: T) => void) => void) => {
@@ -31,7 +40,8 @@ function makeMockIndexedDb(failFirstOpen = false) {
       result?: T;
       onsuccess: ((ev: Event) => void) | null;
       onerror: ((ev: Event) => void) | null;
-    } = { onsuccess: null, onerror: null };
+      onblocked: ((ev: Event) => void) | null;
+    } = { onsuccess: null, onerror: null, onblocked: null };
     queueMicrotask(() => {
       executor((v) => {
         req.result = v;
@@ -42,7 +52,14 @@ function makeMockIndexedDb(failFirstOpen = false) {
   };
 
   const idb = {
-    open: () => {
+    databases: async () => [...dbs.keys()].map((name) => ({ name, version: 1 })),
+    deleteDatabase: (name: string) =>
+      makeReq<undefined>((ok) => {
+        deletedNames.push(name);
+        dbs.delete(name);
+        ok(undefined);
+      }),
+    open: (name: string, _version?: number) => {
       openCount += 1;
       const shouldFail = failFirstOpen && openCount === 1;
       const req: {
@@ -57,14 +74,18 @@ function makeMockIndexedDb(failFirstOpen = false) {
           req.onerror?.();
           return;
         }
+        const existed = dbs.has(name);
+        const dbMap = ensureDb(name);
         const db = {
-          objectStoreNames: { contains: (n: string) => stores.has(n) },
+          name,
+          objectStoreNames: { contains: (n: string) => dbMap.has(n) },
           createObjectStore: (n: string) => {
-            ensureStore(n);
+            ensureStore(dbMap, n);
           },
+          close: () => {},
           transaction: (storeName: string) => ({
             objectStore: () => {
-              const map = ensureStore(storeName);
+              const map = ensureStore(dbMap, storeName);
               return {
                 getAll: () => makeReq((ok) => ok([...map.values()])),
                 get: (key: string) => makeReq((ok) => ok(map.get(key) ?? null)),
@@ -89,14 +110,23 @@ function makeMockIndexedDb(failFirstOpen = false) {
           }),
         };
         req.result = db;
-        req.onupgradeneeded?.();
+        if (!existed) {
+          req.onupgradeneeded?.();
+        }
         req.onsuccess?.();
       });
       return req;
     },
   };
 
-  return { idb, stores, getOpenCount: () => openCount };
+  return {
+    idb,
+    dbs,
+    deletedNames,
+    ensureDb,
+    ensureStore: (dbName: string, storeName: string) => ensureStore(ensureDb(dbName), storeName),
+    getOpenCount: () => openCount,
+  };
 }
 
 function makeMockLocalStorage(initial: Record<string, string> = {}) {
@@ -213,6 +243,53 @@ describe('rideDb IndexedDB failure recovery & legacy migration', () => {
     expect(migrated.map((r) => r.id)).toEqual(['legacy-1']);
     expect(goodLs.getItem('velovista.history.v1')).toBeNull();
     expect((await listRides()).map((r) => r.id)).toEqual(['legacy-1']);
+  });
+
+  it('migrates legacy velovista-db data into velotorq-db non-destructively and deletes legacy DB', async () => {
+    const mock = makeMockIndexedDb(false);
+    const ls = makeMockLocalStorage();
+    Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: mock.idb });
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: ls });
+
+    // Seed legacy velovista-db
+    const legacyRideOnly = makeRide('legacy-only', '2026-12-20T09:00:00.000Z');
+    const legacyRideShared = { ...makeRide('shared-id', '2026-12-21T09:00:00.000Z'), avgPowerW: 150 };
+    const newRideShared = { ...makeRide('shared-id', '2026-12-22T09:00:00.000Z'), avgPowerW: 260 };
+    mock.ensureStore(LEGACY_DB_NAME, 'rides').set(legacyRideOnly.id, legacyRideOnly);
+    mock.ensureStore(LEGACY_DB_NAME, 'rides').set(legacyRideShared.id, legacyRideShared);
+    mock.ensureStore(LEGACY_DB_NAME, 'customRoutes').set(BUILT_IN_ROUTES[0].id, BUILT_IN_ROUTES[0]);
+    mock.ensureStore(LEGACY_DB_NAME, 'activeDraft').set('current', {
+      routeId: 'alpine-sunrise',
+      savedAtMs: 5555,
+      state: 'paused',
+      phys: {} as never,
+      pauses: [],
+      laps: [],
+    });
+
+    // Seed newer entry in velotorq-db to verify non-destructive merge
+    mock.ensureStore(DB_NAME, 'rides').set(newRideShared.id, newRideShared);
+
+    const rides = await listRides();
+    expect(rides.map((r) => r.id)).toEqual(['shared-id', 'legacy-only']);
+    expect(rides.find((r) => r.id === 'shared-id')?.avgPowerW).toBe(260);
+    expect(await listCustomRoutes()).toHaveLength(1);
+    expect((await loadActiveDraft())?.savedAtMs).toBe(5555);
+    expect(mock.deletedNames).toContain(LEGACY_DB_NAME);
+    expect(mock.dbs.has(LEGACY_DB_NAME)).toBe(false);
+    expect(ls.getItem(IDB_MIGRATED_KEY)).toBe('1');
+  });
+
+  it('never creates velovista-db for brand-new users', async () => {
+    const mock = makeMockIndexedDb(false);
+    const ls = makeMockLocalStorage();
+    Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: mock.idb });
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: ls });
+
+    expect(await listRides()).toEqual([]);
+    expect(mock.dbs.has(DB_NAME)).toBe(true);
+    expect(mock.dbs.has(LEGACY_DB_NAME)).toBe(false);
+    expect(ls.getItem(IDB_MIGRATED_KEY)).toBe('1');
   });
 });
 

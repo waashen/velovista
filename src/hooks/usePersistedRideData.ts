@@ -40,8 +40,24 @@ export const DEFAULT_SETTINGS: RiderSettings = {
 
 function loadJson<T>(key: string, fallback: T, legacyKey?: string): T {
   try {
-    const raw = localStorage.getItem(key) ?? (legacyKey ? localStorage.getItem(legacyKey) : null);
-    return raw ? (JSON.parse(raw) as T) : fallback;
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      return JSON.parse(raw) as T;
+    }
+    if (legacyKey) {
+      const legacyRaw = localStorage.getItem(legacyKey);
+      if (legacyRaw) {
+        const parsed = JSON.parse(legacyRaw) as T;
+        try {
+          localStorage.setItem(key, legacyRaw);
+          localStorage.removeItem(legacyKey);
+        } catch {
+          // ignore quota errors during cleanup
+        }
+        return parsed;
+      }
+    }
+    return fallback;
   } catch {
     return fallback;
   }

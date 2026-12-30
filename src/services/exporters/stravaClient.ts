@@ -123,9 +123,8 @@ export function isStravaConfigured(config: StravaConfig): boolean {
 export function loadStravaSession(): StravaSession | null {
   if (typeof localStorage === 'undefined') return null;
   try {
-    const raw =
-      localStorage.getItem(STRAVA_SESSION_KEY) ??
-      localStorage.getItem(LEGACY_STRAVA_SESSION_KEY);
+    const currentRaw = localStorage.getItem(STRAVA_SESSION_KEY);
+    const raw = currentRaw ?? localStorage.getItem(LEGACY_STRAVA_SESSION_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<StravaSession>;
     if (
@@ -135,6 +134,14 @@ export function loadStravaSession(): StravaSession | null {
       parsed.refreshToken &&
       typeof parsed.expiresAt === 'number'
     ) {
+      if (!currentRaw) {
+        try {
+          localStorage.setItem(STRAVA_SESSION_KEY, raw);
+          localStorage.removeItem(LEGACY_STRAVA_SESSION_KEY);
+        } catch {
+          // ignore quota errors during cleanup
+        }
+      }
       return {
         accessToken: parsed.accessToken,
         refreshToken: parsed.refreshToken,

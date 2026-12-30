@@ -208,11 +208,13 @@ describe('Strava client config, OAuth & storage', () => {
     expect(localStorage.getItem(STRAVA_SESSION_KEY)).toBeNull();
     expect(loadStravaSession()).toBeNull();
 
-    // Backward-compatible fallback read for legacy velovista.strava.session.v1 key
+    // Legacy velovista.strava.session.v1 key promotes to velotorq.strava.session.v1 and removes old key
     localStorage.setItem('velovista.strava.session.v1', JSON.stringify(BASE_SESSION));
     expect(loadStravaSession()).toEqual(BASE_SESSION);
-    clearStravaSession();
+    expect(localStorage.getItem(STRAVA_SESSION_KEY)).toBe(JSON.stringify(BASE_SESSION));
     expect(localStorage.getItem('velovista.strava.session.v1')).toBeNull();
+    clearStravaSession();
+    expect(localStorage.getItem(STRAVA_SESSION_KEY)).toBeNull();
     expect(loadStravaSession()).toBeNull();
   });
 
