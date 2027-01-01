@@ -1,7 +1,7 @@
 # Spec: Single-Origin Site Routing, Landing Page & Legal Pages
 
-> **Parent Backlog:** [BACKLOG.md](../../BACKLOG.md) *(Phase 4 — Stage 1)*  
-> **Goal:** Serve the mobile-first landing page (`/`), lazy-loaded 3D cockpit (`/app`), legal pages (`/privacy`, `/terms`), and optional guide (`/guide`) from one canonical origin (`https://velotorq.com`) with zero new router dependencies, zero Three.js downloaded on non-cockpit pages, and zero loss of existing IndexedDB/`localStorage` data.
+> **Parent Backlog:** [BACKLOG.md](../../BACKLOG.md) *(Stage 1A — Quiet 10-Rider Alpha)*  
+> **Goal:** Serve the mobile-first landing page (`/`), lazy-loaded 3D cockpit (`/app`), legal pages (`/privacy`, `/terms`), and optional guide (`/guide`) from one canonical origin (`https://velotorq.com`, with `www.velotorq.com` 301-redirected to apex) with zero new router dependencies, zero Three.js downloaded on non-cockpit pages, and zero loss of existing IndexedDB/`localStorage` data.
 
 ---
 
@@ -14,9 +14,9 @@
 | `/privacy` | `LegalPage` *(Privacy Policy)* | Tiny static page (Stripe & Strava Standard Tier compliance) |
 | `/terms` | `LegalPage` *(Terms + Pause/Refund)* | Tiny static page (Stripe Billing Portal compliance) |
 | `/guide` *(later)* | `GuidePage` *(Setup & Verified Trainers)* | Tiny static page |
-| `/strava/*`, `/billing/*`, `/sync/*`, `/health` | Cloudflare Worker API | Already handled by `run_worker_first` in `wrangler.jsonc` |
+| `/strava/*`, `/billing/*`, `/sync/*`, `/health` | Cloudflare Worker API | `/health` and `/strava/*` are already in `run_worker_first` (`wrangler.jsonc`); add `/billing/*` and `/sync/*` when D1/billing routes ship |
 
-*Note:* `wrangler.jsonc` already sets `"not_found_handling": "single-page-application"`, so Cloudflare Workers automatically falls back to `index.html` for all client routes with zero Worker changes.
+*Canonical Host Note:* Add a **301 Redirect Rule** in Cloudflare (`www.velotorq.com/*` → `https://velotorq.com/$1`, or enforce in the Worker) so users never split IndexedDB/`localStorage`/entitlements across `www` and apex origins. `wrangler.jsonc` already sets `"not_found_handling": "single-page-application"`, so Cloudflare Workers automatically falls back to `index.html` for all client routes.
 
 ---
 
@@ -27,7 +27,7 @@ Because VeloTorq is now hosted at the root of `https://velotorq.com/` (no longer
 
 1. **`vite.config.ts`**
    - Change `base: './'` → `base: '/'`.
-   - In `velotorqSwPrecache()`, emit root-absolute precache paths (`'/'`, `'/index.html'`, `'/manifest.webmanifest'`, `'/assets/...'`, `'/images/...'`).
+   - In `velotorqSwPrecache()`, emit root-absolute precache paths (`'/'`, `'/index.html'`, `'/manifest.webmanifest'`, `'/assets/...'`, `'/images/...'`), **explicitly excluding heavy 3D/cockpit chunks (`three-vendor`, `ez-tree`, `ThreeRoadStage`, `terrainEngine`, `models/`)** so landing-page visitors on `/` never download 5+ MB of 3D assets in the background.
 2. **`index.html`**
    - Update `./icon.svg` → `/icon.svg` and `./icon-192.png` → `/icon-192.png`.
    - Add `<link rel="manifest" href="/manifest.webmanifest" />`.
@@ -64,7 +64,8 @@ Because VeloTorq is now hosted at the root of `https://velotorq.com/` (no longer
 - **`/privacy` (Privacy Policy):**
   - Local-first storage explanation (ride telemetry, FTP, settings stored locally in browser IndexedDB/`localStorage`).
   - Explicit **Strava API compliance section**: `activity:write` scope only, zero server-side storage of Strava tokens, **immediate token deletion on disconnect (within 48h max on revocation)**, and permanent deletion of any cloud data within 30 days on request (`support@velotorq.com`).
-  - Stripe payment processing disclosure (VeloTorq never sees or stores raw card numbers).
+  - **YouTube Embed disclosure:** Playing a YouTube video inside VeloTorq connects directly to YouTube (`youtube.com/embed`) under Google/YouTube's Privacy Policy and cookies (which also allows signed-in YouTube Premium riders to watch ad-free).
+  - Stripe payment processing disclosure (US-only paid checkout in Stage 2; VeloTorq never sees or stores raw card numbers).
 - **`/terms` (Terms of Service & Pause/Refund Policy):**
   - Indoor cycling safety disclaimer (consult physician, monitor effort).
   - Plain-English **Monthly Pro & Pause/Cancel Anytime** terms (access continues through paid billing period; clean fallback to Free with local data intact).
