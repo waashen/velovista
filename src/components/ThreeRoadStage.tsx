@@ -56,6 +56,7 @@ import {
   buildRoadsideDelineator,
   buildSceneryProp,
   buildVolumetricSunRig,
+  computeCameraViewDepthM,
   computeCameraWindowStartM,
   createCameraRigState,
   createConfiguredRenderer,
@@ -349,7 +350,12 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
           metalness: 0.02,
         });
     if (quality.terrainAntiTile) {
-      applyTerrainAntiTilingShader(terrainMat, lodPreset.terrainShaderLod);
+      applyTerrainAntiTilingShader(
+        terrainMat,
+        lodPreset.terrainShaderLod,
+        lodPreset.lodNearM,
+        lodPreset.lodFarM,
+      );
     }
     applyDualCrispRiderShadowShader(terrainMat);
 
@@ -464,8 +470,8 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
 
     const bgLeftPool: THREE.LOD[] = [];
     const bgRightPool: THREE.LOD[] = [];
-    const bgNearM = lodPreset.lodNearM * 0.85;
-    const bgFarM = lodPreset.lodFarM * 0.9;
+    const bgNearM = lodPreset.lodNearM;
+    const bgFarM = lodPreset.lodFarM;
     for (let i = 0; i < bgCount; i++) {
       const brHigh = buildBackgroundTreeProp(theme, i + 307, 'right', ezTreeCache);
       const blHigh = buildBackgroundTreeProp(theme, i + 211, 'left', ezTreeCache);
@@ -498,7 +504,8 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
 vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
 #ifdef USE_INSTANCING
   vec4 instViewPos = modelViewMatrix * instanceMatrix * vec4( 0.0, 0.0, 0.0, 1.0 );
-  float instCamDist = length( instViewPos.xyz );
+  float instFwd = abs( instViewPos.z );
+  float instCamDist = instFwd + max( 0.0, length( instViewPos.xy ) - ( instFwd * 1.15 + 28.0 ) );
   float distScale = 1.0 - smoothstep( uFadeStart, uFadeEnd, instCamDist );
   float windPhase = instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.29;
   float tipMask = clamp( position.y * 1.65, 0.0, 1.0 );
@@ -537,7 +544,7 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
     });
     applyFloraWindShader(
       grassMat,
-      'velovista-flora-wind-lod-v4',
+      'velovista-flora-wind-lod-v5',
       lodPreset.grassFadeStartM,
       lodPreset.grassFadeEndM,
     );
@@ -566,7 +573,7 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
     });
     applyFloraWindShader(
       accentMat,
-      'velovista-accent-wind-lod-v4',
+      'velovista-accent-wind-lod-v5',
       lodPreset.grassFadeStartM + 12,
       lodPreset.grassFadeEndM + 18,
     );
@@ -2034,7 +2041,12 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
             getRoadY,
             getRoadBankRad,
           );
-          const camDist = amb.rig.root.position.distanceTo(camera.position);
+          const camDist = computeCameraViewDepthM(
+            camera,
+            amb.rig.root.position.x,
+            amb.rig.root.position.y,
+            amb.rig.root.position.z,
+          );
           if (quality.otherRiderShadows) {
             const wantShadow = camDist < 32;
             if (wantShadow !== amb.shadowOn) {
@@ -2045,9 +2057,9 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
           amb.pendingDt += dt;
           const updateStep = !lodPreset.riderIkLod
             ? 1
-            : camDist < 60
+            : camDist < lodPreset.lodNearM
               ? 1
-              : camDist < 115
+              : camDist < lodPreset.lodFarM
                 ? 2
                 : 4;
           if (frameCount % updateStep === 0 || amb.pendingDt >= 0.1) {

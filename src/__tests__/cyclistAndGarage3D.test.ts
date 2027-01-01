@@ -13,6 +13,7 @@ import {
   WORLD_SHADOW_LAYER,
   WHEEL_OUTER_RADIUS_M,
   applyDualCrispRiderShadowShader,
+  applyTerrainAntiTilingShader,
   buildCoastalOceanMesh,
   buildMountainHorizon,
   buildRoadSurfaceDecal,
@@ -1561,6 +1562,155 @@ describe('3D cyclist engine, kinematics & disposal', () => {
       if (child.userData?.isContactShadow) foundContactShadow = true;
     });
     expect(foundContactShadow).toBe(true);
+  });
+
+  it('orders 3-tier flora LODs monotonically by planar view depth and scales terrain shader LOD thresholds', () => {
+    const nearDistM = 62;
+    const farDistM = 122;
+
+    // 1. Non-ez-tree tall props without midFallback still synthesize 3-tier shared proxies
+    const makeTallProp = (species: string, heightM: number) => {
+      const g = new THREE.Group();
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(2.4, heightM, 2.4),
+        new THREE.MeshBasicMaterial({ color: 0x336633 }),
+      );
+      mesh.position.y = heightM * 0.5;
+      g.add(mesh);
+      g.userData = { species, theme: 'kyoto', isLowFlora: false };
+      return g;
+    };
+
+    for (const species of ['moso-bamboo', 'coastal-fan-palm', 'temple-lantern-torii']) {
+      const lod = wrapPropWithLod(makeTallProp(species, 7.5), { nearDistM, farDistM });
+      expect(lod.levels).toHaveLength(3);
+      expect(lod.levels[0].distance).toBe(0);
+      expect(lod.levels[1].distance).toBe(nearDistM);
+      expect(lod.levels[2].distance).toBe(farDistM);
+
+      const spies: Array<ReturnType<typeof vi.spyOn>> = [];
+      for (const lvlIdx of [1, 2]) {
+        let meshCount = 0;
+        lod.levels[lvlIdx].object.traverse((child) => {
+          if (child instanceof THREE.Mesh) {
+            meshCount += 1;
+            expect(child.castShadow).toBe(false);
+            expect(child.receiveShadow).toBe(false);
+            expect(child.geometry.userData.shared).toBe(true);
+            const mat = child.material as THREE.Material;
+            expect(mat.userData.shared).toBe(true);
+            spies.push(vi.spyOn(child.geometry, 'dispose'));
+            spies.push(vi.spyOn(mat, 'dispose'));
+          }
+        });
+        expect(meshCount).toBeGreaterThan(0);
+      }
+
+      disposeObject3D(lod);
+      for (const spy of spies) {
+        expect(spy).not.toHaveBeenCalled();
+        spy.mockRestore();
+      }
+    }
+
+    // 2. Planar view-depth ordering: elevated hillside spruce closer in Z stays full detail
+    //    while farther road-edge bamboo drops to mid detail and far tree drops to far detail.
+    const cam = new THREE.PerspectiveCamera(58, 16 / 9, 0.2, 460);
+    cam.position.set(1.25, 2.25, -4.55);
+    cam.lookAt(0.81, 1.15, 10);
+    cam.updateMatrixWorld(true);
+
+    const hillsideSpruce = wrapPropWithLod(makeTallProp('norway-spruce', 9), {
+      nearDistM,
+      farDistM,
+    });
+    hillsideSpruce.position.set(-24, 22, 48);
+    hillsideSpruce.updateMatrixWorld(true);
+    hillsideSpruce.update(cam);
+
+    const roadBamboo = wrapPropWithLod(makeTallProp('moso-bamboo', 9), {
+      nearDistM,
+      farDistM,
+    });
+    roadBamboo.position.set(6, 0, 60);
+    roadBamboo.updateMatrixWorld(true);
+    roadBamboo.update(cam);
+
+    const farTree = wrapPropWithLod(makeTallProp('norway-spruce', 9), {
+      nearDistM,
+      farDistM,
+    });
+    farTree.position.set(5, 0, 125);
+    farTree.updateMatrixWorld(true);
+    farTree.update(cam);
+
+    expect(hillsideSpruce.getCurrentLevel()).toBe(0);
+    expect(roadBamboo.getCurrentLevel()).toBe(1);
+    expect(farTree.getCurrentLevel()).toBe(2);
+
+    // Monotonic non-decreasing LOD level across a corridor grid of varying (x, y, z)
+    // ordered by true camera forward view-depth (accounts for chase camera pitch/yaw tilt).
+    const testLod = wrapPropWithLod(makeTallProp('norway-spruce', 8), { nearDistM, farDistM });
+    const camForward = new THREE.Vector3();
+    cam.getWorldDirection(camForward);
+    const zSamples = [15, 35, 48, 56, 62, 75, 105, 118, 128, 150];
+    const gridSamples: Array<{ fwd: number; lvl: number }> = [];
+    for (const z of zSamples) {
+      for (const [x, y] of [
+        [-24, 20],
+        [-10, 4],
+        [6, 0],
+        [18, -5],
+      ]) {
+        testLod.position.set(x, y, z);
+        testLod.updateMatrixWorld(true);
+        testLod.update(cam);
+        const fwd = testLod.position.clone().sub(cam.position).dot(camForward);
+        gridSamples.push({ fwd, lvl: testLod.getCurrentLevel() });
+      }
+    }
+    gridSamples.sort((a, b) => a.fwd - b.fwd);
+    for (let i = 1; i < gridSamples.length; i++) {
+      expect(gridSamples[i].lvl).toBeGreaterThanOrEqual(gridSamples[i - 1].lvl);
+    }
+    expect(gridSamples[0].lvl).toBe(0);
+    expect(gridSamples[gridSamples.length - 1].lvl).toBe(2);
+
+    // 3. Off-screen props in a sideways-looking camera still downgrade to mid/far LOD
+    cam.position.set(5.6, 1.75, 1.2);
+    cam.lookAt(1.25, 0.95, 0.2);
+    cam.updateMatrixWorld(true);
+    testLod.position.set(1.25, 0, 140);
+    testLod.updateMatrixWorld(true);
+    testLod.update(cam);
+    expect(testLod.getCurrentLevel()).toBe(1);
+    testLod.position.set(1.25, 0, 170);
+    testLod.updateMatrixWorld(true);
+    testLod.update(cam);
+    expect(testLod.getCurrentLevel()).toBe(2);
+
+    disposeObject3D(hillsideSpruce);
+    disposeObject3D(roadBamboo);
+    disposeObject3D(farTree);
+    disposeObject3D(testLod);
+
+    // 4. Terrain anti-tiling shader scales thresholds with lodNearM / lodFarM
+    const terrainMat = new THREE.MeshStandardMaterial();
+    applyTerrainAntiTilingShader(terrainMat, true, 36, 78);
+    expect(terrainMat.customProgramCacheKey()).toContain('36.0-78.0');
+    const mockShader = {
+      fragmentShader: `
+        #include <map_fragment>
+        #include <roughnessmap_fragment>
+        #include <bumpmap_pars_fragment>
+      `,
+      vertexShader: '',
+      uniforms: {},
+    } as unknown as THREE.WebGLProgramParametersWithUniforms;
+    terrainMat.onBeforeCompile(mockShader, {} as THREE.WebGLRenderer);
+    expect(mockShader.fragmentShader).toContain('smoothstep( 36.0, 78.0, tvDist )');
+    expect(mockShader.fragmentShader).toContain('smoothstep( 26.0, 68.0, tvDistB )');
+    terrainMat.dispose();
   });
 
   it('builds additive volumetric sun rigs and shared baked ground contact shadows', () => {

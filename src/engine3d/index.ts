@@ -126,6 +126,7 @@ export {
   createSkyDome,
   buildSceneryProp,
   buildBackgroundTreeProp,
+  computeCameraViewDepthM,
   createGroundContactShadow,
   wrapPropWithLod,
   getThemeFloraDensityConfig,

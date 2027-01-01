@@ -497,6 +497,7 @@ export function createSkyDome(t: ThemeVisuals): THREE.Mesh {
 export {
   buildSceneryProp,
   buildBackgroundTreeProp,
+  computeCameraViewDepthM,
   createGroundContactShadow,
   wrapPropWithLod,
   REGIONAL_FLORA_SPECIES,

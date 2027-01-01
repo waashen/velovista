@@ -854,29 +854,44 @@ export function getTerrainDetailTexture(theme: ScenicTheme): TerrainDetailTextur
 /**
  * Patches a `MeshStandardMaterial` with multi-scale irrational-angle UV sampling
  * across `map`, `roughnessMap`, and `bumpMap`. When `enableDistanceLod` is true,
- * skips bump fetches past `105 m` and high-frequency albedo fetches past `115 m`.
+ * fades high-frequency albedo over `nearDistM..farDistM` and bump relief over
+ * `(nearDistM - 10)..(farDistM - 10)` using frustum-aligned planar view depth.
  */
 export function applyTerrainAntiTilingShader(
   mat: THREE.MeshStandardMaterial,
   enableDistanceLod = true,
+  nearDistM = 55,
+  farDistM = 115,
 ): void {
+  const safeNear = Math.max(12, nearDistM);
+  const safeFar = Math.max(safeNear + 8, farDistM);
+  const bumpNear = Math.max(12, safeNear - 10);
+  const bumpFar = Math.max(24, safeFar - 10);
+  const nearLit = safeNear.toFixed(1);
+  const farLit = safeFar.toFixed(1);
+  const bumpNearLit = bumpNear.toFixed(1);
+  const bumpFarLit = bumpFar.toFixed(1);
+
   mat.customProgramCacheKey = () =>
-    enableDistanceLod ? 'velovista-terrain-antitile-lod-v2' : 'velovista-terrain-antitile-full-v2';
+    enableDistanceLod
+      ? `velovista-terrain-antitile-lod-v3-${nearLit}-${farLit}`
+      : 'velovista-terrain-antitile-full-v2';
   mat.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <map_fragment>',
       enableDistanceLod
         ? `#ifdef USE_MAP
-	float tvDist = length( vViewPosition );
+	float tvFwd = abs( vViewPosition.z );
+	float tvDist = tvFwd + max( 0.0, length( vViewPosition.xy ) - ( tvFwd * 1.15 + 28.0 ) );
 	vec2 tvB = mat2( 0.7986355, -0.6018150, 0.6018150, 0.7986355 ) * vMapUv * 0.371 + vec2( 1.73, 4.19 );
 	vec2 tvC = mat2( -0.5299193, -0.8480481, 0.8480481, -0.5299193 ) * vMapUv * 0.137 + vec2( 3.11, 0.87 );
 	vec4 tapB = texture2D( map, tvB );
 	vec4 tapC = texture2D( map, tvC );
 	vec4 sampledDiffuseColor = tapB;
-	if ( tvDist < 115.0 ) {
+	if ( tvDist < ${farLit} ) {
 		vec4 tapA = texture2D( map, vMapUv );
 		float blendW = clamp( 0.30 + 0.38 * tapC.g, 0.18, 0.70 );
-		float nearFade = 1.0 - smoothstep( 55.0, 115.0, tvDist );
+		float nearFade = 1.0 - smoothstep( ${nearLit}, ${farLit}, tvDist );
 		sampledDiffuseColor = mix( tapB, mix( tapA, tapB, blendW ), nearFade );
 	}
 	sampledDiffuseColor.rgb *= mix( 0.86, 1.12, tapC.r );
@@ -921,7 +936,9 @@ export function applyTerrainAntiTilingShader(
 	}
 
 	vec2 dHdxy_fwd() {
-		float bumpFade = 1.0 - smoothstep( 45.0, 105.0, length( vViewPosition ) );
+		float tvFwdB = abs( vViewPosition.z );
+		float tvDistB = tvFwdB + max( 0.0, length( vViewPosition.xy ) - ( tvFwdB * 1.15 + 28.0 ) );
+		float bumpFade = 1.0 - smoothstep( ${bumpNearLit}, ${bumpFarLit}, tvDistB );
 		if ( bumpFade <= 0.001 ) return vec2( 0.0 );
 		vec2 dSTdx = dFdx( vBumpMapUv );
 		vec2 dSTdy = dFdy( vBumpMapUv );

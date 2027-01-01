@@ -2638,7 +2638,12 @@ interface FarProxyAssets {
   canopyGeo: THREE.BufferGeometry;
   trunkGeo: THREE.BufferGeometry;
   shrubGeo: THREE.BufferGeometry;
+  boxGeo: THREE.BufferGeometry;
   barkMat: THREE.MeshLambertMaterial;
+  bambooCulmMat: THREE.MeshLambertMaterial;
+  palmSkirtMat: THREE.MeshLambertMaterial;
+  toriiRedMat: THREE.MeshLambertMaterial;
+  toriiCapMat: THREE.MeshLambertMaterial;
   canopyMats: Map<string, THREE.MeshLambertMaterial>;
 }
 
@@ -2683,15 +2688,30 @@ function getFarProxyAssets(): FarProxyAssets {
   trunkGeo.userData.shared = true;
   const shrubGeo = new THREE.DodecahedronGeometry(0.5, 0);
   shrubGeo.userData.shared = true;
+  const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+  boxGeo.userData.shared = true;
   const barkMat = new THREE.MeshLambertMaterial({ color: 0x5b4638 });
   barkMat.userData.shared = true;
+  const bambooCulmMat = new THREE.MeshLambertMaterial({ color: 0x559d52 });
+  bambooCulmMat.userData.shared = true;
+  const palmSkirtMat = new THREE.MeshLambertMaterial({ color: 0x826544 });
+  palmSkirtMat.userData.shared = true;
+  const toriiRedMat = new THREE.MeshLambertMaterial({ color: 0xc22727 });
+  toriiRedMat.userData.shared = true;
+  const toriiCapMat = new THREE.MeshLambertMaterial({ color: 0x1f2937 });
+  toriiCapMat.userData.shared = true;
 
   cachedProxyAssets = {
     coneGeo,
     canopyGeo,
     trunkGeo,
     shrubGeo,
+    boxGeo,
     barkMat,
+    bambooCulmMat,
+    palmSkirtMat,
+    toriiRedMat,
+    toriiCapMat,
     canopyMats: new Map(),
   };
   return cachedProxyAssets;
@@ -2737,6 +2757,23 @@ function buildFarFloraProxy(
     shrub.castShadow = false;
     shrub.receiveShadow = false;
     proxy.add(shrub);
+    return proxy;
+  }
+
+  if (species === 'temple-lantern-torii') {
+    const post = new THREE.Mesh(assets.trunkGeo, assets.toriiRedMat);
+    post.position.set(0, height * 0.46, 0);
+    post.scale.set(2.4, height * 2.05, 2.4);
+    post.castShadow = false;
+    post.receiveShadow = false;
+    proxy.add(post);
+
+    const cap = new THREE.Mesh(assets.boxGeo, assets.toriiCapMat);
+    cap.position.set(0, height * 0.95, 0);
+    cap.scale.set(Math.max(1.2, width * 0.9), Math.max(0.28, height * 0.08), 0.55);
+    cap.castShadow = false;
+    cap.receiveShadow = false;
+    proxy.add(cap);
     return proxy;
   }
 
@@ -2838,10 +2875,229 @@ export function createGroundContactShadow(
   return mesh;
 }
 
+function buildMidFloraProxy(
+  source: THREE.Object3D,
+  species: string,
+  groundShadowWidthM: number,
+): THREE.Group {
+  const assets = getFarProxyAssets();
+  const proxy = new THREE.Group();
+  const box = new THREE.Box3().setFromObject(source);
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  if (box.isEmpty()) {
+    size.set(3.2, 7.0, 3.2);
+    center.set(0, 3.5, 0);
+  } else {
+    box.getSize(size);
+    box.getCenter(center);
+  }
+  const height = Math.max(0.5, size.y);
+  const width = Math.max(0.6, Math.max(size.x, size.z));
+  const canopyMat = getSpeciesProxyMaterial(assets, species);
+
+  const disableShadows = (mesh: THREE.Mesh) => {
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    proxy.add(mesh);
+  };
+
+  if (species === 'moso-bamboo') {
+    const offsets: ReadonlyArray<readonly [number, number, number]> = [
+      [-width * 0.2, 0.96, -width * 0.14],
+      [width * 0.18, 1.0, width * 0.12],
+      [0.02, 0.88, -width * 0.22],
+    ];
+    for (const [ox, hFrac, oz] of offsets) {
+      const culm = new THREE.Mesh(assets.trunkGeo, assets.bambooCulmMat);
+      culm.position.set(ox, height * hFrac * 0.5, oz);
+      culm.scale.set(0.85, (height * hFrac) / 0.45, 0.85);
+      disableShadows(culm);
+    }
+    const lowerSpray = new THREE.Mesh(assets.canopyGeo, canopyMat);
+    lowerSpray.position.set(center.x * 0.5, height * 0.74, center.z * 0.5);
+    lowerSpray.scale.set(width * 0.92, height * 0.18, width * 0.86);
+    disableShadows(lowerSpray);
+
+    const upperSpray = new THREE.Mesh(assets.canopyGeo, canopyMat);
+    upperSpray.position.set(center.x * 0.35, height * 0.9, center.z * 0.35);
+    upperSpray.scale.set(width * 0.78, height * 0.16, width * 0.74);
+    disableShadows(upperSpray);
+  } else if (species === 'coastal-fan-palm') {
+    const trunk = new THREE.Mesh(assets.trunkGeo, assets.barkMat);
+    trunk.position.set(center.x * 0.35, height * 0.44, center.z * 0.35);
+    trunk.scale.set(Math.max(1.3, width * 0.35), height * 1.9, Math.max(1.3, width * 0.35));
+    disableShadows(trunk);
+
+    const skirt = new THREE.Mesh(assets.coneGeo, assets.palmSkirtMat);
+    skirt.position.set(center.x * 0.55, height * 0.74, center.z * 0.55);
+    skirt.scale.set(width * 0.36, height * 0.26, width * 0.36);
+    disableShadows(skirt);
+
+    const crown = new THREE.Mesh(assets.canopyGeo, canopyMat);
+    crown.position.set(center.x * 0.65, height * 0.88, center.z * 0.65);
+    crown.scale.set(width * 0.95, height * 0.26, width * 0.95);
+    disableShadows(crown);
+  } else if (species === 'temple-lantern-torii') {
+    const post = new THREE.Mesh(assets.trunkGeo, assets.toriiRedMat);
+    post.position.set(0, height * 0.46, 0);
+    post.scale.set(2.4, height * 2.05, 2.4);
+    disableShadows(post);
+
+    const nuki = new THREE.Mesh(assets.boxGeo, assets.toriiRedMat);
+    nuki.position.set(0.3, height * 0.78, 0);
+    nuki.scale.set(Math.max(1.0, width * 0.82), Math.max(0.2, height * 0.055), 0.18);
+    disableShadows(nuki);
+
+    const cap = new THREE.Mesh(assets.boxGeo, assets.toriiCapMat);
+    cap.position.set(0, height * 0.95, 0);
+    cap.scale.set(Math.max(1.2, width * 0.9), Math.max(0.28, height * 0.075), 0.55);
+    disableShadows(cap);
+  } else {
+    const trunk = new THREE.Mesh(assets.trunkGeo, assets.barkMat);
+    trunk.position.set(0, height * 0.22, 0);
+    trunk.scale.set(Math.max(0.7, width * 0.24), height * 0.98, Math.max(0.7, width * 0.24));
+    disableShadows(trunk);
+
+    if (CONIFER_PROXY_SPECIES.has(species)) {
+      const lowerCone = new THREE.Mesh(assets.coneGeo, canopyMat);
+      lowerCone.position.set(0, height * 0.48, 0);
+      lowerCone.scale.set(width * 0.94, height * 0.58, width * 0.94);
+      disableShadows(lowerCone);
+
+      const upperCone = new THREE.Mesh(assets.coneGeo, canopyMat);
+      upperCone.position.set(0, height * 0.76, 0);
+      upperCone.scale.set(width * 0.68, height * 0.48, width * 0.68);
+      disableShadows(upperCone);
+    } else {
+      const mainCrown = new THREE.Mesh(assets.canopyGeo, canopyMat);
+      mainCrown.position.set(center.x * 0.45, height * 0.62, center.z * 0.45);
+      mainCrown.scale.set(width * 0.88, height * 0.56, width * 0.88);
+      disableShadows(mainCrown);
+
+      const topCrown = new THREE.Mesh(assets.canopyGeo, canopyMat);
+      topCrown.position.set(center.x * 0.35 + width * 0.14, height * 0.78, center.z * 0.35);
+      topCrown.scale.set(width * 0.6, height * 0.38, width * 0.6);
+      disableShadows(topCrown);
+    }
+  }
+
+  if (groundShadowWidthM > 0 && species !== 'temple-lantern-torii') {
+    const midShadow = createGroundContactShadow(groundShadowWidthM, groundShadowWidthM, 0.52);
+    midShadow.position.y = 0.08;
+    proxy.add(midShadow);
+  }
+
+  return proxy;
+}
+
 /**
- * Wraps a roadside scenery prop in a camera-distance `THREE.LOD`:
+ * Computes frustum-aligned planar camera view depth (meters) so lateral hillside
+ * offsets, DEM cliff height, and road curvature never push closer props behind
+ * farther road-edge props, while off-screen props (e.g. `side` camera) still drop
+ * to mid/far LOD cleanly.
+ */
+export function computeCameraViewDepthM(
+  camera: THREE.Camera,
+  worldX: number,
+  worldY: number,
+  worldZ: number,
+): number {
+  const e = camera.matrixWorld.elements;
+  const cx = e[12];
+  const cy = e[13];
+  const cz = e[14];
+  let fx = -e[8];
+  let fy = -e[9];
+  let fz = -e[10];
+  const fLen = Math.hypot(fx, fy, fz);
+  if (fLen > 1e-6) {
+    fx /= fLen;
+    fy /= fLen;
+    fz /= fLen;
+  } else {
+    fx = 0;
+    fy = 0;
+    fz = -1;
+  }
+
+  const dx = worldX - cx;
+  const dy = worldY - cy;
+  const dz = worldZ - cz;
+  const fwd = dx * fx + dy * fy + dz * fz;
+  const absFwd = Math.abs(fwd);
+  const perp = Math.sqrt(Math.max(0, dx * dx + dy * dy + dz * dz - fwd * fwd));
+
+  const persp = camera as THREE.PerspectiveCamera;
+  let frustumSlope = 1.15;
+  if (persp.isPerspectiveCamera) {
+    const tanY = Math.tan(THREE.MathUtils.degToRad((persp.fov || 58) * 0.5));
+    frustumSlope = Math.hypot(tanY * (persp.aspect || 1.78), tanY);
+  }
+  const outsideFrustum = Math.max(0, perp - (absFwd * frustumSlope + 28));
+  const zoom = persp.zoom || 1;
+  return (absFwd + outsideFrustum) / zoom;
+}
+
+class ViewDepthLOD extends THREE.LOD {
+  private _viewCurrentLevel = 0;
+  private _viewTransitionProgress = 0;
+
+  override getCurrentLevel(): number {
+    return this._viewCurrentLevel;
+  }
+
+  override getTransitionProgress(): number {
+    return this._viewTransitionProgress;
+  }
+
+  override update(camera: THREE.Camera): void {
+    const levels = this.levels;
+    if (levels.length <= 1) return;
+
+    const m = this.matrixWorld.elements;
+    const distance = computeCameraViewDepthM(camera, m[12], m[13], m[14]);
+
+    levels[0].object.visible = true;
+
+    let i = 1;
+    const l = levels.length;
+    for (; i < l; i++) {
+      let levelDistance = levels[i].distance;
+      if (levels[i].object.visible && this.transition === false) {
+        levelDistance -= levelDistance * levels[i].hysteresis;
+      }
+      if (distance >= levelDistance) {
+        levels[i - 1].object.visible = false;
+        levels[i].object.visible = true;
+      } else {
+        break;
+      }
+    }
+
+    this._viewCurrentLevel = i - 1;
+    this._viewTransitionProgress = 0;
+
+    if (this.transition === true && i < l && levels[i].hysteresis > 0) {
+      const end = levels[i].distance;
+      const start = end * (1 - Math.min(levels[i].hysteresis, 1));
+      if (distance > start) {
+        levels[i].object.visible = true;
+        this._viewTransitionProgress = (distance - start) / (end - start);
+        i++;
+      }
+    }
+
+    for (; i < l; i++) {
+      levels[i].object.visible = false;
+    }
+  }
+}
+
+/**
+ * Wraps a roadside scenery prop in a frustum-aligned planar view-depth `THREE.LOD`:
  * - Level 0 (`0 m`): `highDetail` (full `ez-tree` or detailed procedural prop)
- * - Level 1 (`nearDistM`): optional `midFallback` procedural tree (scaled to match height)
+ * - Level 1 (`nearDistM`): `midFallback` procedural tree (if provided) or synthesized shared mid proxy
  * - Level 2 (`farDistM`): ultra-light ~10–36 tri silhouette proxy (or culled empty group for low flora)
  */
 export function wrapPropWithLod(
@@ -2852,7 +3108,7 @@ export function wrapPropWithLod(
   const species = String(highDetail.userData.species ?? '');
   const isLowFlora = Boolean(highDetail.userData.isLowFlora);
 
-  const lod = new THREE.LOD();
+  const lod = new ViewDepthLOD();
   lod.userData = { ...highDetail.userData };
   lod.addLevel(highDetail, 0);
 
@@ -2865,11 +3121,13 @@ export function wrapPropWithLod(
 
   // Attach soft baked ground contact shadow under tall trees so canopies stay grounded at zero shadow-map cost
   const highBox = new THREE.Box3().setFromObject(highDetail);
+  const widthM = highBox.isEmpty()
+    ? 0
+    : Math.max(
+        2.2,
+        Math.min(6.8, Math.max(highBox.max.x - highBox.min.x, highBox.max.z - highBox.min.z) * 0.9),
+      );
   if (!highBox.isEmpty()) {
-    const widthM = Math.max(
-      2.2,
-      Math.min(6.8, Math.max(highBox.max.x - highBox.min.x, highBox.max.z - highBox.min.z) * 0.9),
-    );
     const highShadow = createGroundContactShadow(widthM, widthM, 0.62);
     highShadow.position.y = 0.08;
     highDetail.add(highShadow);
@@ -2906,6 +3164,7 @@ export function wrapPropWithLod(
     return lod;
   }
 
+  lod.addLevel(buildMidFloraProxy(highDetail, species, widthM), nearDistM);
   lod.addLevel(buildFarFloraProxy(highDetail, species, false), farDistM);
   return lod;
 }
