@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RIDER_STYLE_CATALOG } from '../data/riderStyles';
 import { PRO_POSTURE_BY_ID, PRO_POSTURE_PROFILES } from '../data/proPostures';
+import type { RiderStyleId } from '../types/ride';
 
 const REQUIRED_POSTURES = ['cruise', 'climb', 'climb-stand', 'sprint', 'tuck'] as const;
 const VALID_GRIPS = new Set(['tops', 'hoods', 'aero-hoods', 'drops']);
@@ -17,7 +18,15 @@ const EXPECTED_IDS = [
 
 describe('pro cyclist individual posture datasets', () => {
   it('loads all 7 unique pro cyclists mapped to valid RiderStyleProfile archetypes', () => {
-    const validArchetypes = new Set(RIDER_STYLE_CATALOG.map((s) => s.id));
+    const validArchetypes = new Set<RiderStyleId>([
+      'power-climber',
+      'aero-bullet',
+      'mountain-spinner',
+      'pure-sprinter',
+      'agile-puncheur',
+      'gc-allrounder',
+    ]);
+    expect(RIDER_STYLE_CATALOG.every((s) => validArchetypes.has(s.id))).toBe(true);
     expect(PRO_POSTURE_PROFILES).toHaveLength(7);
     const ids = PRO_POSTURE_PROFILES.map((p) => p.id);
     expect(new Set(ids).size).toBe(7);

@@ -15,7 +15,7 @@ import {
 } from '../engine3d';
 
 describe('Pre-baked real DEM corridor terrain', () => {
-  const trackIds: RealTerrainTrackId[] = ['alpine', 'coastal', 'kyoto'];
+  const trackIds: RealTerrainTrackId[] = ['alpine', 'kyoto'];
 
   it('provides valid quantized corridors matching built-in route lengths', () => {
     const stride = DEM_LAT_OFFSETS.length * 2;
@@ -45,20 +45,7 @@ describe('Pre-baked real DEM corridor terrain', () => {
     }
   });
 
-  it('reflects real Big Sur ocean-vs-inland asymmetry and alpine valley relief', () => {
-    // Big Sur coastal: left (-X) drops into Pacific Ocean, right (+X) rises into Santa Lucia hills
-    const coastal = REAL_TERRAIN_TRACKS.coastal;
-    let coastalLeftSum = 0;
-    let coastalRightSum = 0;
-    let count = 0;
-    for (let s = 200; s < coastal.totalDistanceM - 200; s += 200) {
-      coastalLeftSum += sampleTerrainOffsetY(0, s, 95, 'left', 'coastal', 'coastal');
-      coastalRightSum += sampleTerrainOffsetY(0, s, 95, 'right', 'coastal', 'coastal');
-      count += 1;
-    }
-    expect(coastalLeftSum / count).toBeLessThan(-8);
-    expect(coastalRightSum / count).toBeGreaterThan(5);
-
+  it('reflects real alpine valley relief across Grimsel Pass', () => {
     // Grimsel Pass alpine: substantial real mountain valley relief
     const alpine = REAL_TERRAIN_TRACKS.alpine;
     let minY = Infinity;

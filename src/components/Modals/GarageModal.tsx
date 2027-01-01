@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Activity, Bike, Box, Check, CircleDot, Download, RotateCcw, Ruler, Shirt, Upload } from 'lucide-react';
-import type { BikeFrameSize, RiderLoadout, UnitSystem } from '../../types/ride';
+import type { BikeFrameSize, RiderGender, RiderLoadout, UnitSystem } from '../../types/ride';
 import { formatSpeedValue, formatWeight, speedUnitLabel } from '../../utils/units';
 import {
   APPAREL_CATALOG,
@@ -16,10 +16,15 @@ import {
   solveSteadyStateSpeedMps,
 } from '../../services/physicsEngine';
 import { RIDER_STYLE_CATALOG } from '../../data/riderStyles';
-import { DEFAULT_PRO_CYCLIST_MODEL } from '../../hooks/useRouteMedia';
+import {
+  DEFAULT_PRO_CYCLIST_MODEL,
+  isBuiltInCyclistModelUrl,
+} from '../../hooks/useRouteMedia';
 import {
   BIKE_FRAME_SIZES,
   DEFAULT_BODY_MEASUREMENTS,
+  DEFAULT_FEMALE_BODY_MEASUREMENTS,
+  getDefaultBodyMeasurements,
   WHEEL_OUTER_RADIUS_M,
   createConfiguredRenderer,
   createCyclistRig3D,
@@ -249,6 +254,7 @@ export function GarageModal({
       apparel: resolved.apparel,
       style: resolved.style,
       bodyFit: loadout.bodyFit,
+      gender: loadout.gender ?? 'male',
     });
     scene.add(rig.root);
     rigRef.current = rig;
@@ -360,7 +366,8 @@ export function GarageModal({
     }
 
     const resolved = resolveLoadout(loadout);
-    const activeFit = resolveBikeFit(loadout.bodyFit, resolved.style);
+    const gender: RiderGender = loadout.gender ?? 'male';
+    const activeFit = resolveBikeFit(loadout.bodyFit, resolved.style, gender);
     const nextRig = createCyclistRig3D({
       role: 'player',
       bike: resolved.bike,
@@ -368,6 +375,7 @@ export function GarageModal({
       apparel: resolved.apparel,
       style: resolved.style,
       bodyFit: loadout.bodyFit,
+      gender,
     });
     const activePosture = postureRef.current;
     const spec = POSTURE_TELEMETRY[activePosture];
@@ -435,7 +443,13 @@ export function GarageModal({
           if (nextRig.apparel) nextRig.apparel.root.visible = true;
           setGlbReport(null);
           setGlbApparelSlots(0);
-          setGlbError(err instanceof Error ? err.message : 'Failed to load .GLB file.');
+          setGlbError(
+            isBuiltInCyclistModelUrl(customModelUrl)
+              ? null
+              : err instanceof Error
+                ? err.message
+                : 'Failed to load .GLB file.',
+          );
         })
         .finally(() => {
           if (!cancelled) setGlbBusy(false);
@@ -460,6 +474,7 @@ export function GarageModal({
     loadout.bodyFit?.inseamCm,
     loadout.bodyFit?.armLengthCm,
     loadout.bodyFit?.frameSize,
+    loadout.gender,
     customModelUrl,
   ]);
 
@@ -628,6 +643,51 @@ export function GarageModal({
         </div>
 
         <div className="garage-catalog-col">
+          <div
+            className="inline-row"
+            style={{
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: 8,
+              padding: '0 2px',
+            }}
+          >
+            <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+              Rider
+            </span>
+            <div className="route-scale-segmented" role="group" aria-label="Rider gender">
+              {(['male', 'female'] as const).map((g) => {
+                const active = (loadout.gender ?? 'male') === g;
+                return (
+                  <button
+                    key={g}
+                    type="button"
+                    className={active ? 'active' : undefined}
+                    aria-pressed={active}
+                    onClick={() => {
+                      const prevFit = loadout.bodyFit;
+                      const isPrevDefault =
+                        !prevFit ||
+                        (Math.abs(prevFit.heightCm - DEFAULT_BODY_MEASUREMENTS.heightCm) < 0.1 &&
+                          Math.abs(prevFit.inseamCm - DEFAULT_BODY_MEASUREMENTS.inseamCm) < 0.1) ||
+                        (Math.abs(prevFit.heightCm - DEFAULT_FEMALE_BODY_MEASUREMENTS.heightCm) <
+                          0.1 &&
+                          Math.abs(prevFit.inseamCm - DEFAULT_FEMALE_BODY_MEASUREMENTS.inseamCm) <
+                            0.1);
+                      onChangeLoadout({
+                        ...loadout,
+                        gender: g,
+                        ...(isPrevDefault ? { bodyFit: getDefaultBodyMeasurements(g) } : {}),
+                      });
+                    }}
+                  >
+                    {g === 'male' ? 'Male' : 'Female'}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="tab-strip">
             <button
               className={`tab-btn ${tab === 'bikes' ? 'active' : ''}`}

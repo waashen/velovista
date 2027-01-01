@@ -4,6 +4,7 @@ import {
   BIKE_FRAME_SIZES,
   BIKE_FRAME_SIZE_CHART,
   DEFAULT_BODY_MEASUREMENTS,
+  DEFAULT_FEMALE_BODY_MEASUREMENTS,
   resolveBikeFit,
 } from '../core/dynamics/bikeFitSizing';
 import { createRiderPoseBlendState, solveRiderPose } from '../core/dynamics/riderPose';
@@ -119,9 +120,9 @@ describe('Anthropometric bike frame sizing & dynamic fit (Canyon PPS / Colnago Y
     }
   });
 
-  it('resizes Colnago Y1Rs and Aero 3D frames monotonically across XS–XL with zero NaNs and constant 700c wheels', () => {
-    for (const bikeId of ['colnago-y1rs', 'velo-sl8'] as const) {
-      const loadout = resolveLoadout({ bikeId, wheelsetId: 'enve-ses-45', apparelId: 'alpecin-denim' });
+  it('resizes Velo S-Aero SL8 and Alpe Climber 3D frames monotonically across XS–XL with zero NaNs and constant 700c wheels', () => {
+    for (const bikeId of ['velo-sl8', 'alpe-sl'] as const) {
+      const loadout = resolveLoadout({ bikeId, wheelsetId: 'enve-ses-45', apparelId: 'pro-raglan-navy' });
       let prevFrontZ = -Infinity;
       let prevSaddleY = -Infinity;
 
@@ -164,5 +165,13 @@ describe('Anthropometric bike frame sizing & dynamic fit (Canyon PPS / Colnago Y
         rig.dispose();
       }
     }
+  });
+
+  it('provides smaller default body measurements and narrower handlebar width for female riders', () => {
+    const male = resolveBikeFit(undefined, undefined, 'male');
+    const female = resolveBikeFit(undefined, undefined, 'female');
+    expect(female.measurements.heightCm).toBe(DEFAULT_FEMALE_BODY_MEASUREMENTS.heightCm);
+    expect(female.measurements.heightCm).toBeLessThan(male.measurements.heightCm);
+    expect(female.barHalfWidthM).toBeLessThan(male.barHalfWidthM);
   });
 });

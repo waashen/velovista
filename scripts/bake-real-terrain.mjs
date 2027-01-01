@@ -22,7 +22,7 @@ const HORIZON_AZIMUTHS = 72;
 const HORIZON_RADII_M = [600, 1500, 2800, 4200];
 const TILE_SIZE = 256;
 const CACHE_DIR = '/tmp/velovista-dem-cache';
-const TRACK_IDS = ['alpine', 'coastal', 'kyoto'];
+const TRACK_IDS = ['alpine', 'kyoto'];
 const MIN_DM = -6500;
 const MAX_DM = 18000;
 
@@ -829,7 +829,7 @@ async function main() {
     ' * Do not edit by hand; re-run `node scripts/bake-real-terrain.mjs` after changing src/data/realRoadData.ts.',
     ' */',
     '',
-    "export type RealTerrainTrackId = 'alpine' | 'coastal' | 'kyoto';",
+    "export type RealTerrainTrackId = 'alpine' | 'kyoto';",
     '',
     `export const DEM_LAT_OFFSETS = [${DEM_LAT_OFFSETS.join(', ')}] as const;`,
     '',

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { ApparelCatalogItem } from '../../types/ride';
+import type { ApparelCatalogItem, RiderGender } from '../../types/ride';
 import { buildCyclistApparel, type ApparelArmRefs, type ApparelLegRefs } from './cyclistApparel';
 import { buildCyclistBody, type BodyArmRefs, type BodyLegRefs } from './cyclistBody';
 import type { BibShortsRig, CyclistHumanoidRig, SpineRig, UpperBodyRig } from './meshPrimitives';
@@ -51,7 +51,7 @@ export function buildRiderAnatomy(
   role: 'player' | 'ghost' | 'ambient',
   materials: CyclistMaterials,
   apparel?: ApparelCatalogItem,
-  proportions?: { thighLengthM?: number; shinLengthM?: number },
+  proportions?: { thighLengthM?: number; shinLengthM?: number; gender?: RiderGender },
 ): RiderAnatomyRefs {
   const { isHolo } = materials;
 

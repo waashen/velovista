@@ -62,7 +62,12 @@ export default defineConfig({
   plugins: [react(), velotorqSwPrecache()],
   server: {
     port: 5173,
+    strictPort: true,
     host: true,
+  },
+  preview: {
+    port: 4173,
+    strictPort: true,
   },
   build: {
     chunkSizeWarningLimit: 700,

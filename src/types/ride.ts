@@ -316,10 +316,13 @@ export interface ApparelCatalogItem {
   rainbowBands?: boolean;
 }
 
+export type RiderGender = 'male' | 'female';
+
 export interface RiderLoadout {
   bikeId: string;
   wheelsetId: string;
   apparelId: string;
   styleId?: RiderStyleId;
   bodyFit?: RiderBodyMeasurements;
+  gender?: RiderGender;
 }

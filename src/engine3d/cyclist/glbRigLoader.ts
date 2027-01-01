@@ -21,7 +21,7 @@ export async function loadCustomGlbRig(
   role: 'player' | 'ghost' = 'player',
   options: LoadCustomGlbOptions = {},
 ): Promise<CyclistRig3D> {
-  const fit = resolveBikeFit(options.bodyFit, options.style);
+  const fit = resolveBikeFit(options.bodyFit, options.style, options.gender ?? 'male');
   const loaded = await loadGlbCharacter(url, {
     role,
     thighLengthM: fit.thighLengthM,
@@ -43,15 +43,15 @@ export async function loadCustomGlbRig(
   const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
   const loader = new GLTFLoader();
   let dracoLoader: { dispose(): void } | null = null;
+  const { MeshoptDecoder } = await import(
+    'three/examples/jsm/libs/meshopt_decoder.module.js'
+  );
+  await MeshoptDecoder.ready;
+  loader.setMeshoptDecoder(MeshoptDecoder);
   if (typeof window !== 'undefined') {
-    const [{ DRACOLoader }, { MeshoptDecoder }] = await Promise.all([
-      import('three/examples/jsm/loaders/DRACOLoader.js'),
-      import('three/examples/jsm/libs/meshopt_decoder.module.js'),
-    ]);
+    const { DRACOLoader } = await import('three/examples/jsm/loaders/DRACOLoader.js');
     const dl = new DRACOLoader();
-    dl.setDecoderPath('./draco/');
     loader.setDRACOLoader(dl);
-    loader.setMeshoptDecoder(MeshoptDecoder);
     dracoLoader = dl;
   }
   let gltf;

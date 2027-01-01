@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { ApparelCatalogItem } from '../../types/ride';
+import type { ApparelCatalogItem, RiderGender } from '../../types/ride';
 import { buildSeparatedHeadGear } from './headAndHelmet';
 import {
   DEFAULT_SHIN_LEN_REST,
@@ -43,11 +43,12 @@ export function buildCyclistBody(
   role: 'player' | 'ghost' | 'ambient',
   materials: CyclistMaterials,
   apparel?: ApparelCatalogItem,
-  proportions?: { thighLengthM?: number; shinLengthM?: number },
+  proportions?: { thighLengthM?: number; shinLengthM?: number; gender?: RiderGender },
 ): CyclistBodyRefs {
   const { castShadow, sculptedSkinMat } = materials;
   const thighLengthM = proportions?.thighLengthM ?? DEFAULT_THIGH_LEN_REST;
   const shinLengthM = proportions?.shinLengthM ?? DEFAULT_SHIN_LEN_REST;
+  const gender: RiderGender = proportions?.gender ?? 'male';
 
   const bodyGroup = new THREE.Group();
   bodyGroup.name = 'cyclistBody';
@@ -92,8 +93,8 @@ export function buildCyclistBody(
   bodyTorsoGroup.add(bodyTorso);
   bodyTorso.bind(spineRig.skeleton);
 
-  // Head attachments (ears, short rear/crown hair) + separated helmet/eyewear references
-  const headGear = buildSeparatedHeadGear(role, materials, apparel);
+  // Head attachments (ears, rear hair & optional ponytail) + separated helmet/eyewear references
+  const headGear = buildSeparatedHeadGear(role, materials, apparel, gender);
   headGear.headAnchor.remove(headGear.helmetGroup);
   headGear.headAnchor.remove(headGear.eyewearGroup);
   bodyGroup.add(headGear.headAnchor);

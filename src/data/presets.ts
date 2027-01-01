@@ -47,7 +47,6 @@ function buildRealRoadRoute(
 }
 
 const alpine = buildRealRoadRoute(REAL_ROAD_TRACKS.alpine);
-const coastal = buildRealRoadRoute(REAL_ROAD_TRACKS.coastal);
 const kyoto = buildRealRoadRoute(REAL_ROAD_TRACKS.kyoto);
 
 export const BUILT_IN_ROUTES: RouteDefinition[] = [
@@ -64,21 +63,6 @@ export const BUILT_IN_ROUTES: RouteDefinition[] = [
       { id: 'alp-sprint-1', name: 'Handegg Gorge Lead-In', type: 'sprint', startM: 1200, endM: 1900 },
       { id: 'alp-kom-1', name: 'Grimsel Switchbacks KOM', type: 'kom', startM: 4200, endM: 8800 },
       { id: 'alp-sprint-2', name: 'Summit Finale', type: 'sprint', startM: 10200, endM: Math.min(11000, alpine.distanceM - 250) },
-    ],
-  },
-  {
-    id: 'pacific-cliffs',
-    name: 'Big Sur — Highway 1',
-    subtitle: 'Garrapata → Bixby Bridge → Point Sur • Pacific cliffs • Out & back',
-    theme: 'coastal',
-    distanceM: coastal.distanceM,
-    elevationGainM: coastal.elevationGainM,
-    maxGradePct: coastal.maxGradePct,
-    points: coastal.points,
-    segments: [
-      { id: 'pac-sprint-1', name: 'Garrapata Bluff Dash', type: 'sprint', startM: 1400, endM: 2200 },
-      { id: 'pac-kom-1', name: 'Bixby Creek Headland KOM', type: 'kom', startM: 5200, endM: 7600 },
-      { id: 'pac-sprint-2', name: 'Point Sur Finale', type: 'sprint', startM: 11600, endM: Math.min(12600, coastal.distanceM - 250) },
     ],
   },
   {
@@ -132,35 +116,6 @@ export const BUILT_IN_WORKOUTS: WorkoutDefinition[] = [
       { label: 'Over Surge', durationSec: 60, ftpFactor: 1.06 },
       { label: 'Under Tempo', durationSec: 120, ftpFactor: 0.92 },
       { label: 'Cool-Down', durationSec: 150, ftpFactor: 0.52 },
-    ],
-  },
-  {
-    id: 'micro-sprint',
-    name: 'Micro-Sprint Arcade',
-    description: 'Z2 sightseeing punctuated by punchy 30-second 135% FTP sprints.',
-    totalSec: 900,
-    blocks: [
-      { label: 'Warm-Up', durationSec: 150, ftpFactor: 0.58 },
-      { label: 'Cruise', durationSec: 120, ftpFactor: 0.7 },
-      { label: 'SPRINT 1', durationSec: 30, ftpFactor: 1.35 },
-      { label: 'Recovery', durationSec: 120, ftpFactor: 0.6 },
-      { label: 'SPRINT 2', durationSec: 30, ftpFactor: 1.35 },
-      { label: 'Recovery', durationSec: 120, ftpFactor: 0.6 },
-      { label: 'SPRINT 3', durationSec: 30, ftpFactor: 1.38 },
-      { label: 'Recovery', durationSec: 120, ftpFactor: 0.6 },
-      { label: 'SPRINT 4', durationSec: 30, ftpFactor: 1.4 },
-      { label: 'Cool-Down', durationSec: 150, ftpFactor: 0.5 },
-    ],
-  },
-  {
-    id: 'recovery-spin',
-    name: 'Recovery Spin',
-    description: 'Gentle 55% FTP spin to shake out tired legs while cruising.',
-    totalSec: 900,
-    blocks: [
-      { label: 'Easy Start', durationSec: 180, ftpFactor: 0.5 },
-      { label: 'Smooth Spin', durationSec: 540, ftpFactor: 0.55 },
-      { label: 'Unwind', durationSec: 180, ftpFactor: 0.48 },
     ],
   },
 ];

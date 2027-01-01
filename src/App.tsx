@@ -6,7 +6,12 @@ import { computeAirDensity } from './services/physicsEngine';
 import { formatDistance } from './utils/units';
 import { usePersistedRideData } from './hooks/usePersistedRideData';
 import { useToast } from './hooks/useToast';
-import { DEFAULT_PRO_CYCLIST_MODEL, useRouteMedia } from './hooks/useRouteMedia';
+import {
+  DEFAULT_PRO_CYCLIST_MODEL,
+  getDefaultCyclistModel,
+  isBuiltInCyclistModelUrl,
+  useRouteMedia,
+} from './hooks/useRouteMedia';
 import { useResistanceWorkout } from './hooks/useResistanceWorkout';
 import { useTrainerBluetooth } from './hooks/useTrainerBluetooth';
 import { useViewportControls } from './hooks/useViewportControls';
@@ -406,6 +411,23 @@ export default function App() {
     [persisted.setSettings],
   );
 
+  const activeModelUrl = useMemo(() => {
+    const raw = media.customModel?.url ?? null;
+    if (!raw) return null;
+    if (isBuiltInCyclistModelUrl(raw)) {
+      return getDefaultCyclistModel(persisted.loadout.gender ?? 'male')?.url ?? null;
+    }
+    return raw;
+  }, [media.customModel?.url, persisted.loadout.gender]);
+
+  const activeModelName = useMemo(() => {
+    if (!media.customModel) return null;
+    if (isBuiltInCyclistModelUrl(media.customModel.url)) {
+      return getDefaultCyclistModel(persisted.loadout.gender ?? 'male')?.fileName ?? null;
+    }
+    return media.customModel.fileName;
+  }, [media.customModel, persisted.loadout.gender]);
+
   return (
     <div className={`app-shell ${viewport.cinemaHud ? 'cinema-mode' : ''}`}>
       <VideoStage
@@ -428,7 +450,7 @@ export default function App() {
         graphicsQuality={persisted.settings.graphicsQuality ?? 'balanced'}
         lodAggressiveness={persisted.settings.lodAggressiveness ?? 'average'}
         shadowSoftness={persisted.settings.shadowSoftness ?? 'soft'}
-        customModelUrl={media.customModel?.url ?? null}
+        customModelUrl={activeModelUrl}
         loadout={persisted.loadout}
         isPaused={sim.isPaused}
         isMuted={viewport.isMuted}
@@ -769,8 +791,8 @@ export default function App() {
             loadout={persisted.loadout}
             onChangeLoadout={persisted.setLoadout}
             hasCustomGlb={Boolean(media.customModel)}
-            customModelUrl={media.customModel?.url ?? null}
-            customModelName={media.customModel?.fileName ?? null}
+            customModelUrl={activeModelUrl}
+            customModelName={activeModelName}
             onLoadCustomGlb={(url, fileName) => {
               media.importCustomModel(url, fileName);
               showToast('3D Avatar Loaded', fileName, 'info');

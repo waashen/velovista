@@ -2,6 +2,7 @@ import type {
   BikeFrameSize,
   HandGripTarget,
   RiderBodyMeasurements,
+  RiderGender,
   RiderStyleProfile,
 } from '../../types/ride';
 import { clamp } from '../../utils/math';
@@ -12,6 +13,19 @@ export const DEFAULT_BODY_MEASUREMENTS: RiderBodyMeasurements = {
   armLengthCm: 59.5,
   frameSize: 'auto',
 };
+
+export const DEFAULT_FEMALE_BODY_MEASUREMENTS: RiderBodyMeasurements = {
+  heightCm: 168,
+  inseamCm: 79.5,
+  armLengthCm: 55.5,
+  frameSize: 'auto',
+};
+
+export function getDefaultBodyMeasurements(gender: RiderGender = 'male'): RiderBodyMeasurements {
+  return gender === 'female'
+    ? { ...DEFAULT_FEMALE_BODY_MEASUREMENTS }
+    : { ...DEFAULT_BODY_MEASUREMENTS };
+}
 
 export const BIKE_FRAME_SIZES: readonly BikeFrameSize[] = ['XS', 'S', 'M', 'L', 'XL'] as const;
 
@@ -296,10 +310,12 @@ function recommendFrameSize(
 export function resolveBikeFit(
   body?: Partial<RiderBodyMeasurements>,
   style?: RiderStyleProfile,
+  gender: RiderGender = 'male',
 ): ResolvedBikeFit {
-  const heightCm = clamp(body?.heightCm ?? DEFAULT_BODY_MEASUREMENTS.heightCm, 152, 202);
-  const inseamCm = clamp(body?.inseamCm ?? DEFAULT_BODY_MEASUREMENTS.inseamCm, 68, 98);
-  const armLengthCm = clamp(body?.armLengthCm ?? DEFAULT_BODY_MEASUREMENTS.armLengthCm, 44, 72);
+  const defaults = getDefaultBodyMeasurements(gender);
+  const heightCm = clamp(body?.heightCm ?? defaults.heightCm, 152, 202);
+  const inseamCm = clamp(body?.inseamCm ?? defaults.inseamCm, 68, 98);
+  const armLengthCm = clamp(body?.armLengthCm ?? defaults.armLengthCm, 44, 72);
   const requestedSize = body?.frameSize ?? 'auto';
 
   const { size: recommendedSize, profile, inseamRatio, armRatio } = recommendFrameSize(
@@ -334,7 +350,7 @@ export function resolveBikeFit(
   const deltaBbDropM = (spec.bbDropMm - 72) / 1000;
   const bbY = 0.268 - deltaBbDropM;
 
-  const barHalfWidthM = (spec.barWidthMm / 1000) * 0.5;
+  const barHalfWidthM = (spec.barWidthMm / 1000) * 0.5 * (gender === 'female' ? 0.9 : 1);
   const barReachM = spec.barReachMm / 1000;
   const barDropM = spec.barDropMm / 1000;
   const deltaBarReachM = barReachM - 0.079;

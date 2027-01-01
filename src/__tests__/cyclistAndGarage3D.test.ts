@@ -191,15 +191,20 @@ describe('3D cyclist engine, kinematics & disposal', () => {
       rig.dispose();
     }
 
-    expect(BIKE_CATALOG.some((b) => b.id === 'colnago-y1rs')).toBe(true);
+    expect(BIKE_CATALOG).toHaveLength(2);
+    expect(APPAREL_CATALOG).toHaveLength(3);
+    expect(BIKE_CATALOG.some((b) => b.id === 'velo-sl8')).toBe(true);
+    expect(BIKE_CATALOG.some((b) => b.id === 'alpe-sl')).toBe(true);
     expect(WHEELSET_CATALOG.some((w) => w.id === 'enve-ses-45')).toBe(true);
-    expect(APPAREL_CATALOG.some((a) => a.id === 'wc-rainbow')).toBe(true);
+    expect(APPAREL_CATALOG.some((a) => a.id === 'pro-raglan-navy')).toBe(true);
+    expect(APPAREL_CATALOG.some((a) => a.id === 'midnight-stealth')).toBe(true);
+    expect(APPAREL_CATALOG.some((a) => a.id === 'kyoto-blossom')).toBe(true);
 
-    // Verify zero NaNs across every BufferGeometry position/normal attribute on the Colnago Y1Rs WC
+    // Verify zero NaNs across every BufferGeometry position/normal attribute on the Beta lead bike
     const pogi = resolveLoadout({
-      bikeId: 'colnago-y1rs',
+      bikeId: 'velo-sl8',
       wheelsetId: 'enve-ses-45',
-      apparelId: 'wc-rainbow',
+      apparelId: 'kyoto-blossom',
     });
     const pogiRig = createCyclistRig3D({ role: 'player', ...pogi });
     pogiRig.root.updateMatrixWorld(true);
@@ -227,9 +232,9 @@ describe('3D cyclist engine, kinematics & disposal', () => {
 
   it('exhibits pro biomechanics across flat, seated climb, standing sprint, and cornering descent tuck', () => {
     const pogi = resolveLoadout({
-      bikeId: 'colnago-y1rs',
+      bikeId: 'velo-sl8',
       wheelsetId: 'enve-ses-45',
-      apparelId: 'wc-rainbow',
+      apparelId: 'midnight-stealth',
     });
     const rig = createCyclistRig3D({ role: 'player', ...pogi });
 
@@ -333,9 +338,9 @@ describe('3D cyclist engine, kinematics & disposal', () => {
   });
 
   it('orients all sculpted head, helmet, torso, limb, and garment normals strictly outward', () => {
-    for (const apparelId of ['pro-raglan-navy', 'wc-rainbow']) {
+    for (const apparelId of ['pro-raglan-navy', 'midnight-stealth', 'kyoto-blossom']) {
       const loadout = resolveLoadout({
-        bikeId: 'colnago-y1rs',
+        bikeId: 'velo-sl8',
         wheelsetId: 'enve-ses-45',
         apparelId,
       });
@@ -437,7 +442,7 @@ describe('3D cyclist engine, kinematics & disposal', () => {
 
   it('builds visible articulated hood-grip hands and pebbled fingerless gloves above the brake hoods', () => {
     const loadout = resolveLoadout({
-      bikeId: 'colnago-y1rs',
+      bikeId: 'velo-sl8',
       wheelsetId: 'enve-ses-45',
       apparelId: 'pro-raglan-navy',
     });
@@ -481,9 +486,9 @@ describe('3D cyclist engine, kinematics & disposal', () => {
   });
 
   it('strictly separates the anatomical cyclist body from wearable jersey, shorts, socks, shoes, gloves, helmet, and eyewear', () => {
-    for (const apparelId of ['pro-raglan-navy', 'wc-rainbow']) {
+    for (const apparelId of ['pro-raglan-navy', 'midnight-stealth', 'kyoto-blossom']) {
       const loadout = resolveLoadout({
-        bikeId: 'colnago-y1rs',
+        bikeId: 'velo-sl8',
         wheelsetId: 'enve-ses-45',
         apparelId,
       });
@@ -528,11 +533,7 @@ describe('3D cyclist engine, kinematics & disposal', () => {
       expect(apparel.jersey.getObjectByName('jerseyShell')).toBeDefined();
       expect(apparel.jersey.getObjectByName('jerseyUpperArmR')).toBeInstanceOf(THREE.Bone);
       expect(apparel.jersey.getObjectByName('frontZipper')).toBeDefined();
-      if (apparelId === 'wc-rainbow') {
-        expect(apparel.jersey.getObjectByName('raceDossard')).toBeDefined();
-      } else {
-        expect(apparel.jersey.getObjectByName('raceDossard')).toBeUndefined();
-      }
+      expect(apparel.jersey.getObjectByName('raceDossard')).toBeUndefined();
       expect(apparel.shorts.getObjectByName('bibShortsShell')).toBeInstanceOf(THREE.SkinnedMesh);
       expect(apparel.socks.getObjectByName('sockRight')).toBeDefined();
       expect(apparel.shoes.getObjectByName('shoeRight')).toBeDefined();
@@ -580,7 +581,7 @@ describe('3D cyclist engine, kinematics & disposal', () => {
 
   it('locks both hands to the swaying handlebar hoods during out-of-the-saddle sprints with constant 2-bone arm IK lengths', () => {
     const loadout = resolveLoadout({
-      bikeId: 'colnago-y1rs',
+      bikeId: 'velo-sl8',
       wheelsetId: 'enve-ses-45',
       apparelId: 'pro-raglan-navy',
     });
@@ -644,7 +645,7 @@ describe('3D cyclist engine, kinematics & disposal', () => {
 
   it('matches official Colnago Y1Rs Size M wheelbase and axle positions (978 mm WB)', () => {
     const loadout = resolveLoadout({
-      bikeId: 'colnago-y1rs',
+      bikeId: 'velo-sl8',
       wheelsetId: 'enve-ses-45',
       apparelId: 'pro-raglan-navy',
     });
@@ -659,7 +660,7 @@ describe('3D cyclist engine, kinematics & disposal', () => {
 
   it('animates GPU relative muscle morph targets (position + normal) in 1:1 lockstep with clothing', () => {
     const loadout = resolveLoadout({
-      bikeId: 'colnago-y1rs',
+      bikeId: 'velo-sl8',
       wheelsetId: 'enve-ses-45',
       apparelId: 'pro-raglan-navy',
     });
@@ -719,7 +720,7 @@ describe('3D cyclist engine, kinematics & disposal', () => {
 
   it('models true ball-of-foot road shoe geometry, heel-up ankling, and locked sock-ankle continuity', () => {
     const loadout = resolveLoadout({
-      bikeId: 'colnago-y1rs',
+      bikeId: 'velo-sl8',
       wheelsetId: 'enve-ses-45',
       apparelId: 'pro-raglan-navy',
     });
@@ -819,7 +820,7 @@ describe('3D cyclist engine, kinematics & disposal', () => {
 
   it('transitions smoothly across all 6 Garage rider posture presets including climb-stand and off-bike stand', () => {
     const loadout = resolveLoadout({
-      bikeId: 'colnago-y1rs',
+      bikeId: 'velo-sl8',
       wheelsetId: 'enve-ses-45',
       apparelId: 'pro-raglan-navy',
     });
@@ -1813,11 +1814,15 @@ describe('3D cyclist engine, kinematics & disposal', () => {
       );
       const { resolveLoadout: resolveFresh } = await import('../data/garageCatalog');
       const loadout = resolveFresh({
-        bikeId: 'colnago-y1rs',
+        bikeId: 'velo-sl8',
         wheelsetId: 'enve-ses-45',
-        apparelId: 'wc-rainbow',
+        apparelId: 'kyoto-blossom',
       });
-      const playerRig = createRigFresh({ role: 'player', ...loadout });
+      const playerRig = createRigFresh({
+        role: 'player',
+        ...loadout,
+        apparel: { ...loadout.apparel, rainbowBands: true },
+      });
       const holoRig = createRigFresh({ role: 'ghost', ghostStyle: 'holoreplay' });
       const roboRig = createRigFresh({ role: 'ghost', ghostStyle: 'robopacer' });
 
@@ -1941,5 +1946,43 @@ describe('3D cyclist engine, kinematics & disposal', () => {
         (globalThis as { document?: unknown }).document = origDocument;
       }
     }
+  });
+
+  it('builds a dedicated female rider rig with ponytail and hair tie while omitting them on male riders', () => {
+    const maleRig = createCyclistRig3D({ role: 'player', gender: 'male' });
+    const femaleRig = createCyclistRig3D({ role: 'player', gender: 'female' });
+
+    expect(maleRig.headAnchor.getObjectByName('riderPonytail')).toBeUndefined();
+    expect(maleRig.headAnchor.getObjectByName('riderHairTie')).toBeUndefined();
+
+    const ponytail = femaleRig.headAnchor.getObjectByName('riderPonytail') as THREE.Mesh | undefined;
+    const hairTie = femaleRig.headAnchor.getObjectByName('riderHairTie') as THREE.Mesh | undefined;
+    expect(ponytail).toBeInstanceOf(THREE.Mesh);
+    expect(hairTie).toBeInstanceOf(THREE.Mesh);
+
+    const pos = ponytail!.geometry.attributes.position;
+    for (let i = 0; i < pos.array.length; i++) {
+      expect(Number.isFinite(pos.array[i])).toBe(true);
+    }
+
+    femaleRig.update(0.016, {
+      crankAngle: 0.7,
+      wheelAngle: 1.5,
+      cadenceRpm: 88,
+      powerW: 190,
+      ftpW: 200,
+      gradePct: 2,
+      leanRad: 0.04,
+      drafting: false,
+      elapsedTime: 0.5,
+    });
+    femaleRig.root.traverse((obj) => {
+      expect(Number.isFinite(obj.position.x)).toBe(true);
+      expect(Number.isFinite(obj.position.y)).toBe(true);
+      expect(Number.isFinite(obj.position.z)).toBe(true);
+    });
+
+    maleRig.dispose();
+    femaleRig.dispose();
   });
 });

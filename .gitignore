@@ -6,3 +6,4 @@ dist/
 *.blend1
 .dev.vars
 .wrangler/
+docs/private/

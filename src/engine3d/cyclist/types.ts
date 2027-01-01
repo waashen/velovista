@@ -4,6 +4,7 @@ import type {
   BikeCatalogItem,
   GhostVisualStyle,
   RiderBodyMeasurements,
+  RiderGender,
   RiderStyleProfile,
   WheelsetCatalogItem,
 } from '../../types/ride';
@@ -65,6 +66,7 @@ export interface CreateCyclistRigOptions {
   apparel?: ApparelCatalogItem;
   style?: RiderStyleProfile;
   bodyFit?: RiderBodyMeasurements;
+  gender?: RiderGender;
 }
 
 export interface CyclistMaterials {

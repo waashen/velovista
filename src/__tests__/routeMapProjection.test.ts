@@ -184,8 +184,8 @@ describe('Route Map Overlay 2D projection', () => {
       expect(Number.isFinite(lake.labelPoint.y)).toBe(true);
     }
 
-    const coastal = BUILT_IN_ROUTES.find((r) => r.theme === 'coastal')!;
-    const coastalProj = buildRouteMapProjection(coastal, 460, 320, 30);
-    expect(coastalProj.waterPolygons).toHaveLength(0);
+    const kyoto = BUILT_IN_ROUTES.find((r) => r.theme === 'kyoto')!;
+    const kyotoProj = buildRouteMapProjection(kyoto, 460, 320, 30);
+    expect(kyotoProj.waterPolygons).toHaveLength(0);
   });
 });

@@ -151,7 +151,7 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
     if (!container) return;
 
     const terrainId: RealTerrainTrackId | undefined =
-      !route.isCustomGpx && (theme === 'alpine' || theme === 'coastal' || theme === 'kyoto')
+      !route.isCustomGpx && (theme === 'alpine' || theme === 'kyoto')
         ? theme
         : undefined;
 
@@ -760,8 +760,9 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
     // 3D Riders: Player, Ghost Pacer, and 2 Ambient Peloton Riders
     const formatBodyFitKey = (fit?: RiderLoadout['bodyFit']) =>
       fit ? `${fit.heightCm}|${fit.inseamCm}|${fit.armLengthCm}|${fit.frameSize ?? 'auto'}` : 'default';
+    const initialGender = propsRef.current.loadout.gender ?? 'male';
     const initialLoadout = resolveLoadout(propsRef.current.loadout);
-    let activeLoadoutKey = `${initialLoadout.bike.id}|${initialLoadout.wheelset.id}|${initialLoadout.apparel.id}|${initialLoadout.style.id}|${formatBodyFitKey(propsRef.current.loadout.bodyFit)}`;
+    let activeLoadoutKey = `${initialGender}|${initialLoadout.bike.id}|${initialLoadout.wheelset.id}|${initialLoadout.apparel.id}|${initialLoadout.style.id}|${formatBodyFitKey(propsRef.current.loadout.bodyFit)}`;
 
     let playerRig: CyclistRig3D = createCyclistRig3D({
       role: 'player',
@@ -770,6 +771,7 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
       apparel: initialLoadout.apparel,
       style: initialLoadout.style,
       bodyFit: propsRef.current.loadout.bodyFit,
+      gender: initialGender,
     });
     if (propsRef.current.customModelUrl) {
       if (playerRig.body) playerRig.body.visible = false;
@@ -828,7 +830,8 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
     let activeCustomUrl: string | null = null;
     let swapReqId = 0;
     const maybeSwapPlayerRig = (url: string | null, currentLoadout: RiderLoadout) => {
-      const nextKey = `${currentLoadout.bikeId}|${currentLoadout.wheelsetId}|${currentLoadout.apparelId}|${currentLoadout.styleId ?? ''}|${formatBodyFitKey(currentLoadout.bodyFit)}`;
+      const gender = currentLoadout.gender ?? 'male';
+      const nextKey = `${gender}|${currentLoadout.bikeId}|${currentLoadout.wheelsetId}|${currentLoadout.apparelId}|${currentLoadout.styleId ?? ''}|${formatBodyFitKey(currentLoadout.bodyFit)}`;
       if (url === activeCustomUrl && nextKey === activeLoadoutKey) return;
 
       const resolved = resolveLoadout(currentLoadout);
@@ -846,6 +849,7 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
           apparel: resolved.apparel,
           style: resolved.style,
           bodyFit: currentLoadout.bodyFit,
+          gender,
         });
         prepareMainRiderShadows(playerRig.root);
         scene.add(playerRig.root);
@@ -861,6 +865,7 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
         apparel: resolved.apparel,
         style: resolved.style,
         bodyFit: currentLoadout.bodyFit,
+        gender,
       })
         .then((loaded) => {
           if (disposed || reqId !== swapReqId) {
@@ -874,9 +879,21 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
           scene.add(playerRig.root);
         })
         .catch((err) => {
-          console.warn('[ThreeRoadStage] Failed to load custom GLB:', err);
-          if (playerRig.body) playerRig.body.visible = true;
-          if (playerRig.apparel) playerRig.apparel.root.visible = true;
+          if (disposed || reqId !== swapReqId) return;
+          console.warn('[ThreeRoadStage] Failed to load custom GLB, falling back to procedural rig:', err);
+          scene.remove(playerRig.root);
+          playerRig.dispose();
+          playerRig = createCyclistRig3D({
+            role: 'player',
+            bike: resolved.bike,
+            wheelset: resolved.wheelset,
+            apparel: resolved.apparel,
+            style: resolved.style,
+            bodyFit: currentLoadout.bodyFit,
+            gender,
+          });
+          prepareMainRiderShadows(playerRig.root);
+          scene.add(playerRig.root);
         });
     };
 

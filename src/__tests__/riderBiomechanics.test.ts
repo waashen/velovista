@@ -22,7 +22,7 @@ function dist3(
 
 describe('Cycling biomechanics & RiderStyleProfile archetypes', () => {
   it('defines valid biomechanical archetypes with custom SVG graphics and no exposed pro names/photos', () => {
-    expect(RIDER_STYLE_CATALOG.length).toBeGreaterThanOrEqual(5);
+    expect(RIDER_STYLE_CATALOG.map((s) => s.id)).toEqual(['power-climber', 'aero-bullet']);
 
     for (const style of RIDER_STYLE_CATALOG) {
       expect(style.name.length).toBeGreaterThan(3);
@@ -69,12 +69,9 @@ describe('Cycling biomechanics & RiderStyleProfile archetypes', () => {
     }
   });
 
-  it('distinguishes Evenepoel Aero Bullet, Philipsen Pure Sprinter, Vingegaard Spinner, and Pidcock Puncheur', () => {
+  it('distinguishes Power All-Rounder and Aero Bullet profiles cleanly', () => {
     const pogacar = resolveRiderStyle('power-climber');
     const remco = resolveRiderStyle('aero-bullet');
-    const jonas = resolveRiderStyle('mountain-spinner');
-    const jasper = resolveRiderStyle('pure-sprinter');
-    const pidcock = resolveRiderStyle('agile-puncheur');
 
     const solve = (style: typeof pogacar, posture: RiderPosePreset, crankAngle = Math.PI / 2) =>
       solveRiderPose(createRiderPoseBlendState(), 1.0, {
@@ -90,7 +87,7 @@ describe('Cycling biomechanics & RiderStyleProfile archetypes', () => {
         style,
       });
 
-    // Evenepoel: lowest torsoAngleDeg, narrowest shoulders, lowest effective CdA
+    // Aero Bullet: lowest torsoAngleDeg, narrowest shoulders, lowest effective CdA
     const remcoCruise = solve(remco, 'cruise');
     const pogCruise = solve(pogacar, 'cruise');
     expect(remcoCruise.jointAngles.torsoAngleDeg).toBeLessThan(pogCruise.jointAngles.torsoAngleDeg);
@@ -98,24 +95,10 @@ describe('Cycling biomechanics & RiderStyleProfile archetypes', () => {
     const remcoPhys = resolveLoadoutPhysics({ ...DEFAULT_LOADOUT, styleId: 'aero-bullet' });
     const pogPhys = resolveLoadoutPhysics({ ...DEFAULT_LOADOUT, styleId: 'power-climber' });
     expect(remcoPhys.baseCda).toBeLessThan(pogPhys.baseCda);
-
-    // Philipsen: hands in drops during sprint, deeply bent elbows, larger bike roll sway & dynamic ankling
-    const jasperSprint = solve(jasper, 'sprint', Math.PI / 2);
-    const jonasSprint = solve(jonas, 'sprint', Math.PI / 2);
-    expect(jasperSprint.arms[0].handPos.y).toBeLessThan(0.78);
-    expect(jasperSprint.jointAngles.elbowAngleDeg).toBeLessThan(115);
-    expect(Math.abs(jasperSprint.bikeRollRad)).toBeGreaterThan(Math.abs(jonasSprint.bikeRollRad));
-    expect(jasper.anklingAmpRad).toBeGreaterThan(jonas.anklingAmpRad);
-
-    // Vingegaard: ultra-short 160mm cranks & rock-solid pelvis
-    expect(jonas.crankLengthM).toBe(0.16);
-    expect(jonas.pelvicRockScale).toBeLessThan(jasper.pelvicRockScale);
-
-    // Pidcock: anterior climb hip shift vs posterior low-CG drop-bar descending tuck
-    const pidClimb = solve(pidcock, 'climb');
-    const pidTuck = solve(pidcock, 'tuck');
-    expect(pidTuck.torsoPos.z).toBeLessThan(pidClimb.torsoPos.z);
-    expect(pidTuck.arms[0].handPos.y).toBeLessThan(0.78);
+    expect(remco.pelvicRockScale).toBeLessThan(pogacar.pelvicRockScale);
+    expect(remco.anklingAmpRad).toBeLessThan(pogacar.anklingAmpRad);
+    // Legacy style IDs safely fall back to default style
+    expect(resolveRiderStyle('mountain-spinner').id).toBe('power-climber');
   });
 
   it('cleanly separates out-of-the-saddle climbing (hoods, upright) from true bunch sprinting (drops, flat, whip)', () => {
@@ -534,7 +517,7 @@ describe('Cycling biomechanics & RiderStyleProfile archetypes', () => {
   it('exposes live getLastPose(), clavicles, and bodyNeck on createCyclistRig3D', () => {
     const rig = createCyclistRig3D({
       role: 'player',
-      style: resolveRiderStyle('pure-sprinter'),
+      style: resolveRiderStyle('power-climber'),
     });
     rig.update(1.0, {
       crankAngle: Math.PI / 2,
@@ -549,8 +532,8 @@ describe('Cycling biomechanics & RiderStyleProfile archetypes', () => {
       posture: 'sprint',
     });
     const pose = rig.getLastPose?.();
-    expect(pose?.styleId).toBe('pure-sprinter');
-    expect(pose?.crankLengthM).toBe(0.1725);
+    expect(pose?.styleId).toBe('power-climber');
+    expect(pose?.crankLengthM).toBe(0.165);
     expect(pose?.arms[0].handPos.y).toBeLessThan(0.78);
     expect(rig.body?.getObjectByName('bodyNeck')).toBeInstanceOf(THREE.Bone);
     expect(rig.body?.getObjectByName('bodyHead')).toBeInstanceOf(THREE.Bone);
@@ -581,8 +564,8 @@ describe('Cycling biomechanics & RiderStyleProfile archetypes', () => {
   });
 
   it('drives asymmetric clavicle heave & thoracic yaw during bunch sprints', () => {
-    const jasper = resolveRiderStyle('pure-sprinter');
-    const jonas = resolveRiderStyle('mountain-spinner');
+    const jasper = resolveRiderStyle('power-climber');
+    const jonas = resolveRiderStyle('aero-bullet');
     const remco = resolveRiderStyle('aero-bullet');
 
     const spA = solveRiderPose(createRiderPoseBlendState(), 1.0, {

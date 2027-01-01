@@ -30,6 +30,8 @@ export {
   BIKE_FRAME_SIZES,
   BIKE_FRAME_SIZE_CHART,
   DEFAULT_BODY_MEASUREMENTS,
+  DEFAULT_FEMALE_BODY_MEASUREMENTS,
+  getDefaultBodyMeasurements,
   type FrameSizeGeometrySpec,
   type ProportionProfile,
   type ResolvedBikeFit,

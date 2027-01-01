@@ -469,8 +469,9 @@ function buildCyclistMaterials(options: CreateCyclistRigOptions): CyclistMateria
  */
 export function createCyclistRig3D(options: CreateCyclistRigOptions): CyclistRig3D {
   const { role, bike, wheelset, apparel } = options;
+  const gender = options.gender ?? 'male';
   const riderStyle = options.style ?? resolveRiderStyle();
-  const bikeFit = resolveBikeFit(options.bodyFit, riderStyle);
+  const bikeFit = resolveBikeFit(options.bodyFit, riderStyle, gender);
   const frameStyle = bike?.frameStyle ?? 'aero';
   const wheelStyle: WheelsetStyle = wheelset?.wheelStyle ?? 'deep60';
   const materials = buildCyclistMaterials(options);
@@ -573,6 +574,7 @@ export function createCyclistRig3D(options: CreateCyclistRigOptions): CyclistRig
   const anatomy = buildRiderAnatomy(root, leanGroup, role, materials, apparel, {
     thighLengthM: bikeFit.thighLengthM,
     shinLengthM: bikeFit.shinLengthM,
+    gender,
   });
 
   // Reusable scratch vectors (zero per-frame GC allocations)

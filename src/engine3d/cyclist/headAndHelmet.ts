@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { ApparelCatalogItem } from '../../types/ride';
+import type { ApparelCatalogItem, RiderGender } from '../../types/ride';
 import { buildAeroTubeSegment } from './meshPrimitives';
 import { UCI_RAINBOW_COLORS, type CyclistMaterials } from './types';
 
@@ -417,6 +417,7 @@ export function buildSeparatedHeadGear(
   role: 'player' | 'ghost' | 'ambient',
   materials: CyclistMaterials,
   apparel?: ApparelCatalogItem,
+  gender: RiderGender = 'male',
 ): SeparatedHeadGear {
   const {
     isHolo,
@@ -456,14 +457,57 @@ export function buildSeparatedHeadGear(
   // Strictly rear/crown dark brown hair cap (every vertex satisfies z < 0.018)
   if (!isHolo && !isRobo) {
     const hairMat = new THREE.MeshStandardMaterial({
-      color: 0x241a14,
-      roughness: 0.86,
+      color: gender === 'female' ? 0x3b2618 : 0x241a14,
+      roughness: 0.84,
       metalness: 0.02,
       side: THREE.DoubleSide,
     });
     const hairMesh = new THREE.Mesh(buildRearHairGeometry(), hairMat);
     hairMesh.name = 'riderHair';
     headBodyGroup.add(hairMesh);
+
+    if (gender === 'female') {
+      // Sculpted athletic ponytail emerging cleanly beneath the rear helmet vent
+      const tieMat = new THREE.MeshStandardMaterial({
+        color: apparel?.stripeHex ?? 0x0f172a,
+        roughness: 0.55,
+        metalness: 0.05,
+      });
+      const tie = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.006, 8, 16), tieMat);
+      tie.position.set(0, -0.028, -0.106);
+      tie.rotation.x = 0.35;
+      tie.name = 'riderHairTie';
+      headBodyGroup.add(tie);
+
+      const ponyCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, -0.028, -0.106),
+        new THREE.Vector3(0, -0.068, -0.148),
+        new THREE.Vector3(0, -0.128, -0.172),
+        new THREE.Vector3(0, -0.192, -0.168),
+      ]);
+      const ponyGeo = new THREE.TubeGeometry(ponyCurve, 12, 0.024, 10, false);
+      const posAttr = ponyGeo.getAttribute('position');
+      for (let i = 0; i < posAttr.count; i++) {
+        const ringIdx = Math.floor(i / 11);
+        const t = Math.min(1, ringIdx / 12);
+        const center = ponyCurve.getPoint(t);
+        const taper = 0.72 + 0.42 * Math.sin(t * Math.PI) - t * 0.48;
+        const dx = posAttr.getX(i) - center.x;
+        const dy = posAttr.getY(i) - center.y;
+        const dz = posAttr.getZ(i) - center.z;
+        posAttr.setXYZ(
+          i,
+          center.x + dx * taper * 0.92,
+          center.y + dy * taper,
+          center.z + dz * taper,
+        );
+      }
+      ponyGeo.computeVertexNormals();
+      const ponytail = new THREE.Mesh(ponyGeo, hairMat);
+      ponytail.name = 'riderPonytail';
+      ponytail.castShadow = !isHolo;
+      headBodyGroup.add(ponytail);
+    }
   }
 
   // 2. WEARABLE DEEPLY-VENTED ROAD HELMET
@@ -699,6 +743,7 @@ export function buildProHeadAndHelmet(
   role: 'player' | 'ghost' | 'ambient',
   materials: CyclistMaterials,
   apparel?: ApparelCatalogItem,
+  gender: RiderGender = 'male',
 ): THREE.Group {
-  return buildSeparatedHeadGear(role, materials, apparel).headAnchor;
+  return buildSeparatedHeadGear(role, materials, apparel, gender).headAnchor;
 }

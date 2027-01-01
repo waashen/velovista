@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BUILT_IN_ROUTES, BUILT_IN_WORKOUTS, YOUTUBE_POV_PRESETS } from '../data/presets';
-import { resolveLoadoutPhysics } from '../data/garageCatalog';
+import { APPAREL_CATALOG, BIKE_CATALOG, resolveLoadoutPhysics } from '../data/garageCatalog';
+import { RIDER_STYLE_CATALOG } from '../data/riderStyles';
 import { haversineMeters } from '../utils/geo';
 import {
   formatDistance,
@@ -88,6 +89,18 @@ describe('Routes, GPX parser & YouTube URL extraction', () => {
     expect(route.distanceM).toBeGreaterThan(800);
     expect(route.points.length).toBeGreaterThanOrEqual(5);
     expect(route.segments.length).toBe(2);
+  });
+
+  it('ships the curated Beta catalog counts (2 routes, 2 workouts, 2 bikes, 3 apparels, 2 styles)', () => {
+    expect(BUILT_IN_ROUTES.map((r) => r.id)).toEqual(['alpine-sunrise', 'kyoto-bamboo']);
+    expect(BUILT_IN_WORKOUTS.map((w) => w.id)).toEqual(['z2-scenic', 'over-under']);
+    expect(BIKE_CATALOG.map((b) => b.id)).toEqual(['velo-sl8', 'alpe-sl']);
+    expect(APPAREL_CATALOG.map((a) => a.id)).toEqual([
+      'pro-raglan-navy',
+      'midnight-stealth',
+      'kyoto-blossom',
+    ]);
+    expect(RIDER_STYLE_CATALOG.map((s) => s.id)).toEqual(['power-climber', 'aero-bullet']);
   });
 
   it('gives every built-in route a real-world open point-to-point road matching its distance', () => {
@@ -322,7 +335,7 @@ describe('Enhanced bike physics, Garage stats & metric/imperial units', () => {
       apparelId: 'pro-raglan-navy',
     });
     const heavyAero = resolveLoadoutPhysics({
-      bikeId: 'cyber-z1',
+      bikeId: 'velo-sl8',
       wheelsetId: 'pulse-trispoke',
       apparelId: 'pro-raglan-navy',
     });

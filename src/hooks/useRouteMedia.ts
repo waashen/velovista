@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { RouteDefinition, VideoSourceConfig } from '../types/ride';
+import type { RiderGender, RouteDefinition, VideoSourceConfig } from '../types/ride';
 import { BUILT_IN_ROUTES } from '../data/presets';
 import { listCustomRoutes, putCustomRoute } from '../core/storage/rideDb';
 
@@ -8,10 +8,34 @@ export interface CustomModelAsset {
   fileName: string;
 }
 
-export const DEFAULT_PRO_CYCLIST_MODEL: CustomModelAsset = {
+export const DEFAULT_MALE_CYCLIST_MODEL: CustomModelAsset = {
   url: './models/velovista-quad-cyclist.glb',
   fileName: 'velovista-quad-cyclist.glb',
 };
+
+export const DEFAULT_FEMALE_CYCLIST_MODEL: CustomModelAsset = {
+  url: './models/velotorq-female-cyclist.glb',
+  fileName: 'velotorq-female-cyclist.glb',
+};
+
+/** Enabled now that public/models/velotorq-female-cyclist.glb is exported and compressed. */
+export const HAS_BUILT_IN_FEMALE_GLB = true;
+
+/** Default built-in rider avatar (male). Kept for backward compatibility. */
+export const DEFAULT_PRO_CYCLIST_MODEL: CustomModelAsset = DEFAULT_MALE_CYCLIST_MODEL;
+
+export function getDefaultCyclistModel(gender: RiderGender = 'male'): CustomModelAsset | null {
+  if (gender === 'female') {
+    return HAS_BUILT_IN_FEMALE_GLB ? DEFAULT_FEMALE_CYCLIST_MODEL : null;
+  }
+  return DEFAULT_MALE_CYCLIST_MODEL;
+}
+
+export function isBuiltInCyclistModelUrl(url: string | null | undefined): boolean {
+  return (
+    url === DEFAULT_MALE_CYCLIST_MODEL.url || url === DEFAULT_FEMALE_CYCLIST_MODEL.url
+  );
+}
 
 function revokeIfBlobUrl(url: string | null | undefined) {
   if (url && url.startsWith('blob:')) {
