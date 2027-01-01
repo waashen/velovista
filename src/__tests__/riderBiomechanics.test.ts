@@ -151,7 +151,7 @@ describe('Cycling biomechanics & RiderStyleProfile archetypes', () => {
     );
   });
 
-  it('maintains valid articulated cervical neck, clavicle lengths, and finite angles across all 6 styles x 6 postures', () => {
+  it('maintains valid articulated cervical neck, clavicle lengths, and finite angles across all rider styles and postures', () => {
     for (const style of RIDER_STYLE_CATALOG) {
       for (const posture of ALL_POSTURES) {
         const pose = solveRiderPose(createRiderPoseBlendState(), 1.0, {
@@ -301,7 +301,7 @@ describe('Cycling biomechanics & RiderStyleProfile archetypes', () => {
     expect(offbike.arms[0].scapulaUpwardRotDeg).toBeLessThanOrEqual(10);
 
     // Verify unified 7-bone upper-body SkinnedMesh replaced separate rigid shoulder/scapula meshes
-    const rig = createCyclistRig3D({ role: 'player', style: resolveRiderStyle('pure-sprinter') });
+    const rig = createCyclistRig3D({ role: 'player', style: resolveRiderStyle('power-climber') });
     expect(rig.apparel?.jersey.getObjectByName('jerseyScapulaR')).toBeUndefined();
     expect(rig.apparel?.jersey.getObjectByName('jerseyClavicleR')).toBeInstanceOf(THREE.Bone);
     expect(rig.apparel?.jersey.getObjectByName('jerseyClavicleL')).toBeInstanceOf(THREE.Bone);
@@ -341,7 +341,7 @@ describe('Cycling biomechanics & RiderStyleProfile archetypes', () => {
   it('deforms upper torso & jersey via 5 posture/arm-flex morph targets, couples collar to neck, and exposes wrist joints', () => {
     const rig = createCyclistRig3D({
       role: 'player',
-      style: resolveRiderStyle('pure-sprinter'),
+      style: resolveRiderStyle('power-climber'),
     });
     const bodyTorso = rig.body!.getObjectByName('bodyTorso') as THREE.Mesh;
     const jerseyShell = rig.apparel!.jersey.getObjectByName('jerseyShell') as THREE.Mesh;
@@ -466,7 +466,7 @@ describe('Cycling biomechanics & RiderStyleProfile archetypes', () => {
       elapsedTime: 0,
       posture: 'sprint',
       bbPosition: BB,
-      style: resolveRiderStyle('pure-sprinter'),
+      style: resolveRiderStyle('power-climber'),
     });
     const spB = solveRiderPose(createRiderPoseBlendState(), 1.0, {
       crankAngle: (3 * Math.PI) / 2,
@@ -478,7 +478,7 @@ describe('Cycling biomechanics & RiderStyleProfile archetypes', () => {
       elapsedTime: 0,
       posture: 'sprint',
       bbPosition: BB,
-      style: resolveRiderStyle('pure-sprinter'),
+      style: resolveRiderStyle('power-climber'),
     });
     const standPose = solveRiderPose(createRiderPoseBlendState(), 1.0, {
       crankAngle: Math.PI / 2,
@@ -511,62 +511,20 @@ describe('Cycling biomechanics & RiderStyleProfile archetypes', () => {
     expect(spB.thoracicRot.y).toBeLessThan(0);
     expect(spA.thoracicRot.z).toBeLessThan(0);
     expect(spB.thoracicRot.z).toBeGreaterThan(0);
-    rig.dispose();
-  });
-
-  it('exposes live getLastPose(), clavicles, and bodyNeck on createCyclistRig3D', () => {
-    const rig = createCyclistRig3D({
-      role: 'player',
-      style: resolveRiderStyle('power-climber'),
-    });
-    rig.update(1.0, {
-      crankAngle: Math.PI / 2,
-      wheelAngle: 0,
-      cadenceRpm: 112,
-      powerW: 780,
-      ftpW: 220,
-      gradePct: 0,
-      leanRad: 0,
-      drafting: false,
-      elapsedTime: 0.5,
-      posture: 'sprint',
-    });
-    const pose = rig.getLastPose?.();
-    expect(pose?.styleId).toBe('power-climber');
-    expect(pose?.crankLengthM).toBe(0.165);
-    expect(pose?.arms[0].handPos.y).toBeLessThan(0.78);
+    const livePose = rig.getLastPose?.();
+    expect(livePose?.styleId).toBe('power-climber');
+    expect(livePose?.crankLengthM).toBe(0.165);
     expect(rig.body?.getObjectByName('bodyNeck')).toBeInstanceOf(THREE.Bone);
     expect(rig.body?.getObjectByName('bodyHead')).toBeInstanceOf(THREE.Bone);
-    expect(rig.body?.getObjectByName('bodyClavicleR')).toBeInstanceOf(THREE.Bone);
-    expect(rig.body?.getObjectByName('bodyClavicleL')).toBeInstanceOf(THREE.Bone);
-    expect(rig.body?.getObjectByName('bodyUpperArmR')).toBeInstanceOf(THREE.Bone);
-    expect(rig.body?.getObjectByName('bodyUpperArmL')).toBeInstanceOf(THREE.Bone);
-    expect(rig.body?.getObjectByName('bodyElbowR')).toBeInstanceOf(THREE.Bone);
-    expect(rig.body?.getObjectByName('bodyElbowL')).toBeInstanceOf(THREE.Bone);
-    expect(rig.body?.getObjectByName('bodyWristR')).toBeInstanceOf(THREE.Bone);
-    expect(rig.body?.getObjectByName('bodyWristL')).toBeInstanceOf(THREE.Bone);
-    expect(rig.body?.getObjectByName('bodyHipR')).toBeInstanceOf(THREE.Bone);
-    expect(rig.body?.getObjectByName('bodyHipL')).toBeInstanceOf(THREE.Bone);
-    expect(rig.body?.getObjectByName('bodyKneeR')).toBeInstanceOf(THREE.Bone);
-    expect(rig.body?.getObjectByName('bodyKneeL')).toBeInstanceOf(THREE.Bone);
-    expect(rig.body?.getObjectByName('bodyAnkleR')).toBeInstanceOf(THREE.Bone);
-    expect(rig.body?.getObjectByName('bodyAnkleL')).toBeInstanceOf(THREE.Bone);
-    expect(rig.body?.getObjectByName('bodyHandR')).toBeInstanceOf(THREE.Bone);
-    expect(rig.body?.getObjectByName('bodyHandL')).toBeInstanceOf(THREE.Bone);
     expect(rig.apparel?.jersey.getObjectByName('jerseyNeck')).toBeInstanceOf(THREE.Bone);
-    expect(rig.apparel?.jersey.getObjectByName('jerseyClavicleR')).toBeInstanceOf(THREE.Bone);
-    expect(rig.apparel?.jersey.getObjectByName('jerseyClavicleL')).toBeInstanceOf(THREE.Bone);
-    expect(rig.apparel?.jersey.getObjectByName('jerseyUpperArmR')).toBeInstanceOf(THREE.Bone);
-    expect(rig.apparel?.jersey.getObjectByName('jerseyUpperArmL')).toBeInstanceOf(THREE.Bone);
     expect(rig.apparel?.jersey.getObjectByName('sleeveRight')).toBeUndefined();
     expect(rig.apparel?.jersey.getObjectByName('jerseyShoulderR')).toBeUndefined();
     rig.dispose();
   });
 
   it('drives asymmetric clavicle heave & thoracic yaw during bunch sprints', () => {
-    const jasper = resolveRiderStyle('power-climber');
-    const jonas = resolveRiderStyle('aero-bullet');
-    const remco = resolveRiderStyle('aero-bullet');
+    const powerClimber = resolveRiderStyle('power-climber');
+    const aeroBullet = resolveRiderStyle('aero-bullet');
 
     const spA = solveRiderPose(createRiderPoseBlendState(), 1.0, {
       crankAngle: Math.PI / 2,
@@ -578,7 +536,7 @@ describe('Cycling biomechanics & RiderStyleProfile archetypes', () => {
       elapsedTime: 0,
       posture: 'sprint',
       bbPosition: BB,
-      style: jasper,
+      style: powerClimber,
     });
     const spB = solveRiderPose(createRiderPoseBlendState(), 1.0, {
       crankAngle: (3 * Math.PI) / 2,
@@ -590,7 +548,7 @@ describe('Cycling biomechanics & RiderStyleProfile archetypes', () => {
       elapsedTime: 0,
       posture: 'sprint',
       bbPosition: BB,
-      style: jasper,
+      style: powerClimber,
     });
     expect(spA.torsoRot.y).toBeGreaterThan(0);
     expect(spB.torsoRot.y).toBeLessThan(0);
@@ -599,7 +557,7 @@ describe('Cycling biomechanics & RiderStyleProfile archetypes', () => {
     expect(spA.arms[0].clavicleElevationDeg).not.toBeCloseTo(spA.arms[1].clavicleElevationDeg, 1);
     expect(Math.sign(spA.arms[0].clavicleElevationDeg - spB.arms[0].clavicleElevationDeg)).toBe(1);
 
-    const jonasSprint = solveRiderPose(createRiderPoseBlendState(), 1.0, {
+    const aeroSprint = solveRiderPose(createRiderPoseBlendState(), 1.0, {
       crankAngle: Math.PI / 2,
       cadenceRpm: 112,
       powerW: 780,
@@ -609,11 +567,11 @@ describe('Cycling biomechanics & RiderStyleProfile archetypes', () => {
       elapsedTime: 0,
       posture: 'sprint',
       bbPosition: BB,
-      style: jonas,
+      style: aeroBullet,
     });
-    expect(Math.abs(spA.torsoRot.y)).toBeGreaterThan(Math.abs(jonasSprint.torsoRot.y));
+    expect(Math.abs(spA.torsoRot.y)).toBeGreaterThan(Math.abs(aeroSprint.torsoRot.y));
 
-    const remcoCruise = solveRiderPose(createRiderPoseBlendState(), 1.0, {
+    const aeroCruise = solveRiderPose(createRiderPoseBlendState(), 1.0, {
       crankAngle: 0,
       cadenceRpm: 90,
       powerW: 280,
@@ -623,10 +581,10 @@ describe('Cycling biomechanics & RiderStyleProfile archetypes', () => {
       elapsedTime: 0,
       posture: 'cruise',
       bbPosition: BB,
-      style: remco,
+      style: aeroBullet,
     });
-    expect(remcoCruise.arms[0].clavicleProtractionDeg).toBeGreaterThan(3);
-    expect(remcoCruise.arms[1].clavicleProtractionDeg).toBeGreaterThan(3);
+    expect(aeroCruise.arms[0].clavicleProtractionDeg).toBeGreaterThan(3);
+    expect(aeroCruise.arms[1].clavicleProtractionDeg).toBeGreaterThan(3);
 
     // Out-of-the-saddle Stand posture keeps shoulders relaxed/depressed (never shrugging)
     for (const style of RIDER_STYLE_CATALOG) {

@@ -1,6 +1,6 @@
 # VeloTorq Engineering Backlog & Roadmap
 
-**Current Baseline:** `v1.2.0` · **Tests:** 18/18 suites, 182/182 passing · **Live App:** https://velotorq.com/  
+**Current Baseline:** `v1.2.0` · **Tests:** 17/17 suites, 174/174 passing · **Live App:** https://velotorq.com/  
 **Companion Doc:** Founder strategy, pricing, Free vs. Pro split, and launch checklist live in `docs/private/MONETIZATION_PLAN.md` *(gitignored)*.
 
 ## Product Vision & Signature Highlights

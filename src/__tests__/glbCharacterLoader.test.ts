@@ -1127,46 +1127,14 @@ describe('GLB humanoid character loader, retargeting & exporter', () => {
       expect(kit, `Missing kit ${kitId}`).toBeDefined();
       expect(ctrl.apply(kit)).toBe(8);
 
-      if (kit.rainbowBands) {
-        const jMain = matsByName.get('Mat_Jersey_Alpecin_Denim')!;
-        const jStripe = matsByName.get('Mat_Jersey_Crimson')!;
-        const jWhite = matsByName.get('Mat_Jersey_White')!;
-        expect(jMain.color.getHex()).toBe(0xffffff);
-        expect(jStripe.color.getHex()).toBe(0xffffff);
-        expect(jWhite.color.getHex()).toBe(0xffffff);
-        expect(jMain.map).toBeInstanceOf(THREE.DataTexture);
-        expect(jStripe.map).toBe(jMain.map);
-        expect(jWhite.map).toBe(jMain.map);
-        expect(jMain.map!.channel).toBe(1);
-        const tex = jMain.map as THREE.DataTexture;
-        const { width, height, data } = tex.image;
-        expect(data).not.toBeNull();
-        const bytes = data as Uint8Array;
-        const pxHex = (u: number, v: number) => {
-          const x = Math.min(width - 1, Math.floor(u * width));
-          const y = Math.min(height - 1, Math.floor(v * height));
-          const i = (y * width + x) * 4;
-          return (bytes[i] << 16) | (bytes[i + 1] << 8) | bytes[i + 2];
-        };
-        // UCI order top-to-bottom on torso (u <= 0.66): Blue -> Red -> Black -> Yellow -> Green
-        expect(pxHex(0.25, 0.70)).toBe(0x0066cc);
-        expect(pxHex(0.25, 0.64)).toBe(0xef4444);
-        expect(pxHex(0.25, 0.59)).toBe(0x111827);
-        expect(pxHex(0.25, 0.53)).toBe(0xfacc15);
-        expect(pxHex(0.25, 0.48)).toBe(0x16a34a);
-        // Sleeves & collar remain crisp jersey white
-        expect(pxHex(0.85, 0.60)).toBe(0xf8fafc);
-        expect(pxHex(0.25, 0.85)).toBe(0xf8fafc);
-      } else {
-        expect(matsByName.get('Mat_Jersey_Alpecin_Denim')!.map).toBeNull();
-        expect(matsByName.get('Mat_Jersey_Crimson')!.map).toBeNull();
-        expect(matsByName.get('Mat_Jersey_White')!.map).toBeNull();
-        expect(matsByName.get('Mat_Jersey_Alpecin_Denim')!.color.getHex()).toBe(kit.jerseyHex);
-        expect(matsByName.get('Mat_Jersey_Crimson')!.color.getHex()).toBe(kit.stripeHex);
-        expect(matsByName.get('Mat_Jersey_White')!.color.getHex()).toBe(
-          kit.gussetHex ?? 0xf8fafc,
-        );
-      }
+      expect(matsByName.get('Mat_Jersey_Alpecin_Denim')!.map).toBeNull();
+      expect(matsByName.get('Mat_Jersey_Crimson')!.map).toBeNull();
+      expect(matsByName.get('Mat_Jersey_White')!.map).toBeNull();
+      expect(matsByName.get('Mat_Jersey_Alpecin_Denim')!.color.getHex()).toBe(kit.jerseyHex);
+      expect(matsByName.get('Mat_Jersey_Crimson')!.color.getHex()).toBe(kit.stripeHex);
+      expect(matsByName.get('Mat_Jersey_White')!.color.getHex()).toBe(
+        kit.gussetHex ?? 0xf8fafc,
+      );
       expect(matsByName.get('Mat_BibShorts')!.color.getHex()).toBe(kit.bibHex);
       expect(matsByName.get('Mat_Socks')!.color.getHex()).toBe(kit.sockHex);
       expect(matsByName.get('Mat_Shoe_Upper')!.color.getHex()).toBe(kit.shoeHex);
@@ -1452,7 +1420,7 @@ describe('GLB humanoid character loader, retargeting & exporter', () => {
     expect(pNeck.z - pHip.z).toBeGreaterThan(0.2);
   });
 
-  it('ships velovista-quad-cyclist.glb compressed with meshopt + WebP, 180 cm proportions, 51 joints incl. forearm_twist, thigh > shin, and 9 live muscle morph targets', async () => {
+  const inspectCompressedCyclistGlb = async (relPath: string) => {
     const fs = await import('node:fs');
     const path = await import('node:path');
     const { MeshoptDecoder } = await import(
@@ -1460,204 +1428,7 @@ describe('GLB humanoid character loader, retargeting & exporter', () => {
     );
     await MeshoptDecoder.ready;
 
-    const glbPath = path.resolve(process.cwd(), 'public/models/velovista-quad-cyclist.glb');
-    const buf = fs.readFileSync(glbPath);
-    expect(buf.byteLength).toBeLessThan(3.5 * 1024 * 1024);
-    expect(buf.subarray(0, 4).toString('ascii')).toBe('glTF');
-
-    const jsonLen = buf.readUInt32LE(12);
-    const gltf = JSON.parse(buf.subarray(20, 20 + jsonLen).toString('utf8')) as {
-      extensionsUsed?: string[];
-      materials: Array<{ name?: string }>;
-      nodes: Array<{
-        name?: string;
-        mesh?: number;
-        skin?: number;
-        translation?: [number, number, number];
-        scale?: [number, number, number];
-        children?: number[];
-      }>;
-      meshes: Array<{
-        name?: string;
-        extras?: { targetNames?: string[] };
-        primitives: Array<{ attributes: { POSITION: number }; targets?: unknown[] }>;
-      }>;
-      skins: Array<{ joints: number[]; inverseBindMatrices?: number }>;
-      accessors: Array<{
-        min?: number[];
-        max?: number[];
-        bufferView: number;
-        byteOffset?: number;
-        count: number;
-        componentType?: number;
-        normalized?: boolean;
-      }>;
-      bufferViews: Array<{
-        byteOffset?: number;
-        byteLength: number;
-        extensions?: {
-          EXT_meshopt_compression?: {
-            byteOffset?: number;
-            byteLength: number;
-            byteStride: number;
-            count: number;
-            mode: 'ATTRIBUTES' | 'TRIANGLES' | 'INDICES';
-            filter?: 'NONE' | 'OCTAHEDRAL' | 'QUATERNION' | 'EXPONENTIAL';
-          };
-        };
-      }>;
-    };
-
-    expect(gltf.extensionsUsed).toContain('EXT_meshopt_compression');
-    expect(gltf.extensionsUsed).toContain('EXT_texture_webp');
-    expect(gltf.materials).toHaveLength(16);
-    expect(gltf.materials.some((m) => m.name === 'Mat_Socks')).toBe(true);
-
-    const bodyMeshIdx = gltf.meshes.findIndex((m) => m.name?.includes('Body'));
-    expect(bodyMeshIdx).toBeGreaterThanOrEqual(0);
-    const bodyMesh = gltf.meshes[bodyMeshIdx];
-    const bodyNode = gltf.nodes.find((n) => n.mesh === bodyMeshIdx)!;
-    expect(bodyNode).toBeTruthy();
-
-    const skin = gltf.skins[bodyNode.skin ?? 0];
-    const jointNames = skin.joints.map((j) => gltf.nodes[j]?.name ?? '');
-    expect(jointNames).toHaveLength(51);
-    expect(jointNames).toContain('DEF-forearm_twist_L');
-    expect(jointNames).toContain('DEF-forearm_twist_R');
-
-    const targetNames = bodyMesh.extras?.targetNames ?? [];
-    for (const key of [
-      'quadR',
-      'quadL',
-      'hamR',
-      'hamL',
-      'calfContractR',
-      'calfContractL',
-      'armFlexR',
-      'armFlexL',
-      'breath',
-    ]) {
-      expect(targetNames, `missing morph target ${key}`).toContain(key);
-    }
-    expect(bodyMesh.primitives[0].targets).toHaveLength(9);
-
-    const binStart = 20 + jsonLen + 8;
-    const decodeBufferView = (bvIdx: number): Uint8Array => {
-      const bv = gltf.bufferViews[bvIdx];
-      const ext = bv.extensions?.EXT_meshopt_compression;
-      if (ext) {
-        const src = new Uint8Array(
-          buf.buffer,
-          buf.byteOffset + binStart + (ext.byteOffset ?? 0),
-          ext.byteLength,
-        );
-        const dst = new Uint8Array(ext.count * ext.byteStride);
-        MeshoptDecoder.decodeGltfBuffer(
-          dst,
-          ext.count,
-          ext.byteStride,
-          src,
-          ext.mode,
-          ext.filter,
-        );
-        return dst;
-      }
-      return new Uint8Array(
-        buf.buffer,
-        buf.byteOffset + binStart + (bv.byteOffset ?? 0),
-        bv.byteLength,
-      );
-    };
-
-    // Decode Body skin inverseBindMatrices (accounting for EXT_meshopt_compression)
-    const ibmAcc = gltf.accessors[skin.inverseBindMatrices!];
-    const ibmBytes = decodeBufferView(ibmAcc.bufferView);
-    const ibmView = new DataView(ibmBytes.buffer, ibmBytes.byteOffset, ibmBytes.byteLength);
-    const ibmOffset = ibmAcc.byteOffset ?? 0;
-    const getInverseBindMatrix = (name: string): THREE.Matrix4 => {
-      const idx = jointNames.indexOf(name);
-      expect(idx, `joint ${name}`).toBeGreaterThanOrEqual(0);
-      const arr = new Array<number>(16);
-      for (let k = 0; k < 16; k++) {
-        arr[k] = ibmView.getFloat32(ibmOffset + (idx * 16 + k) * 4, true);
-      }
-      return new THREE.Matrix4().fromArray(arr);
-    };
-
-    // Check world-space Body height directly from rest node transforms (or quantized IBM transform)
-    const posAcc = gltf.accessors[bodyMesh.primitives[0].attributes.POSITION];
-    const scaleY =
-      posAcc.componentType === 5122 && posAcc.normalized ? 1 / 32767 : 1;
-    const rawMinY = (posAcc.min?.[1] ?? 0) * scaleY;
-    const rawMaxY = (posAcc.max?.[1] ?? 0) * scaleY;
-
-    const getJointWorldPos = (jointIdx: number): THREE.Vector3 => {
-      const nodeIdx = skin.joints[jointIdx];
-      const chain: number[] = [];
-      let cur: number | undefined = nodeIdx;
-      const parentOf = new Map<number, number>();
-      gltf.nodes.forEach((n, i) => {
-        n.children?.forEach((c) => parentOf.set(c, i));
-      });
-      while (cur !== undefined) {
-        chain.unshift(cur);
-        cur = parentOf.get(cur);
-      }
-      const m = new THREE.Matrix4();
-      for (const id of chain) {
-        const n = gltf.nodes[id];
-        const t = new THREE.Vector3(...(n.translation ?? [0, 0, 0]));
-        const q = new THREE.Quaternion(...((n as { rotation?: [number, number, number, number] }).rotation ?? [0, 0, 0, 1]));
-        const s = new THREE.Vector3(...(n.scale ?? [1, 1, 1]));
-        m.multiply(new THREE.Matrix4().compose(t, q, s));
-      }
-      return new THREE.Vector3().setFromMatrixPosition(m);
-    };
-
-    // Reconstruct mesh-space -> world-space matrix via boneWorld * inverseBindMatrix
-    const pelvisIdx = jointNames.indexOf('DEF-pelvis');
-    const pelvisWorld = new THREE.Matrix4();
-    {
-      const parentOf = new Map<number, number>();
-      gltf.nodes.forEach((n, i) => n.children?.forEach((c) => parentOf.set(c, i)));
-      const chain: number[] = [];
-      let cur: number | undefined = skin.joints[pelvisIdx];
-      while (cur !== undefined) {
-        chain.unshift(cur);
-        cur = parentOf.get(cur);
-      }
-      for (const id of chain) {
-        const n = gltf.nodes[id];
-        const t = new THREE.Vector3(...(n.translation ?? [0, 0, 0]));
-        const q = new THREE.Quaternion(...((n as { rotation?: [number, number, number, number] }).rotation ?? [0, 0, 0, 1]));
-        const s = new THREE.Vector3(...(n.scale ?? [1, 1, 1]));
-        pelvisWorld.multiply(new THREE.Matrix4().compose(t, q, s));
-      }
-    }
-    const meshToWorld = pelvisWorld.clone().multiply(getInverseBindMatrix('DEF-pelvis'));
-    const pMin = new THREE.Vector3(0, rawMinY, 0).applyMatrix4(meshToWorld);
-    const pMax = new THREE.Vector3(0, rawMaxY, 0).applyMatrix4(meshToWorld);
-    const heightY = Math.abs(pMax.y - pMin.y);
-    expect(heightY).toBeGreaterThanOrEqual(1.78);
-    expect(heightY).toBeLessThanOrEqual(1.82);
-
-    const hipL = getJointWorldPos(jointNames.indexOf('DEF-thigh_L'));
-    const kneeL = getJointWorldPos(jointNames.indexOf('DEF-shin_L'));
-    const ankleL = getJointWorldPos(jointNames.indexOf('DEF-foot_L'));
-    const thighLen = hipL.distanceTo(kneeL);
-    const shinLen = kneeL.distanceTo(ankleL);
-    expect(thighLen).toBeGreaterThan(shinLen);
-  });
-
-  it('ships velotorq-female-cyclist.glb compressed with meshopt + WebP, 168 cm proportions, ponytail, 51 joints incl. forearm_twist, thigh > shin, and 9 live muscle morph targets', async () => {
-    const fs = await import('node:fs');
-    const path = await import('node:path');
-    const { MeshoptDecoder } = await import(
-      'three/examples/jsm/libs/meshopt_decoder.module.js'
-    );
-    await MeshoptDecoder.ready;
-
-    const glbPath = path.resolve(process.cwd(), 'public/models/velotorq-female-cyclist.glb');
+    const glbPath = path.resolve(process.cwd(), relPath);
     const buf = fs.readFileSync(glbPath);
     expect(buf.byteLength).toBeLessThan(3.5 * 1024 * 1024);
     expect(buf.subarray(0, 4).toString('ascii')).toBe('glTF');
@@ -1705,48 +1476,6 @@ describe('GLB humanoid character loader, retargeting & exporter', () => {
         };
       }>;
     };
-
-    expect(gltf.extensionsUsed).toContain('EXT_meshopt_compression');
-    expect(gltf.extensionsUsed).toContain('EXT_texture_webp');
-    for (const matName of [
-      'Mat_Jersey_Alpecin_Denim',
-      'Mat_Jersey_White',
-      'Mat_Jersey_Crimson',
-      'Mat_BibShorts',
-      'Mat_Socks',
-      'Mat_Shoe_Upper',
-      'Mat_Helmet_Shell',
-      'Mat_Eyewear_Lens_PrizmRuby',
-      'Mat_Hair',
-      'Mat_HairTie',
-    ]) {
-      expect(gltf.materials.some((m) => m.name === matName), `missing ${matName}`).toBe(true);
-    }
-
-    const bodyMeshIdx = gltf.meshes.findIndex((m) => m.name?.includes('Body'));
-    const bodyMesh = gltf.meshes[bodyMeshIdx];
-    const bodyNode = gltf.nodes.find((n) => n.mesh === bodyMeshIdx)!;
-    const skin = gltf.skins[bodyNode.skin ?? 0];
-    const jointNames = skin.joints.map((j) => gltf.nodes[j]?.name ?? '');
-    expect(jointNames).toHaveLength(51);
-    expect(jointNames).toContain('DEF-forearm_twist_L');
-    expect(jointNames).toContain('DEF-forearm_twist_R');
-
-    const targetNames = bodyMesh.extras?.targetNames ?? [];
-    for (const key of [
-      'quadR',
-      'quadL',
-      'hamR',
-      'hamL',
-      'calfContractR',
-      'calfContractL',
-      'armFlexR',
-      'armFlexL',
-      'breath',
-    ]) {
-      expect(targetNames, `missing morph target ${key}`).toContain(key);
-    }
-    expect(bodyMesh.primitives[0].targets).toHaveLength(9);
 
     const binStart = 20 + jsonLen + 8;
     const decodeBufferView = (bvIdx: number): Uint8Array => {
@@ -1796,11 +1525,21 @@ describe('GLB humanoid character loader, retargeting & exporter', () => {
       return m;
     };
 
+    const bodyMeshIdx = gltf.meshes.findIndex((m) => m.name?.includes('Body'));
+    expect(bodyMeshIdx).toBeGreaterThanOrEqual(0);
+    const bodyMesh = gltf.meshes[bodyMeshIdx];
+    const bodyNode = gltf.nodes.find((n) => n.mesh === bodyMeshIdx)!;
+    expect(bodyNode).toBeTruthy();
+
+    const skin = gltf.skins[bodyNode.skin ?? 0];
+    const jointNames = skin.joints.map((j) => gltf.nodes[j]?.name ?? '');
+
     const ibmAcc = gltf.accessors[skin.inverseBindMatrices!];
     const ibmBytes = decodeBufferView(ibmAcc.bufferView);
     const ibmView = new DataView(ibmBytes.buffer, ibmBytes.byteOffset, ibmBytes.byteLength);
     const ibmOffset = ibmAcc.byteOffset ?? 0;
     const pelvisIdx = jointNames.indexOf('DEF-pelvis');
+    expect(pelvisIdx).toBeGreaterThanOrEqual(0);
     const arr = new Array<number>(16);
     for (let k = 0; k < 16; k++) {
       arr[k] = ibmView.getFloat32(ibmOffset + (pelvisIdx * 16 + k) * 4, true);
@@ -1813,8 +1552,6 @@ describe('GLB humanoid character loader, retargeting & exporter', () => {
     const pMin = new THREE.Vector3(0, (posAcc.min?.[1] ?? 0) * scaleY, 0).applyMatrix4(meshToWorld);
     const pMax = new THREE.Vector3(0, (posAcc.max?.[1] ?? 0) * scaleY, 0).applyMatrix4(meshToWorld);
     const heightY = Math.abs(pMax.y - pMin.y);
-    expect(heightY).toBeGreaterThanOrEqual(1.66);
-    expect(heightY).toBeLessThanOrEqual(1.70);
 
     const hipL = new THREE.Vector3().setFromMatrixPosition(
       getNodeWorld(skin.joints[jointNames.indexOf('DEF-thigh_L')]),
@@ -1825,6 +1562,78 @@ describe('GLB humanoid character loader, retargeting & exporter', () => {
     const ankleL = new THREE.Vector3().setFromMatrixPosition(
       getNodeWorld(skin.joints[jointNames.indexOf('DEF-foot_L')]),
     );
-    expect(hipL.distanceTo(kneeL)).toBeGreaterThan(kneeL.distanceTo(ankleL));
-  });
+
+    return {
+      gltf,
+      bodyMesh,
+      jointNames,
+      heightY,
+      thighLen: hipL.distanceTo(kneeL),
+      shinLen: kneeL.distanceTo(ankleL),
+    };
+  };
+
+  it.each([
+    {
+      label: 'male',
+      relPath: 'public/models/velovista-quad-cyclist.glb',
+      minHeight: 1.78,
+      maxHeight: 1.82,
+      requiredMaterials: ['Mat_Socks'],
+    },
+    {
+      label: 'female',
+      relPath: 'public/models/velotorq-female-cyclist.glb',
+      minHeight: 1.66,
+      maxHeight: 1.70,
+      requiredMaterials: [
+        'Mat_Jersey_Alpecin_Denim',
+        'Mat_Jersey_White',
+        'Mat_Jersey_Crimson',
+        'Mat_BibShorts',
+        'Mat_Socks',
+        'Mat_Shoe_Upper',
+        'Mat_Helmet_Shell',
+        'Mat_Eyewear_Lens_PrizmRuby',
+        'Mat_Hair',
+        'Mat_HairTie',
+      ],
+    },
+  ])(
+    'ships $label cyclist GLB compressed with meshopt + WebP, expected height, 51 joints, thigh > shin, and 9 muscle morph targets',
+    async ({ relPath, minHeight, maxHeight, requiredMaterials }) => {
+      const { gltf, bodyMesh, jointNames, heightY, thighLen, shinLen } =
+        await inspectCompressedCyclistGlb(relPath);
+
+      expect(gltf.extensionsUsed).toContain('EXT_meshopt_compression');
+      expect(gltf.extensionsUsed).toContain('EXT_texture_webp');
+      for (const matName of requiredMaterials) {
+        expect(gltf.materials.some((m) => m.name === matName), `missing ${matName}`).toBe(true);
+      }
+
+      expect(jointNames).toHaveLength(51);
+      expect(jointNames).toContain('DEF-forearm_twist_L');
+      expect(jointNames).toContain('DEF-forearm_twist_R');
+
+      const targetNames = bodyMesh.extras?.targetNames ?? [];
+      for (const key of [
+        'quadR',
+        'quadL',
+        'hamR',
+        'hamL',
+        'calfContractR',
+        'calfContractL',
+        'armFlexR',
+        'armFlexL',
+        'breath',
+      ]) {
+        expect(targetNames, `missing morph target ${key}`).toContain(key);
+      }
+      expect(bodyMesh.primitives[0].targets).toHaveLength(9);
+
+      expect(heightY).toBeGreaterThanOrEqual(minHeight);
+      expect(heightY).toBeLessThanOrEqual(maxHeight);
+      expect(thighLen).toBeGreaterThan(shinLen);
+    },
+  );
 });

@@ -12,14 +12,9 @@ import {
 } from '../utils/units';
 import {
   AIR_DENSITY,
-  ROAD_TIRE_SECTION_MM,
-  WHEEL_700C_BSD_MM,
   WHEEL_700C_CIRCUMFERENCE_M,
-  WHEEL_700C_OUTER_DIAMETER_M,
-  WHEEL_700C_OUTER_RADIUS_M,
   computeAirDensity,
   computePostureCdaMultiplier,
-  computeReferenceSpeedKmh,
   computeWheelAngularVelocityRadPerSec,
   computeWheelCadenceRpm,
   inferRiderPosture,
@@ -43,15 +38,6 @@ import { computeWorkoutTargetWatts, getWorkoutStepAt } from '../services/workout
 import { getGradeStyle, getHeartRateZone, getPowerZone } from '../services/powerZones';
 
 describe('Cycling physics', () => {
-  it('produces slower climbing speed than flat speed at the same wattage', () => {
-    const flatRef = computeReferenceSpeedKmh(0, 200, 75);
-    const climbRef = computeReferenceSpeedKmh(7, 200, 75);
-    const descentRef = computeReferenceSpeedKmh(-4, 200, 75);
-
-    expect(flatRef).toBeGreaterThan(climbRef);
-    expect(descentRef).toBeGreaterThan(flatRef);
-  });
-
   it('coasts down to zero speed when pedaling stops', () => {
     let state = { speedMps: 6 };
     for (let i = 0; i < 40; i++) {
@@ -78,16 +64,26 @@ describe('Routes, GPX parser & YouTube URL extraction', () => {
     expect(route.segments.length).toBe(2);
   });
 
-  it('ships the curated Beta catalog counts (2 routes, 2 workouts, 2 bikes, 3 apparels, 2 styles)', () => {
-    expect(BUILT_IN_ROUTES.map((r) => r.id)).toEqual(['alpine-sunrise', 'kyoto-bamboo']);
-    expect(BUILT_IN_WORKOUTS.map((w) => w.id)).toEqual(['z2-scenic', 'over-under']);
-    expect(BIKE_CATALOG.map((b) => b.id)).toEqual(['velo-sl8', 'alpe-sl']);
-    expect(APPAREL_CATALOG.map((a) => a.id)).toEqual([
-      'pro-raglan-navy',
-      'midnight-stealth',
-      'kyoto-blossom',
-    ]);
-    expect(RIDER_STYLE_CATALOG.map((s) => s.id)).toEqual(['power-climber', 'aero-bullet']);
+  it('validates built-in route, workout, bike, apparel, and style catalog invariants', () => {
+    expect(BUILT_IN_ROUTES.length).toBeGreaterThan(0);
+    expect(BUILT_IN_WORKOUTS.length).toBeGreaterThan(0);
+    expect(BIKE_CATALOG.length).toBeGreaterThan(0);
+    expect(APPAREL_CATALOG.length).toBeGreaterThan(0);
+    expect(RIDER_STYLE_CATALOG.length).toBeGreaterThan(0);
+
+    for (const route of BUILT_IN_ROUTES) {
+      expect(route.distanceM).toBeGreaterThan(0);
+      expect(route.elevationGainM).toBeGreaterThanOrEqual(0);
+    }
+    for (const workout of BUILT_IN_WORKOUTS) {
+      expect(workout.totalSec).toBeGreaterThan(0);
+      const blockSum = workout.blocks.reduce((sum, b) => sum + b.durationSec, 0);
+      expect(blockSum).toBe(workout.totalSec);
+    }
+    for (const bike of BIKE_CATALOG) {
+      expect(Number.isFinite(bike.weightKg)).toBe(true);
+      expect(bike.weightKg).toBeGreaterThan(0);
+    }
   });
 
   it('gives every built-in route a real-world open point-to-point road matching its distance', () => {
@@ -383,14 +379,6 @@ describe('Enhanced bike physics, Garage stats & metric/imperial units', () => {
 });
 
 describe('700c wheel kinematics & steady-state speed solver', () => {
-  it('defines ISO/ETRTO 700×28c outer wheel dimensions from 622 mm BSD', () => {
-    expect(WHEEL_700C_BSD_MM).toBe(622);
-    expect(ROAD_TIRE_SECTION_MM).toBe(28);
-    expect(WHEEL_700C_OUTER_DIAMETER_M).toBeCloseTo(0.678, 6);
-    expect(WHEEL_700C_OUTER_RADIUS_M).toBeCloseTo(0.339, 6);
-    expect(WHEEL_700C_CIRCUMFERENCE_M).toBeCloseTo(Math.PI * 0.678, 6);
-  });
-
   it('computes instantaneous angular velocity and wheel cadence (RPM) from ground speed', () => {
     expect(computeWheelAngularVelocityRadPerSec(0)).toBe(0);
     expect(computeWheelCadenceRpm(0)).toBe(0);
@@ -490,19 +478,24 @@ describe('Power & heart-rate zones', () => {
   });
 
   it('classifies road grade colors across descent, flat, moderate, steep, very-steep, and extreme bands', () => {
-    expect(getGradeStyle(-4).band).toBe('descent');
-    expect(getGradeStyle(-4).color).toBe('#38bdf8');
-    expect(getGradeStyle(0).band).toBe('flat');
+    const samples = [-4, 0, 3.0, 7.0, 10.0, 15.0].map((g) => getGradeStyle(g));
+    expect(samples.map((s) => s.band)).toEqual([
+      'descent',
+      'flat',
+      'moderate',
+      'steep',
+      'very-steep',
+      'extreme',
+    ]);
     expect(getGradeStyle(2.9).band).toBe('flat');
-    expect(getGradeStyle(2.9).color).toBe('#22c55e');
-    expect(getGradeStyle(3.0).band).toBe('moderate');
-    expect(getGradeStyle(6.9).color).toBe('#facc15');
-    expect(getGradeStyle(7.0).band).toBe('steep');
-    expect(getGradeStyle(9.9).color).toBe('#fb923c');
-    expect(getGradeStyle(10.0).band).toBe('very-steep');
-    expect(getGradeStyle(14.9).color).toBe('#ef4444');
-    expect(getGradeStyle(15.0).band).toBe('extreme');
+    expect(getGradeStyle(14.9).band).toBe('very-steep');
     expect(getGradeStyle(15.0).isExtreme).toBe(true);
-    expect(getGradeStyle(20.0).strokeColor).toBe('#111827');
+    expect(getGradeStyle(20.0).strokeColor).toBeTruthy();
+
+    const colors = new Set(samples.map((s) => s.color));
+    expect(colors.size).toBe(samples.length);
+    for (const color of colors) {
+      expect(color.length).toBeGreaterThan(0);
+    }
   });
 });

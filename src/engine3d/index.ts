@@ -16,7 +16,6 @@ export {
   type ShadowSoftnessPreset,
 } from './core/webGlUtils';
 
-export { solveLegIK, solveArmIK } from './kinematics/ikSolver';
 export {
   solveRiderPose,
   createRiderPoseBlendState,

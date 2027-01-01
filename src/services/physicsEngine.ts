@@ -1,11 +1,5 @@
-import type {
-  RideSample,
-  RideSummary,
-  RiderPostureMode,
-  RouteDefinition,
-} from '../types/ride';
+import type { RiderPostureMode } from '../types/ride';
 import { clamp } from '../utils/math';
-import { exportRideToTcx as exportRideToTcxFromSummary } from './exporters/tcxExporter';
 
 export const GRAVITY = 9.8067;
 export const AIR_DENSITY = 1.225;
@@ -209,49 +203,9 @@ export function stepBikePhysics(
   };
 }
 
-/**
- * Solves steady-state road speed (km/h) at baseWatts for the current slope
- * so video playback feels natural on climbs and descents.
- */
-export function computeReferenceSpeedKmh(
-  gradePct: number,
-  baseWatts: number = 190,
-  riderWeightKg: number = 75,
-  bikeWeightKg: number = 9,
-): number {
-  const mass = riderWeightKg + bikeWeightKg;
-  const theta = Math.atan(clamp(gradePct, -15, 25) / 100);
-  const fGravity = mass * GRAVITY * Math.sin(theta);
-  const fRolling = mass * GRAVITY * Math.cos(theta) * DEFAULT_CRR;
-
-  // Binary search steady-state velocity in [0.5, 25] m/s
-  let lo = 0.5;
-  let hi = 25;
-  for (let i = 0; i < 24; i++) {
-    const mid = (lo + hi) * 0.5;
-    const fDrive = (DRIVETRAIN_EFFICIENCY * Math.max(50, baseWatts)) / mid;
-    const fResist = fGravity + fRolling + 0.5 * AIR_DENSITY * DEFAULT_CDA * mid * mid;
-    if (fDrive > fResist) {
-      lo = mid;
-    } else {
-      hi = mid;
-    }
-  }
-  const steadyKmh = ((lo + hi) * 0.5) * 3.6;
-  return Math.round(clamp(steadyKmh, 10, 55) * 10) / 10;
-}
-
 // Phase 1 backward-compatible re-exports
 export { sampleRouteAtDistance, parseGpxToRoute } from './routeEngine';
 export { haversineMeters } from '../utils/geo';
 export { extractYouTubeVideoId } from './videoSync';
 export { resolveSampleGps } from './exporters/sampleNormalizer';
 export { getPowerZone } from './powerZones';
-
-export function exportRideToTcx(
-  samples: RideSample[],
-  summary: RideSummary,
-  fallbackRoute?: RouteDefinition,
-): string {
-  return exportRideToTcxFromSummary({ ...summary, samples }, fallbackRoute);
-}

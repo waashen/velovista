@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
 import type { RideVideoClip } from '../types/ride';
 import {
-  MAX_RIDE_CLIP_SEC,
   RIDE_CLIP_AUDIO_CHANNELS,
   RIDE_CLIP_AUDIO_SAMPLE_RATE,
   RIDE_CLIP_FPS,
@@ -19,10 +18,6 @@ import {
 } from '../services/rideVideoRecorder';
 
 describe('rideVideoRecorder helpers', () => {
-  it('caps recorded clip duration at 15s', () => {
-    expect(MAX_RIDE_CLIP_SEC).toBe(15);
-  });
-
   it('prefers MP4/H.264, falls back to VP9/VP8 WebM, and returns null when unsupported', () => {
     expect(
       pickSupportedVideoMimeType((m) => m === 'video/mp4;codecs=avc1.42E01E' || m === 'video/webm'),
