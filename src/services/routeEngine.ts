@@ -1,7 +1,54 @@
-import type { RouteDefinition, RoutePoint, ScenicTheme } from '../types/ride';
+import type { ClimbCategory, RouteDefinition, RoutePoint, RouteSegment, ScenicTheme } from '../types/ride';
 import { roadCurveX } from '../engine3d/world/themes';
 import { haversineMeters } from '../utils/geo';
 import { clamp } from '../utils/math';
+
+export function computeAsoClimbCategory(
+  lengthM: number,
+  avgGradePct: number,
+): ClimbCategory | null {
+  if (
+    !Number.isFinite(lengthM) ||
+    !Number.isFinite(avgGradePct) ||
+    lengthM < 500 ||
+    avgGradePct < 3.0
+  ) {
+    return null;
+  }
+  const score = (lengthM / 1000) * avgGradePct * avgGradePct;
+  if (score >= 600) return 'hc';
+  if (score >= 300) return 'cat1';
+  if (score >= 150) return 'cat2';
+  if (score >= 75) return 'cat3';
+  return 'cat4';
+}
+
+export function formatClimbCategoryLabel(category?: ClimbCategory): string {
+  switch (category) {
+    case 'hc':
+      return 'HC';
+    case 'cat1':
+      return 'CAT 1';
+    case 'cat2':
+      return 'CAT 2';
+    case 'cat3':
+      return 'CAT 3';
+    case 'cat4':
+      return 'CAT 4';
+    default:
+      return '';
+  }
+}
+
+export function formatSegmentBadgeLabel(
+  seg: Pick<RouteSegment, 'type' | 'climbCategory'>,
+): string {
+  if (seg.type === 'kom') {
+    const cat = formatClimbCategoryLabel(seg.climbCategory);
+    return cat ? `${cat} KOM` : 'KOM';
+  }
+  return 'SPRINT';
+}
 
 export interface ResolvedRouteDistance {
   effectiveDistanceM: number;
@@ -259,12 +306,6 @@ export function parseGpxToRoute(xmlText: string, fileName: string): RouteDefinit
   const cleanName =
     fileName.replace(/\.gpx$/i, '').replace(/[_-]+/g, ' ').trim() || 'Custom GPX Route';
 
-  // Auto-generate a sprint near 35% and a KOM near 70%
-  const sprintStart = Math.round(totalDist * 0.3);
-  const sprintEnd = Math.min(totalDist, sprintStart + Math.min(600, Math.round(totalDist * 0.12)));
-  const komStart = Math.round(totalDist * 0.62);
-  const komEnd = Math.min(totalDist, komStart + Math.min(1200, Math.round(totalDist * 0.18)));
-
   return {
     id: `gpx-${Date.now()}`,
     name: cleanName,
@@ -275,22 +316,7 @@ export function parseGpxToRoute(xmlText: string, fileName: string): RouteDefinit
     maxGradePct: Math.round(maxGrade * 10) / 10,
     points,
     isCustomGpx: true,
-    segments: [
-      {
-        id: `gpx-sp-${Date.now()}`,
-        name: 'Mid-Route Sprint',
-        type: 'sprint',
-        startM: sprintStart,
-        endM: sprintEnd,
-      },
-      {
-        id: `gpx-kom-${Date.now()}`,
-        name: 'Peak Challenge',
-        type: 'kom',
-        startM: komStart,
-        endM: komEnd,
-      },
-    ],
+    segments: [],
   };
 }
 

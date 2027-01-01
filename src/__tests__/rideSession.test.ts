@@ -335,4 +335,95 @@ describe('RideSession pure domain orchestrator', () => {
     expect(restoredLegacy.phys.routeDistanceM).toBeCloseTo(legacyCp.phys.distanceM!, 4);
     expect(restoredLegacy.phys.uTurnCount).toBe(0);
   });
+
+  it('activates and scores segments only in the forward outbound direction', () => {
+    const openRoute: RouteDefinition = {
+      id: 'open-kom-direction',
+      name: 'Open KOM Direction Test',
+      subtitle: 'Point-to-point',
+      theme: 'alpine',
+      distanceM: 2000,
+      elevationGainM: 160,
+      maxGradePct: 8,
+      points: [
+        { distanceM: 0, elevationM: 1000, gradePct: 8, lat: 46.5, lon: 8.3 },
+        { distanceM: 1000, elevationM: 1080, gradePct: 8, lat: 46.509, lon: 8.3 },
+        { distanceM: 2000, elevationM: 1160, gradePct: 8, lat: 46.518, lon: 8.3 },
+      ],
+      segments: [
+        {
+          id: 'dir-kom',
+          name: 'Test Climb KOM',
+          type: 'kom',
+          climbCategory: 'cat3',
+          startM: 400,
+          endM: 440,
+        },
+      ],
+    };
+
+    const session = new RideSession(openRoute, 0);
+    session.start(0);
+    const segBests: Record<string, number> = {};
+    const emittedBests: Array<{ segmentId: string; timeSec: number }> = [];
+
+    // Outbound pass through [400, 440]
+    session.phys.distanceM = 398;
+    session.phys.routeDistanceM = 398;
+    session.phys.speedMps = 8;
+
+    let enteredOutbound = false;
+    for (let i = 1; i <= 40; i++) {
+      const { hud, events } = session.tick(
+        0.5,
+        makeInput({
+          route: openRoute,
+          telemetry: { ...baseTelemetry, powerW: 320 },
+          segmentBests: segBests,
+        }),
+        i * 500,
+      );
+      if (hud?.activeSegment?.id === 'dir-kom') {
+        enteredOutbound = true;
+      }
+      for (const ev of events) {
+        if (ev.type === 'segment_best') {
+          emittedBests.push({ segmentId: ev.segmentId, timeSec: ev.timeSec });
+          segBests[ev.segmentId] = ev.timeSec;
+        }
+      }
+    }
+
+    expect(enteredOutbound).toBe(true);
+    expect(session.phys.segmentsCompleted).toBe(1);
+    expect(session.laps.filter((l) => l.trigger === 'segment')).toHaveLength(1);
+    expect(emittedBests).toHaveLength(1);
+    expect(emittedBests[0].segmentId).toBe('dir-kom');
+
+    // Return leg downhill across the exact same [400, 440] stretch (reversing = true)
+    session.phys.routeDistanceM = openRoute.distanceM + (openRoute.distanceM - 460);
+    session.phys.speedMps = 15;
+    let activatedReverse = false;
+    let reverseBests = 0;
+    for (let i = 1; i <= 30; i++) {
+      const { hud, events } = session.tick(
+        0.5,
+        makeInput({
+          route: openRoute,
+          telemetry: { ...baseTelemetry, powerW: 0, cadenceRpm: 0 },
+          segmentBests: segBests,
+        }),
+        30000 + i * 500,
+      );
+      if (hud?.activeSegment !== null) {
+        activatedReverse = true;
+      }
+      reverseBests += events.filter((e) => e.type === 'segment_best').length;
+    }
+
+    expect(activatedReverse).toBe(false);
+    expect(reverseBests).toBe(0);
+    expect(session.phys.segmentsCompleted).toBe(1);
+    expect(session.laps.filter((l) => l.trigger === 'segment')).toHaveLength(1);
+  });
 });

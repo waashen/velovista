@@ -119,10 +119,13 @@ export interface RoutePoint {
   lon?: number;
 }
 
+export type ClimbCategory = 'cat4' | 'cat3' | 'cat2' | 'cat1' | 'hc';
+
 export interface RouteSegment {
   id: string;
   name: string;
   type: 'sprint' | 'kom';
+  climbCategory?: ClimbCategory;
   startM: number;
   endM: number;
   bestSeconds?: number;

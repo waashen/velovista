@@ -21,12 +21,12 @@ import type {
 import type { BikeComputerPage, RouteScaleMode } from '../../types/ui';
 import type { RideHudSnapshot } from '../../hooks/useRideSimulation';
 import { getGradeStyle, getHeartRateZone, getPowerZone } from '../../services/powerZones';
-import { resolveRouteDistance } from '../../services/routeEngine';
+import { formatSegmentBadgeLabel, resolveRouteDistance } from '../../services/routeEngine';
 import {
   buildRouteMapProjection,
   computeScaledMapTransform,
 } from '../../services/routeProjection';
-import { formatClock } from '../../utils/format';
+import { formatClock, formatSegmentClock } from '../../utils/format';
 import {
   formatDistance,
   formatDistanceValue,
@@ -73,13 +73,6 @@ export interface BikeComputerCardProps {
   activeSegment: RouteSegment | null;
   activeSegmentRemainingM: number;
   activeSegmentElapsedSec: number;
-}
-
-function fmtSegTime(s: number): string {
-  const mins = Math.floor(s / 60);
-  const secs = Math.floor(s % 60);
-  const tenths = Math.floor((s % 1) * 10);
-  return `${mins}:${secs.toString().padStart(2, '0')}.${tenths}`;
 }
 
 export function BikeComputerCard({
@@ -139,6 +132,7 @@ export function BikeComputerCard({
 
   // Upcoming segments ordered by distance ahead along current leg/direction
   const upcomingSegments = useMemo(() => {
+    if (reversing) return [];
     const items: Array<{ seg: RouteSegment; distM: number }> = [];
     for (const seg of route.segments) {
       if (activeSegment && seg.id === activeSegment.id) continue;
@@ -146,10 +140,6 @@ export function BikeComputerCard({
         let delta = seg.startM - wrappedRiderM;
         if (delta <= 0) delta += routeLen;
         items.push({ seg, distM: delta });
-      } else if (reversing) {
-        if (seg.endM < wrappedRiderM) {
-          items.push({ seg, distM: wrappedRiderM - seg.endM });
-        }
       } else if (seg.startM > wrappedRiderM) {
         items.push({ seg, distM: seg.startM - wrappedRiderM });
       }
@@ -581,8 +571,10 @@ export function BikeComputerCard({
                 {activeSegment ? (
                   <span className={`seg-status-inline ${activeSegment.type}`}>
                     {activeSegment.type === 'sprint' ? <Zap size={11} /> : <Mountain size={11} />}
-                    {activeSegment.name} · {formatShortDistance(activeSegmentRemainingM, unitSystem)}{' '}
-                    left
+                    {activeSegment.name} ·{' '}
+                    <span className="seg-inline-rem mono">
+                      {formatShortDistance(activeSegmentRemainingM, unitSystem)} left
+                    </span>
                   </span>
                 ) : nextSegmentItem ? (
                   <span>
@@ -675,17 +667,19 @@ export function BikeComputerCard({
                   <div className="bc-seg-top">
                     <span className={`seg-type-pill ${activeSegment.type}`}>
                       {activeSegment.type === 'sprint' ? <Zap size={10} /> : <Mountain size={10} />}
-                      {activeSegment.type.toUpperCase()}
+                      {formatSegmentBadgeLabel(activeSegment)}
                     </span>
-                    <span className="bc-seg-time mono">{fmtSegTime(activeSegmentElapsedSec)}</span>
+                    <span className="bc-seg-time mono">{formatSegmentClock(activeSegmentElapsedSec)}</span>
                   </div>
                   <div className="bc-seg-name">{activeSegment.name}</div>
                   <div className="bc-seg-meta mono">
-                    <span>{formatShortDistance(activeSegmentRemainingM, unitSystem)} left</span>
-                    <span>
+                    <span className="bc-seg-remaining">
+                      {formatShortDistance(activeSegmentRemainingM, unitSystem)} left
+                    </span>
+                    <span className={`bc-seg-pr${segmentBests[activeSegment.id] === undefined ? ' empty' : ''}`}>
                       {segmentBests[activeSegment.id] !== undefined
-                        ? `PB ${fmtSegTime(segmentBests[activeSegment.id])}`
-                        : 'No PR'}
+                        ? `PR ${formatSegmentClock(segmentBests[activeSegment.id])}`
+                        : 'PR --:--'}
                     </span>
                   </div>
                 </div>
@@ -698,7 +692,7 @@ export function BikeComputerCard({
                         <div className="bc-seg-top">
                           <span className={`seg-type-pill ${seg.type}`}>
                             {seg.type === 'sprint' ? <Zap size={10} /> : <Mountain size={10} />}
-                            {seg.type.toUpperCase()}
+                            {formatSegmentBadgeLabel(seg)}
                           </span>
                           <span className="bc-seg-dist mono">
                             in {formatDistance(distM, unitSystem, 1)}
@@ -707,7 +701,7 @@ export function BikeComputerCard({
                         <div className="bc-seg-name-row">
                           <span className="bc-seg-name">{seg.name}</span>
                           <span className="seg-row-pr mono">
-                            {best !== undefined ? `${best.toFixed(1)}s` : 'No PR'}
+                            {best !== undefined ? `PR ${formatSegmentClock(best)}` : 'No PR'}
                           </span>
                         </div>
                       </div>

@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { Flag, Minimize2, Mountain, X, Zap } from 'lucide-react';
 import type { RouteDefinition, RouteSegment, SegmentBestRecord, UnitSystem } from '../types/ride';
 import type { RouteOverlayMode, RouteScaleMode } from '../types/ui';
-import { resolveRouteDistance } from '../services/routeEngine';
+import { formatSegmentBadgeLabel, resolveRouteDistance } from '../services/routeEngine';
+import { formatSegmentClock } from '../utils/format';
 import {
   buildRouteMapProjection,
   computeScaledMapTransform,
@@ -434,8 +435,17 @@ export function RouteMapOverlay({
                 <div className="route-segments-list">
                   {route.segments.map((seg) => {
                     const isActive = activeSegment?.id === seg.id;
-                    let deltaM = seg.startM - wrappedRiderM;
-                    if (deltaM <= 0) deltaM += routeLen;
+                    let deltaM: number;
+                    if (isClosedLoop) {
+                      deltaM = seg.startM - wrappedRiderM;
+                      if (deltaM <= 0) deltaM += routeLen;
+                    } else if (reversing) {
+                      deltaM = wrappedRiderM + seg.startM;
+                    } else if (seg.startM >= wrappedRiderM) {
+                      deltaM = seg.startM - wrappedRiderM;
+                    } else {
+                      deltaM = routeLen - wrappedRiderM + routeLen + seg.startM;
+                    }
                     const best = segmentBests[seg.id];
 
                     return (
@@ -443,7 +453,7 @@ export function RouteMapOverlay({
                         <div className="seg-row-left">
                           <span className={`seg-type-pill ${seg.type}`}>
                             {seg.type === 'sprint' ? <Zap size={10} /> : <Mountain size={10} />}
-                            {seg.type.toUpperCase()}
+                            {formatSegmentBadgeLabel(seg)}
                           </span>
                           <div>
                             <div className="seg-row-name">{seg.name}</div>
@@ -457,7 +467,7 @@ export function RouteMapOverlay({
                           </div>
                         </div>
                         <div className="seg-row-pr mono">
-                          {best ? `${best.toFixed(1)}s` : 'No PR'}
+                          {best !== undefined ? `PR ${formatSegmentClock(best)}` : 'No PR'}
                         </div>
                       </div>
                     );

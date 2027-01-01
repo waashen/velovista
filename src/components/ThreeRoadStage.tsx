@@ -22,6 +22,7 @@ import {
   buildRouteCurveProfile,
   computeCornerLeanRad,
   computeRoadBankAngleRad,
+  formatClimbCategoryLabel,
   isClosedRouteLoop,
   resolveRouteDistance,
   sampleCanonicalElevation,
@@ -715,19 +716,25 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
     // Segment start/finish arch gantries + open-road U-turn turnaround arches
     const isOpenRoute = !isClosedRouteLoop(route);
     const curveProfile = buildRouteCurveProfile(route, theme);
-    const archItems: Array<{ worldDist: number; mesh: THREE.Group }> = [];
+    const archItems: Array<{ worldDist: number; mesh: THREE.Group; forwardOnly?: boolean }> = [];
     if (isOpenRoute) {
       const startTurnArch = buildArchGantry('START · U-TURN', 0x10b981);
       const finishTurnArch = buildArchGantry('FINISH · U-TURN', 0x38bdf8);
       enableLayerRecursive(startTurnArch, WORLD_SHADOW_LAYER);
       enableLayerRecursive(finishTurnArch, WORLD_SHADOW_LAYER);
       scene.add(startTurnArch, finishTurnArch);
-      archItems.push({ worldDist: 0, mesh: startTurnArch });
-      archItems.push({ worldDist: Math.max(1, route.distanceM), mesh: finishTurnArch });
+      archItems.push({ worldDist: 0, mesh: startTurnArch, forwardOnly: false });
+      archItems.push({ worldDist: Math.max(1, route.distanceM), mesh: finishTurnArch, forwardOnly: false });
     }
     route.segments.forEach((seg) => {
+      const startLabel =
+        seg.type === 'kom'
+          ? seg.climbCategory
+            ? `${formatClimbCategoryLabel(seg.climbCategory)} KOM START`
+            : 'KOM START'
+          : 'SPRINT START';
       const startArch = buildArchGantry(
-        seg.type === 'kom' ? 'KOM START' : 'SPRINT START',
+        startLabel,
         seg.type === 'kom' ? 0xf59e0b : 0x10b981,
       );
       const endArch = buildArchGantry(
@@ -737,8 +744,8 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
       enableLayerRecursive(startArch, WORLD_SHADOW_LAYER);
       enableLayerRecursive(endArch, WORLD_SHADOW_LAYER);
       scene.add(startArch, endArch);
-      archItems.push({ worldDist: seg.startM, mesh: startArch });
-      archItems.push({ worldDist: seg.endM, mesh: endArch });
+      archItems.push({ worldDist: seg.startM, mesh: startArch, forwardOnly: true });
+      archItems.push({ worldDist: seg.endM, mesh: endArch, forwardOnly: true });
     });
 
     // Slipstream wake streaks when drafting
@@ -1854,6 +1861,10 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
       const riderRoutePos = resolveRouteDistance(route, smoothDistM);
       const wrappedRider = riderRoutePos.effectiveDistanceM;
       for (const item of archItems) {
+        if (item.forwardOnly && visualReversing) {
+          item.mesh.visible = false;
+          continue;
+        }
         let delta: number;
         if (isOpenRoute) {
           const archLegPos = visualReversing ? routeLen - item.worldDist : item.worldDist;

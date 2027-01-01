@@ -64,6 +64,22 @@
   .route-expanded-grid {
     grid-template-columns: 1fr;
   }
+
+  .segment-banner {
+    padding: 9px 16px;
+  }
+
+  .segment-distance {
+    font-size: 17px;
+  }
+
+  .segment-timer {
+    font-size: 18px;
+  }
+
+  .pb-tag {
+    font-size: 15px;
+  }
 }
 
 @media (max-width: 760px) {

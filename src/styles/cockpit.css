@@ -581,6 +581,36 @@
   color: #f8fafc;
 }
 
+.bc-seg-item.active .bc-seg-time {
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: #ffffff;
+}
+
+.bc-seg-item.active .bc-seg-remaining {
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: #f8fafc;
+}
+
+.bc-seg-item.active .bc-seg-meta {
+  font-size: 12px;
+}
+
+.bc-seg-item.active .bc-seg-pr {
+  font-size: 14.5px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--amber);
+}
+
+.bc-seg-item.active .bc-seg-pr.empty {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
 .bc-seg-empty {
   padding: 10px;
   border-radius: 10px;

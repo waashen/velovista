@@ -24,8 +24,11 @@ import {
 import { extractYouTubeVideoId } from '../services/videoSync';
 import {
   buildRouteCurveProfile,
+  computeAsoClimbCategory,
   computeCornerLeanRad,
   computeRoadBankAngleRad,
+  formatClimbCategoryLabel,
+  formatSegmentBadgeLabel,
   isClosedRouteLoop,
   parseGpxToRoute,
   resolveRouteDistance,
@@ -61,7 +64,87 @@ describe('Routes, GPX parser & YouTube URL extraction', () => {
     expect(route.name).toBe('grimsel pass');
     expect(route.distanceM).toBeGreaterThan(800);
     expect(route.points.length).toBeGreaterThanOrEqual(5);
-    expect(route.segments.length).toBe(2);
+    expect(route.isCustomGpx).toBe(true);
+    expect(route.segments).toEqual([]);
+  });
+
+  it('categorizes climbs with ASO L_km * G%^2 scoring and formats segment badges', () => {
+    expect(computeAsoClimbCategory(400, 8)).toBeNull();
+    expect(computeAsoClimbCategory(3000, 2.5)).toBeNull();
+    expect(computeAsoClimbCategory(Number.NaN, 6)).toBeNull();
+    expect(computeAsoClimbCategory(1500, 5)).toBe('cat4');
+    expect(computeAsoClimbCategory(3000, 5.5)).toBe('cat3');
+    expect(computeAsoClimbCategory(3050, 8.5)).toBe('cat2');
+    expect(computeAsoClimbCategory(4050, 8.95)).toBe('cat1');
+    expect(computeAsoClimbCategory(13800, 8.1)).toBe('hc');
+
+    expect(formatClimbCategoryLabel('hc')).toBe('HC');
+    expect(formatClimbCategoryLabel('cat1')).toBe('CAT 1');
+    expect(formatClimbCategoryLabel('cat2')).toBe('CAT 2');
+    expect(formatClimbCategoryLabel('cat3')).toBe('CAT 3');
+    expect(formatClimbCategoryLabel('cat4')).toBe('CAT 4');
+    expect(formatClimbCategoryLabel(undefined)).toBe('');
+
+    expect(formatSegmentBadgeLabel({ type: 'sprint' })).toBe('SPRINT');
+    expect(formatSegmentBadgeLabel({ type: 'kom' })).toBe('KOM');
+    expect(formatSegmentBadgeLabel({ type: 'kom', climbCategory: 'cat1' })).toBe('CAT 1 KOM');
+  });
+
+  it('aligns Grimsel Pass segments to pro cycling criteria while leaving Kyoto unchanged', () => {
+    const grimsel = BUILT_IN_ROUTES.find((r) => r.id === 'alpine-sunrise')!;
+    expect(grimsel.segments.map((s) => s.id)).toEqual([
+      'alp-handegg-sprint',
+      'alp-handegg-kom',
+      'alp-summit-kom',
+    ]);
+
+    for (let i = 0; i < grimsel.segments.length; i++) {
+      const seg = grimsel.segments[i];
+      expect(seg.startM).toBeGreaterThanOrEqual(200);
+      expect(seg.endM).toBeLessThanOrEqual(grimsel.distanceM - 100);
+      expect(seg.endM).toBeGreaterThan(seg.startM);
+      if (i > 0) {
+        expect(seg.startM).toBeGreaterThan(grimsel.segments[i - 1].endM);
+      }
+    }
+
+    const avgGradePct = (startM: number, endM: number) => {
+      const e0 = sampleRouteAtDistance(grimsel, startM).elevationM;
+      const e1 = sampleRouteAtDistance(grimsel, endM).elevationM;
+      return ((e1 - e0) / (endM - startM)) * 100;
+    };
+
+    const [sprint, lowerKom, summitKom] = grimsel.segments;
+    const sprintLen = sprint.endM - sprint.startM;
+    expect(sprint.type).toBe('sprint');
+    expect(sprintLen).toBeGreaterThanOrEqual(200);
+    expect(sprintLen).toBeLessThanOrEqual(500);
+    expect(Math.abs(avgGradePct(sprint.startM, sprint.endM))).toBeLessThanOrEqual(2.5);
+    expect(sprint.endM).toBeLessThan(lowerKom.startM);
+
+    const lowerGrade = avgGradePct(lowerKom.startM, lowerKom.endM);
+    expect(lowerKom.type).toBe('kom');
+    expect(lowerGrade).toBeGreaterThan(8);
+    expect(lowerKom.climbCategory).toBe(
+      computeAsoClimbCategory(lowerKom.endM - lowerKom.startM, lowerGrade),
+    );
+    expect(lowerKom.climbCategory).toBe('cat1');
+
+    const summitGrade = avgGradePct(summitKom.startM, summitKom.endM);
+    expect(summitKom.type).toBe('kom');
+    expect(summitGrade).toBeGreaterThan(8);
+    expect(summitKom.climbCategory).toBe(
+      computeAsoClimbCategory(summitKom.endM - summitKom.startM, summitGrade),
+    );
+    expect(summitKom.climbCategory).toBe('cat2');
+    expect(sampleRouteAtDistance(grimsel, summitKom.endM).elevationM).toBeGreaterThan(2145);
+
+    const kyoto = BUILT_IN_ROUTES.find((r) => r.id === 'kyoto-bamboo')!;
+    expect(kyoto.segments.map((s) => s.id)).toEqual([
+      'kyo-kom-1',
+      'kyo-sprint-1',
+      'kyo-kom-2',
+    ]);
   });
 
   it('validates built-in route, workout, bike, apparel, and style catalog invariants', () => {

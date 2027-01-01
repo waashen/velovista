@@ -60,9 +60,29 @@ export const BUILT_IN_ROUTES: RouteDefinition[] = [
     maxGradePct: alpine.maxGradePct,
     points: alpine.points,
     segments: [
-      { id: 'alp-sprint-1', name: 'Handegg Gorge Lead-In', type: 'sprint', startM: 1200, endM: 1900 },
-      { id: 'alp-kom-1', name: 'Grimsel Switchbacks KOM', type: 'kom', startM: 4200, endM: 8800 },
-      { id: 'alp-sprint-2', name: 'Summit Finale', type: 'sprint', startM: 10200, endM: Math.min(11000, alpine.distanceM - 250) },
+      {
+        id: 'alp-handegg-sprint',
+        name: 'Handegg Valley Sprint',
+        type: 'sprint',
+        startM: 400,
+        endM: 750,
+      },
+      {
+        id: 'alp-handegg-kom',
+        name: 'Handegg Gorge KOM',
+        type: 'kom',
+        climbCategory: 'cat1',
+        startM: 1000,
+        endM: 5050,
+      },
+      {
+        id: 'alp-summit-kom',
+        name: 'Grimsel Summit KOM',
+        type: 'kom',
+        climbCategory: 'cat2',
+        startM: 8450,
+        endM: Math.min(11500, alpine.distanceM - 120),
+      },
     ],
   },
   {

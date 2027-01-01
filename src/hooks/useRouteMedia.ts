@@ -67,7 +67,9 @@ export function useRouteMedia() {
       if (!active || saved.length === 0) return;
       setRoutes((prev) => {
         const existingIds = new Set(prev.map((r) => r.id));
-        const unique = saved.filter((r) => !existingIds.has(r.id));
+        const unique = saved
+          .filter((r) => !existingIds.has(r.id))
+          .map((r) => (r.isCustomGpx ? { ...r, segments: [] } : r));
         return unique.length > 0 ? [...unique, ...prev] : prev;
       });
     });

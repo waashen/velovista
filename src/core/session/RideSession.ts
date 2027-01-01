@@ -21,6 +21,7 @@ import {
 } from '../../services/routeEngine';
 import { smoothGradePct } from '../../services/virtualDrivetrain';
 import { computeWorkoutTargetWatts, getWorkoutStepAt } from '../../services/workoutEngine';
+import { formatSegmentClock } from '../../utils/format';
 
 export type RideLifecycleState = 'idle' | 'active' | 'paused' | 'finished';
 
@@ -358,7 +359,7 @@ export class RideSession {
     const resolved = resolveRouteDistance(route, p.routeDistanceM);
     const reversing = resolved.isClosedLoop ? p.closedLoopReversed : resolved.reversing;
     const inSeg =
-      p.activeSegId !== null
+      !reversing && p.activeSegId !== null
         ? (route.segments.find((s) => s.id === p.activeSegId) ?? null)
         : null;
     const effDist = resolved.effectiveDistanceM;
@@ -379,11 +380,7 @@ export class RideSession {
       flowMultiplier: p.flowMultiplier,
       rideXp: p.rideXp,
       activeSegment: inSeg,
-      activeSegmentRemainingM: inSeg
-        ? reversing
-          ? Math.max(0, effDist - inSeg.startM)
-          : Math.max(0, inSeg.endM - effDist)
-        : 0,
+      activeSegmentRemainingM: inSeg ? Math.max(0, inSeg.endM - effDist) : 0,
       activeSegmentElapsedSec: inSeg ? p.elapsedSec - p.activeSegStartSec : 0,
     };
   }
@@ -687,20 +684,27 @@ export class RideSession {
       });
     }
     const newEffective = newResolved.effectiveDistanceM;
-    const inSeg =
-      input.route.segments.find((s) => newEffective >= s.startM && newEffective <= s.endM) ?? null;
+    if (newReversing && p.activeSegId !== null) {
+      p.activeSegId = null;
+      p.activeSegStartSec = 0;
+      p.activeSegReversing = false;
+    }
+    const inSeg = !newReversing
+      ? (input.route.segments.find((s) => newEffective >= s.startM && newEffective <= s.endM) ?? null)
+      : null;
 
     if (inSeg && p.activeSegId !== inSeg.id) {
       p.activeSegId = inSeg.id;
       p.activeSegStartSec = p.elapsedSec;
-      p.activeSegReversing = newReversing;
+      p.activeSegReversing = false;
     } else if (!inSeg && p.activeSegId !== null) {
       const finished = input.route.segments.find((s) => s.id === p.activeSegId);
       const exitedPastEnd =
+        !p.activeSegReversing &&
+        !newReversing &&
         finished &&
-        (p.activeSegReversing
-          ? newEffective < finished.startM && finished.startM - newEffective < 250
-          : newEffective > finished.endM && newEffective - finished.endM < 250);
+        newEffective > finished.endM &&
+        newEffective - finished.endM < 250;
       if (finished && exitedPastEnd) {
         const segTime = p.elapsedSec - p.activeSegStartSec;
         p.segmentsCompleted += 1;
@@ -712,14 +716,14 @@ export class RideSession {
           events.push({
             type: 'notify',
             title: `NEW PR — ${finished.name}!`,
-            subtitle: `${segTime.toFixed(1)}s (+150 XP)`,
+            subtitle: `${formatSegmentClock(segTime)} (+150 XP)`,
             toastType: 'pb',
           });
         } else {
           events.push({
             type: 'notify',
             title: `Finished ${finished.name}`,
-            subtitle: `${segTime.toFixed(1)}s · PB ${prevBest.toFixed(1)}s`,
+            subtitle: `${formatSegmentClock(segTime)} · PR ${formatSegmentClock(prevBest)}`,
             toastType: 'segment',
           });
         }
@@ -760,11 +764,7 @@ export class RideSession {
       flowMultiplier: p.flowMultiplier,
       rideXp: p.rideXp,
       activeSegment: inSeg,
-      activeSegmentRemainingM: inSeg
-        ? newReversing
-          ? Math.max(0, newEffective - inSeg.startM)
-          : Math.max(0, inSeg.endM - newEffective)
-        : 0,
+      activeSegmentRemainingM: inSeg ? Math.max(0, inSeg.endM - newEffective) : 0,
       activeSegmentElapsedSec: inSeg ? p.elapsedSec - p.activeSegStartSec : 0,
     };
   }

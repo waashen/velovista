@@ -571,7 +571,7 @@ export function buildArchGantry(label: string, colorHex: number): THREE.Group {
   ctx.font = '800 32px Inter, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(label, 256, 48);
+  ctx.fillText(label, 256, 48, 476);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
