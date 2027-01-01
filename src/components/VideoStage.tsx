@@ -9,7 +9,7 @@ import type {
   ShadowSoftness,
   VideoSourceConfig,
 } from '../types/ride';
-import { quantizeYouTubeRate } from '../services/videoSync';
+import { ErrorBoundary } from './ErrorBoundary';
 
 const ThreeRoadStage = lazy(() => import('./ThreeRoadStage'));
 
@@ -36,7 +36,7 @@ declare global {
 interface YTPlayerInstance {
   playVideo(): void;
   pauseVideo(): void;
-  setPlaybackRate(rate: number): void;
+  setPlaybackRate?(rate: number): void;
   seekTo?(seconds: number, allowSeekAhead?: boolean): void;
   mute(): void;
   unMute(): void;
@@ -55,7 +55,6 @@ interface VideoStageProps {
   powerW: number;
   cadenceRpm: number;
   ftpWatts: number;
-  playbackRate: number;
   ghostDistanceM: number;
   ghostSpeedKmh: number;
   ghostWatts: number;
@@ -73,6 +72,7 @@ interface VideoStageProps {
   volume: number;
   suspended?: boolean;
   onFallbackToProcedural?: () => void;
+  onFallbackToYouTube?: () => void;
   onRegisterCapture?: (fn: (() => HTMLCanvasElement | HTMLVideoElement | null) | null) => void;
   onStageFrame?: (source: HTMLCanvasElement | HTMLVideoElement) => void;
   isRecordingVideo?: boolean;
@@ -87,7 +87,6 @@ export function VideoStage({
   powerW,
   cadenceRpm,
   ftpWatts,
-  playbackRate,
   ghostDistanceM,
   ghostSpeedKmh,
   ghostWatts,
@@ -105,24 +104,20 @@ export function VideoStage({
   volume,
   suspended,
   onFallbackToProcedural,
+  onFallbackToYouTube,
   onRegisterCapture,
   onStageFrame,
   isRecordingVideo,
 }: VideoStageProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const lastRateAppliedRef = useRef<number>(1);
-  const lastRateTimeRef = useRef<number>(0);
-
   const ytMountRef = useRef<HTMLDivElement | null>(null);
   const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
   const [ytReady, setYtReady] = useState<boolean>(false);
-  const lastYtRateRef = useRef<number>(1);
-  const lastYtTimeRef = useRef<number>(0);
   const [ytError, setYtError] = useState<string | null>(null);
 
   // Keep latest playback/audio props accessible to YT.Player event callbacks without stale closures
-  const livePropsRef = useRef({ isPaused, playbackRate, isMuted, volume });
-  livePropsRef.current = { isPaused, playbackRate, isMuted, volume };
+  const livePropsRef = useRef({ isPaused, isMuted, volume });
+  livePropsRef.current = { isPaused, isMuted, volume };
 
   // Pump local <video> frames into recorder while recording is active
   useEffect(() => {
@@ -141,7 +136,7 @@ export function VideoStage({
 
   const activeYoutubeId = source.kind === 'youtube' ? source.videoId : '';
 
-  // Register screenshot capture provider for local video or clear for YouTube
+  // Register screenshot capture provider for local video or clear for YouTube (ToS)
   useEffect(() => {
     if (!onRegisterCapture) return;
     if (source.kind === 'local') {
@@ -165,52 +160,25 @@ export function VideoStage({
     videoRef.current.volume = Math.max(0, Math.min(1, volume / 100));
   }, [source.kind, isMuted, volume]);
 
-  // Local <video> playbackRate throttling with trailing update (never drops constant 1.0x snap)
+  // Local <video> always plays cleanly at standard 1.0x speed
   useEffect(() => {
     if (source.kind !== 'local') return;
     const vid = videoRef.current;
     if (!vid) return;
 
-    try {
-      (vid as HTMLVideoElement & { preservesPitch?: boolean }).preservesPitch = true;
-    } catch {
-      // ignore unsupported
-    }
-
-    if (isPaused || playbackRate <= 0) {
+    vid.playbackRate = 1;
+    if (isPaused) {
       if (!vid.paused) vid.pause();
       return;
     }
-
     if (vid.paused) {
       vid.play().catch(() => {
         // autoplay may require user click
       });
     }
+  }, [source.kind, isPaused]);
 
-    const targetRate = Math.max(0.2, Math.min(2.5, playbackRate));
-    if (Math.abs(targetRate - lastRateAppliedRef.current) < 0.03) {
-      return;
-    }
-
-    const applyRate = () => {
-      const clamped = Math.max(0.2, Math.min(2.5, livePropsRef.current.playbackRate));
-      vid.playbackRate = clamped;
-      lastRateAppliedRef.current = clamped;
-      lastRateTimeRef.current = performance.now();
-    };
-
-    const elapsed = performance.now() - lastRateTimeRef.current;
-    if (elapsed >= 200) {
-      applyRate();
-      return;
-    }
-
-    const timer = setTimeout(applyRate, 200 - elapsed);
-    return () => clearTimeout(timer);
-  }, [source.kind, playbackRate, isPaused]);
-
-  // YouTube IFrame API loader & lifecycle
+  // YouTube IFrame API loader & lifecycle (official controls enabled for all riders)
   useEffect(() => {
     if (source.kind !== 'youtube') {
       setYtReady(false);
@@ -239,12 +207,11 @@ export function VideoStage({
         videoId: activeYoutubeId,
         playerVars: {
           autoplay: initial.isPaused ? 0 : 1,
-          controls: 0,
+          controls: 1,
           mute: initial.isMuted ? 1 : 0,
           loop: 1,
           playlist: activeYoutubeId,
           rel: 0,
-          modestbranding: 1,
           playsinline: 1,
           ...(origin && origin.startsWith('http') ? { origin } : {}),
         },
@@ -256,11 +223,8 @@ export function VideoStage({
               e.target.setVolume(live.volume);
               if (live.isMuted) e.target.mute();
               else e.target.unMute();
-              const initialRate = quantizeYouTubeRate(live.playbackRate > 0 ? live.playbackRate : 1);
-              e.target.setPlaybackRate(initialRate);
-              lastYtRateRef.current = initialRate;
-              lastYtTimeRef.current = performance.now();
-              if (!live.isPaused && live.playbackRate > 0) {
+              e.target.setPlaybackRate?.(1);
+              if (!live.isPaused) {
                 e.target.playVideo();
               }
             } catch {
@@ -270,7 +234,7 @@ export function VideoStage({
           },
           onStateChange: (e) => {
             if (cancelled) return;
-            // YT.PlayerState.ENDED === 0: ensure seamless loop restart
+            // YT.PlayerState.ENDED === 0: seamless loop restart when ride is active
             if (e.data === 0 && !livePropsRef.current.isPaused) {
               try {
                 e.target.seekTo?.(0, true);
@@ -330,84 +294,54 @@ export function VideoStage({
     }
   }, [source.kind, ytReady, isMuted, volume]);
 
-  // YouTube quantized playbackRate sync with trailing update (800ms throttle)
+  // Only sync YouTube play/pause on explicit ride pause state transitions (never fight native player controls)
   useEffect(() => {
     if (source.kind !== 'youtube' || !ytPlayerRef.current || !ytReady) return;
     const player = ytPlayerRef.current;
-
     try {
-      if (isPaused || playbackRate <= 0) {
+      if (isPaused) {
         player.pauseVideo();
-        return;
-      }
-      player.playVideo();
-      if (!isMuted) {
-        player.setVolume(volume);
-        player.unMute();
+      } else {
+        player.playVideo();
       }
     } catch {
-      return;
+      // ignore if player tearing down
     }
-
-    const quantized = quantizeYouTubeRate(playbackRate);
-    if (quantized === lastYtRateRef.current) {
-      return;
-    }
-
-    const applyYtRate = () => {
-      try {
-        const live = livePropsRef.current;
-        if (live.isPaused || live.playbackRate <= 0) return;
-        const nextQ = quantizeYouTubeRate(live.playbackRate);
-        player.setPlaybackRate(nextQ);
-        lastYtRateRef.current = nextQ;
-        lastYtTimeRef.current = performance.now();
-      } catch {
-        // Player not ready or tearing down
-      }
-    };
-
-    const elapsed = performance.now() - lastYtTimeRef.current;
-    if (elapsed >= 800) {
-      applyYtRate();
-      return;
-    }
-
-    const timer = setTimeout(applyYtRate, 800 - elapsed);
-    return () => clearTimeout(timer);
-  }, [source.kind, ytReady, playbackRate, isPaused, isMuted, volume]);
+  }, [source.kind, ytReady, isPaused]);
 
   return (
     <div className="video-stage">
       {source.kind === 'procedural' && (
-        <Suspense fallback={<div className="three-stage-wrap" />}>
-          <ThreeRoadStage
-            route={route}
-            theme={source.theme}
-            distanceM={distanceM}
-            uTurnCount={uTurnCount}
-            speedKmh={speedKmh}
-            powerW={powerW}
-            cadenceRpm={cadenceRpm}
-            ftpWatts={ftpWatts}
-            ghostDistanceM={ghostDistanceM}
-            ghostSpeedKmh={ghostSpeedKmh}
-            ghostWatts={ghostWatts}
-            ghostEnabled={ghostEnabled}
-            ghostStyle={ghostStyle}
-            isDrafting={isDrafting}
-            cameraMode={cameraMode}
-            graphicsQuality={graphicsQuality}
-            lodAggressiveness={lodAggressiveness}
-            shadowSoftness={shadowSoftness}
-            customModelUrl={customModelUrl}
-            loadout={loadout}
-            isPaused={isPaused}
-            suspended={suspended}
-            onRegisterCapture={onRegisterCapture}
-            onStageFrame={onStageFrame}
-          />
-        </Suspense>
+        <ErrorBoundary variant="stage" onFallbackToYouTube={onFallbackToYouTube}>
+          <Suspense fallback={<div className="three-stage-wrap" />}>
+            <ThreeRoadStage
+              route={route}
+              theme={source.theme}
+              distanceM={distanceM}
+              uTurnCount={uTurnCount}
+              speedKmh={speedKmh}
+              powerW={powerW}
+              cadenceRpm={cadenceRpm}
+              ftpWatts={ftpWatts}
+              ghostDistanceM={ghostDistanceM}
+              ghostSpeedKmh={ghostSpeedKmh}
+              ghostWatts={ghostWatts}
+              ghostEnabled={ghostEnabled}
+              ghostStyle={ghostStyle}
+              isDrafting={isDrafting}
+              cameraMode={cameraMode}
+              graphicsQuality={graphicsQuality}
+              lodAggressiveness={lodAggressiveness}
+              shadowSoftness={shadowSoftness}
+              customModelUrl={customModelUrl}
+              loadout={loadout}
+              isPaused={isPaused}
+              suspended={suspended}
+              onRegisterCapture={onRegisterCapture}
+              onStageFrame={onStageFrame}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
 
       {source.kind === 'local' && (
@@ -427,7 +361,6 @@ export function VideoStage({
       {source.kind === 'youtube' && (
         <div className="youtube-stage">
           <div ref={ytMountRef} className="youtube-iframe-mount" />
-          <div className="video-vignette" />
           {ytError && (
             <div className="yt-fallback-banner">
               <p>{ytError}</p>

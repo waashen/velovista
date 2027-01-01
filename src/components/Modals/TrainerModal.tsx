@@ -1,4 +1,4 @@
-import { Bluetooth, CheckCircle2, HeartPulse, Laptop, Unplug, X, Zap } from 'lucide-react';
+import { AlertTriangle, Bluetooth, CheckCircle2, HeartPulse, Laptop, Unplug, X, Zap } from 'lucide-react';
 import type { TrainerTelemetry } from '../../types/ride';
 import { TrainerBluetoothManager } from '../../services/trainerBluetooth';
 
@@ -17,6 +17,7 @@ interface TrainerModalProps {
   onChangeSimCadence: (rpm: number) => void;
   onTriggerSprintBoost: () => void;
   sprintBoostActive: boolean;
+  onOpenReportIssue?: () => void;
 }
 
 export function TrainerModal({
@@ -34,6 +35,7 @@ export function TrainerModal({
   onChangeSimCadence,
   onTriggerSprintBoost,
   sprintBoostActive,
+  onOpenReportIssue,
 }: TrainerModalProps) {
   if (!open) return null;
   const btSupported = TrainerBluetoothManager.isSupported();
@@ -55,12 +57,35 @@ export function TrainerModal({
 
         {!btSupported && (
           <div className="alert-box warn">
-            Web Bluetooth isn&apos;t available in this browser. Use desktop <strong>Chrome</strong> or{' '}
-            <strong>Edge</strong> for live smart trainer pairing. Desk Simulator works everywhere!
+            Web Bluetooth isn&apos;t available in this browser. Use desktop <strong>Chrome</strong>,{' '}
+            <strong>Edge</strong>, or <strong>Brave</strong> for live smart trainer pairing. Desk
+            Simulator works everywhere!
           </div>
         )}
 
-        {telemetry.lastError && <div className="alert-box error">{telemetry.lastError}</div>}
+        {telemetry.lastError && (
+          <div
+            className="alert-box error"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              flexWrap: 'wrap',
+            }}
+          >
+            <span>{telemetry.lastError}</span>
+            {onOpenReportIssue && (
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={onOpenReportIssue}
+              >
+                <AlertTriangle size={13} /> Report Issue
+              </button>
+            )}
+          </div>
+        )}
 
         <div className="modal-section">
           <div className="device-row">

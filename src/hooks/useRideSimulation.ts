@@ -80,7 +80,7 @@ export function useRideSimulation({
   const [ghostWatts, setGhostWatts] = useState<number>(175);
 
   const [hud, setHud] = useState<RideHudSnapshot>(() =>
-    sessionRef.current!.buildHudSnapshot(activeRoute, 0),
+    sessionRef.current!.buildHudSnapshot(activeRoute),
   );
 
   const lastCheckpointAtRef = useRef<number>(0);
@@ -323,7 +323,7 @@ export function useRideSimulation({
     const session = sessionRef.current!;
     session.resetForRouteChange(route);
     physRef.current = session.phys;
-    setHud(session.buildHudSnapshot(route, 0));
+    setHud(session.buildHudSnapshot(route));
   }, []);
 
   const finishRide = useCallback((): RideSummary => {
@@ -344,7 +344,7 @@ export function useRideSimulation({
     session.reset(route, false);
     physRef.current = session.phys;
     liveInputsRef.current.onWorkoutElapsedChange(0);
-    setHud(session.buildHudSnapshot(route, 0));
+    setHud(session.buildHudSnapshot(route));
     setRideStarted(false);
     setIsPaused(true);
     setAutoPaused(false);
@@ -360,7 +360,7 @@ export function useRideSimulation({
     session.reset(route, true);
     physRef.current = session.phys;
     liveInputsRef.current.onWorkoutElapsedChange(0);
-    setHud(session.buildHudSnapshot(route, 0));
+    setHud(session.buildHudSnapshot(route));
     setRideStarted(true);
     setIsPaused(false);
     setAutoPaused(false);
@@ -376,7 +376,7 @@ export function useRideSimulation({
     const route = liveInputsRef.current.activeRoute;
     session.restoreCheckpoint(recoverableDraft, route);
     physRef.current = session.phys;
-    setHud(session.buildHudSnapshot(route, 0));
+    setHud(session.buildHudSnapshot(route));
     setRideStarted(true);
     setIsPaused(true);
     setRecoverableDraft(null);

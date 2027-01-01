@@ -9,7 +9,7 @@ export const RIDER_STYLE_CATALOG: RiderStyleProfile[] = [
   {
     id: 'power-climber',
     name: 'Power All-Rounder',
-    avatarUrl: './images/styles/power-climber.svg',
+    avatarUrl: '/images/styles/power-climber.svg',
     tagline: 'Short 165 mm cranks, open hip angle & punchy high-RPM seated attacks.',
     badge: '165 mm · Balanced',
     summaryTraits: {
@@ -61,7 +61,7 @@ export const RIDER_STYLE_CATALOG: RiderStyleProfile[] = [
   {
     id: 'aero-bullet',
     name: 'Aero Bullet',
-    avatarUrl: './images/styles/aero-bullet.svg',
+    avatarUrl: '/images/styles/aero-bullet.svg',
     tagline: 'Ultra-flat back, turtled narrow shoulders & horizontal aero-hood forearms.',
     badge: '165 mm · Aero',
     summaryTraits: {

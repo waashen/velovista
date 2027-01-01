@@ -4,17 +4,20 @@ import path from 'node:path';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+import { shouldPrecacheForLanding } from './scripts/sw-precache-filter.mjs';
 
-function collectRelativeFiles(rootDir: string, subDir: string): string[] {
+export { shouldPrecacheForLanding };
+
+function collectRootAbsoluteFiles(rootDir: string, subDir: string): string[] {
   const full = path.join(rootDir, subDir);
   if (!fs.existsSync(full)) return [];
   const results: string[] = [];
   for (const entry of fs.readdirSync(full, { withFileTypes: true })) {
     const rel = path.posix.join(subDir, entry.name);
     if (entry.isDirectory()) {
-      results.push(...collectRelativeFiles(rootDir, rel));
+      results.push(...collectRootAbsoluteFiles(rootDir, rel));
     } else if (entry.isFile() && !entry.name.endsWith('.map')) {
-      results.push(`./${rel}`);
+      results.push(`/${rel}`);
     }
   }
   return results;
@@ -29,13 +32,21 @@ function velotorqSwPrecache(): Plugin {
       const swPath = path.join(outDir, 'sw.js');
       if (!fs.existsSync(swPath)) return;
 
-      const urls = new Set<string>(['./', './index.html']);
-      if (fs.existsSync(path.join(outDir, 'manifest.webmanifest'))) {
-        urls.add('./manifest.webmanifest');
+      const urls = new Set<string>(['/', '/index.html']);
+      for (const topFile of ['manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png']) {
+        if (fs.existsSync(path.join(outDir, topFile))) {
+          urls.add(`/${topFile}`);
+        }
       }
-      for (const file of collectRelativeFiles(outDir, 'assets')) urls.add(file);
-      for (const file of collectRelativeFiles(outDir, 'icons')) urls.add(file);
-      for (const file of collectRelativeFiles(outDir, 'images')) urls.add(file);
+      for (const file of collectRootAbsoluteFiles(outDir, 'assets')) {
+        if (shouldPrecacheForLanding(file)) urls.add(file);
+      }
+      for (const file of collectRootAbsoluteFiles(outDir, 'icons')) {
+        if (shouldPrecacheForLanding(file)) urls.add(file);
+      }
+      for (const file of collectRootAbsoluteFiles(outDir, 'images')) {
+        if (shouldPrecacheForLanding(file)) urls.add(file);
+      }
 
       const sortedUrls = [...urls].sort();
       const hash = createHash('sha256')
@@ -58,7 +69,7 @@ function velotorqSwPrecache(): Plugin {
 }
 
 export default defineConfig({
-  base: './',
+  base: '/',
   plugins: [react(), velotorqSwPrecache()],
   server: {
     port: 5173,

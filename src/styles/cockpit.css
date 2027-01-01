@@ -232,6 +232,12 @@
   pointer-events: auto;
 }
 
+/* Keep YouTube player controls, scrub bar & branding unobstructed across full width */
+.app-shell.youtube-mode .hud-left-rail,
+.app-shell.youtube-mode .bike-computer {
+  bottom: 60px;
+}
+
 /* Right Edge Bike Computer (Section B: swipeable DATA / MAP / PACER) */
 .bike-computer {
   position: absolute;

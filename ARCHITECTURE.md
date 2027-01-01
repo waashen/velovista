@@ -6,15 +6,20 @@ VeloTorq is a browser-first indoor smart-trainer cycling app built with **React 
 
 ```mermaid
 flowchart TD
-    App["src/App.tsx (Composition Shell)"]
-    Cockpit["src/components/Cockpit/* & Modals/*"]
-    Hooks["src/hooks/* (State, Loops & Hardware Lifecycle)"]
+    Router["src/RootRouter.tsx (/, /app, /privacy, /terms)"]
+    Pages["src/pages/* (LandingPage, LegalPages)"]
+    App["src/App.tsx (Lazy-Loaded /app Cockpit Shell)"]
+    Cockpit["src/components/Cockpit/* & Modals/* & ErrorBoundary"]
+    Hooks["src/hooks/* (State, Loops, PWA & Hardware Lifecycle)"]
     Core["src/core/* (Devices, Dynamics, Session, IndexedDB)"]
-    Services["src/services/* (FTMS, Physics, Routes, Workouts, Exporters)"]
+    Services["src/services/* (FTMS, Physics, Routes, Workouts, Exporters, Ops, Sentry)"]
     Engine3D["src/engine3d/* (Pure Three.js World & Cyclist Engine)"]
-    Worker["workers/strava-oauth/ + wrangler.jsonc (Cloudflare Worker API)"]
+    Worker["workers/strava-oauth/ + migrations/ + wrangler.jsonc (Cloudflare Worker + D1)"]
     Utils["src/utils/* & src/types/* & src/data/*"]
 
+    Router --> Pages
+    Router --> App
+    Pages --> Services
     App --> Cockpit
     App --> Hooks
     Cockpit --> Services
@@ -32,21 +37,23 @@ flowchart TD
 
 | Path | Responsibility |
 | --- | --- |
-| `src/App.tsx` | Declarative root shell composing hooks, stage, cockpit pods, overlays, and lazy-loaded modals. |
+| `src/RootRouter.tsx` & `src/pages/` | Dependency-free single-origin router serving lightweight `LandingPage` (`/`), `LegalPages` (`/privacy`, `/terms`), and lazy-loaded `App` (`/app`) with Strava OAuth callback forwarding. |
+| `src/App.tsx` | Declarative `/app` cockpit shell composing hooks, stage, cockpit pods, overlays, non-BLE banner, and lazy-loaded modals. |
 | `src/core/` | Pure TypeScript domain core: `devices/` (`DeviceSource` interfaces), `dynamics/` (`ikMath`, `riderPose`, `bikeFitSizing` — zero Three.js), `session/` (`RideSession` state machine + `tickClock` Web Worker), and `storage/` (`rideDb.ts` IndexedDB persistence & crash checkpoints). |
-| `src/hooks/` | Isolated state & effect slices: persistence (`usePersistedRideData`), Strava OAuth & upload (`useStravaSync`), toasts (`useToast`), media/object-URL & model selection (`useRouteMedia`), resistance/ERG workouts (`useResistanceWorkout`), Web Bluetooth lifecycle (`useTrainerBluetooth`), viewport/audio/camera/Wake Lock (`useViewportControls`), screenshots & MP4 clips (`useRideScreenshots`, `useRideVideoRecorder`), keyboard bindings (`useCockpitShortcuts`), and the 10 Hz physics loop (`useRideSimulation`). |
+| `src/hooks/` | Isolated state & effect slices: persistence (`usePersistedRideData`), Strava OAuth & upload (`useStravaSync`), toasts (`useToast`), media/object-URL & model selection (`useRouteMedia`), resistance/ERG workouts (`useResistanceWorkout`), Web Bluetooth lifecycle (`useTrainerBluetooth`), viewport/audio/camera/Wake Lock (`useViewportControls`), screenshots & MP4 clips (`useRideScreenshots`, `useRideVideoRecorder`), PWA install prompt (`usePwaInstall`), keyboard bindings (`useCockpitShortcuts`), and the 10 Hz physics loop (`useRideSimulation`). |
 | `src/components/Cockpit/` | `TopHeaderBar`, `WelcomeHeroOverlay`, `SimInlineStrip`, `BottomCockpit`, `BikeComputerCard`. |
-| `src/components/Modals/` | Accessible `ModalShell` + `TrainerModal`, `RouteVideoModal`, `WorkoutModal`, `ShortcutsModal`, and lazy-loaded `GarageModal` & `SettingsSummaryModal`. |
-| `src/components/` | `VideoStage` (lazy-loads `ThreeRoadStage`), `RouteMapOverlay`, `ElevationStrip`, `ResistanceDeck`, `GamificationHUD`. |
+| `src/components/Modals/` | Accessible `ModalShell` + `TrainerModal`, `RouteVideoModal`, `WorkoutModal`, `ShortcutsModal`, and lazy-loaded `GarageModal`, `SettingsSummaryModal`, & `ReportTrainerIssueModal`. |
+| `src/components/Strava/` | Official-style `ConnectWithStravaButton` SVG and `PoweredByStravaBadge` components. |
+| `src/components/` | `VideoStage` (lazy-loads `ThreeRoadStage` inside `ErrorBoundary`, free clickable `1.0×` YouTube embed), `ErrorBoundary`, `RouteMapOverlay`, `ElevationStrip`, `ResistanceDeck`, `GamificationHUD`. |
 | `src/engine3d/` | Pure Three.js engine with zero React dependencies: `core/` (`disposeObject3D`, `webGlUtils`), `cyclist/` (procedural + rigged `.glb` `glbCharacterLoader` / `humanoidBoneDriver`, pluggable `frames/` & `wheels/`), `kinematics/` (`ikSolver`), `shaders/` (`holoReplayMaterial`), `textures/` (`pbrMicroTextures`, `tireTextures`, `lensEnvTexture`), and `world/` (`terrainEngine`, `worldMeshes`, `ezTreeFactory`, `regionalFlora`, `themes`, `cameraController`). |
 | `src/data/` | Data-driven catalogs & baked real-world tracks: `garageCatalog.ts`, `riderStyles.ts`, `presets.ts`, `realRoadData.ts`, `realTerrainData.ts` (baked DEM terrain + water bodies), and `proPostures/`. |
-| `src/services/` | Pure TypeScript domain modules: longitudinal physics (`physicsEngine.ts`), BLE codecs (`ftmsProtocol.ts`), GATT transport (`trainerBluetooth.ts`), virtual drivetrain (`virtualDrivetrain.ts`), Coggan zones (`powerZones.ts`), video sync (`videoSync.ts`), route distance/GPX parsing (`routeEngine.ts`), 2D GPS projection (`routeProjection.ts`), workout stepping (`workoutEngine.ts`), screenshots & WebCodecs MP4 capture (`rideScreenshots.ts`, `rideVideoRecorder.ts`). |
+| `src/services/` | Pure TypeScript domain modules: longitudinal physics (`physicsEngine.ts`), BLE codecs (`ftmsProtocol.ts`), GATT transport (`trainerBluetooth.ts`), virtual drivetrain (`virtualDrivetrain.ts`), Coggan zones (`powerZones.ts`), YouTube URL parsing (`videoSync.ts`), route distance/GPX parsing (`routeEngine.ts`), 2D GPS projection (`routeProjection.ts`), workout stepping (`workoutEngine.ts`), screenshots & WebCodecs MP4 capture (`rideScreenshots.ts`, `rideVideoRecorder.ts`), PWA install capture (`pwaInstallStore.ts`), waitlist/funnel/trainer-report client (`opsClient.ts`), and zero-dependency Sentry envelope tracker (`sentryClient.ts`). |
 | `src/services/exporters/` | Registry-driven activity exporters (`ACTIVITY_EXPORTERS`) sharing `sampleNormalizer.ts`: binary `.FIT` (`sport=2`, `sub_sport=58` VirtualRide), Garmin `.TCX` XML, and direct Strava client (`stravaClient.ts`). |
-| `src/styles/` | Layered CSS cascade imported by `index.css`: `base` → `primitives` → `stage` → `cockpit` → `overlays` → `modals` → `utilities`. |
+| `src/styles/` | Layered cockpit CSS cascade imported lazily by `src/App.tsx`: `base` → `primitives` → `stage` → `cockpit` → `overlays` → `modals` → `utilities`. |
 | `src/utils/` | Shared pure primitives: `math.ts`, `geo.ts`, `format.ts`, `units.ts` (Metric ↔ Imperial formatting). |
-| `src/__tests__/` | 17 domain Vitest suites covering FTMS/BLE recovery, physics/routes/projection, DEM terrain, exporters & Strava, `RideSession` & IndexedDB/clock recovery, cyclist biomechanics/bike-fit/GLB rigging, video/screenshot capture, and deploy guardrails. |
-| `workers/strava-oauth/` & `wrangler.jsonc` | Production Cloudflare Worker serving static `dist/` SPA assets plus `/health` and `/strava/*` OAuth token exchange/refresh/deauthorize endpoints on `https://velotorq.com/`. |
-| `scripts/` | Build, data, dev & deploy utilities: `bake-real-terrain.mjs`, `compress-glb.mjs`, `stop-dev.mjs` (clears lingering local dev servers on `5173`/`4173`/`8787`), and `check-git-clean-pushed.mjs` (enforces clean & pushed Git state before `npm run deploy:cf`). |
+| `src/__tests__/` | 18 domain Vitest suites (182 tests) covering FTMS/BLE recovery, physics/routes/projection, DEM terrain, exporters & Strava, `RideSession` & IndexedDB/clock recovery, cyclist biomechanics/bike-fit/GLB rigging, video/screenshot capture, Stage 1A routing/SW/D1/ops/Sentry, and deploy guardrails. |
+| `workers/strava-oauth/`, `migrations/` & `wrangler.jsonc` | Single root Cloudflare Worker config (`"app"`) bound to D1 `velotorq-billing`, serving static `dist/` SPA assets, `www`→apex 301 redirect, `/health`, `/strava/*`, `/billing/waitlist`, `/ops/event`, and `/ops/trainer-report` on `https://velotorq.com/`. |
+| `scripts/` | Build, data, dev & deploy utilities: `bake-real-terrain.mjs`, `compress-glb.mjs`, `sw-precache-filter.mjs`, `stop-dev.mjs` (clears lingering local dev servers on `5173`/`4173`/`8787`), and `check-git-clean-pushed.mjs` (enforces clean & pushed Git state before `npm run deploy:cf`). |
 | `docs/` | Engineering studies (`PRO_BIOMECHANICS_STUDY.md`, `BIOMECHANICS_METHODOLOGY.md`) and child feature specs (`docs/specs/*.md`) linked from `BACKLOG.md`. |
 | `pages-redirect/` | Static redirect page deployed to GitHub Pages pointing legacy visitors to `https://velotorq.com/`. |
 

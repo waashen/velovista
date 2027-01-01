@@ -13,17 +13,12 @@ import type {
   WorkoutDefinition,
 } from '../../types/ride';
 import { resolveLoadoutPhysics } from '../../data/garageCatalog';
-import {
-  computeReferenceSpeedKmh,
-  inferRiderPosture,
-  stepBikePhysics,
-} from '../../services/physicsEngine';
+import { inferRiderPosture, stepBikePhysics } from '../../services/physicsEngine';
 import {
   isClosedRouteLoop,
   resolveRouteDistance,
   sampleRouteAtDistance,
 } from '../../services/routeEngine';
-import { computeTargetPlaybackRate } from '../../services/videoSync';
 import { smoothGradePct } from '../../services/virtualDrivetrain';
 import { computeWorkoutTargetWatts, getWorkoutStepAt } from '../../services/workoutEngine';
 
@@ -38,7 +33,6 @@ export interface RideHudSnapshot {
   gradePct: number;
   smoothedGradePct: number;
   speedKmh: number;
-  playbackRate: number;
   ghostDistanceM: number;
   ghostSpeedKmh: number;
   isDrafting: boolean;
@@ -73,7 +67,6 @@ export interface PhysicsAccumulator {
   activeSegId: string | null;
   activeSegStartSec: number;
   activeSegReversing: boolean;
-  lastPlaybackPaused: boolean;
   accumPower: number;
   accumSpeed: number;
   accumCad: number;
@@ -160,7 +153,6 @@ export function createInitialPhysics(route: RouteDefinition): PhysicsAccumulator
     activeSegId: null,
     activeSegStartSec: 0,
     activeSegReversing: false,
-    lastPlaybackPaused: true,
     accumPower: 0,
     accumSpeed: 0,
     accumCad: 0,
@@ -360,7 +352,7 @@ export class RideSession {
     };
   }
 
-  buildHudSnapshot(route: RouteDefinition, playbackRateOverride?: number): RideHudSnapshot {
+  buildHudSnapshot(route: RouteDefinition): RideHudSnapshot {
     const p = this.phys;
     const here = this.sampleAtCursor(route);
     const resolved = resolveRouteDistance(route, p.routeDistanceM);
@@ -380,7 +372,6 @@ export class RideSession {
       gradePct: here.gradePct,
       smoothedGradePct: p.smoothedGradePct,
       speedKmh: p.speedMps * 3.6,
-      playbackRate: playbackRateOverride ?? (p.lastPlaybackPaused ? 0 : 1),
       ghostDistanceM: p.ghostDistanceM,
       ghostSpeedKmh: p.ghostSpeedMps * 3.6,
       isDrafting: false,
@@ -430,7 +421,7 @@ export class RideSession {
               subtitle: 'Start pedaling to resume',
               toastType: 'info',
             });
-            return { hud: this.buildHudSnapshot(input.route, 0), events };
+            return { hud: this.buildHudSnapshot(input.route), events };
           }
         } else {
           this.zeroPedalSec = 0;
@@ -736,21 +727,6 @@ export class RideSession {
       p.activeSegId = null;
     }
 
-    // Video playbackRate sync with pause hysteresis
-    const refSpeedKmh = computeReferenceSpeedKmh(
-      here.gradePct,
-      input.settings.baseVideoWatts,
-      input.settings.riderWeightKg,
-      loadoutPhys.bikeWeightKg,
-    );
-    const playbackRate = computeTargetPlaybackRate(
-      nextRider.speedKmh,
-      refSpeedKmh,
-      p.lastPlaybackPaused,
-      Boolean(input.settings.unlinkVideoSpeedFromPower),
-    );
-    p.lastPlaybackPaused = playbackRate === 0;
-
     // Unlimited 1Hz sample recording for .FIT / .TCX export
     if (p.elapsedSec - p.lastSampleAtSec >= 1) {
       p.lastSampleAtSec = p.elapsedSec;
@@ -777,7 +753,6 @@ export class RideSession {
       gradePct: here.gradePct,
       smoothedGradePct: p.smoothedGradePct,
       speedKmh: nextRider.speedKmh,
-      playbackRate,
       ghostDistanceM: p.ghostDistanceM,
       ghostSpeedKmh: nextGhost.speedKmh,
       isDrafting,

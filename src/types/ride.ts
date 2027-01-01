@@ -238,8 +238,6 @@ export interface RiderSettings {
   riderWeightKg: number;
   bikeWeightKg: number;
   trainerDifficultyPct: number;
-  baseVideoWatts: number;
-  unlinkVideoSpeedFromPower?: boolean;
   autoPauseEnabled?: boolean;
   unitSystem?: UnitSystem;
   graphicsQuality?: GraphicsQuality;

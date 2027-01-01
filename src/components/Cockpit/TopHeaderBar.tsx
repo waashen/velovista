@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Activity,
+  AlertTriangle,
   Bike,
   Bluetooth,
   Camera,
+  Download,
   Eye,
   EyeOff,
   Film,
@@ -61,6 +63,9 @@ export interface TopHeaderBarProps {
   onToggleCinemaHud: () => void;
   onToggleShortcuts: () => void;
   onOpenSettingsModal: () => void;
+  onOpenReportIssue?: () => void;
+  canInstallApp?: boolean;
+  onInstallApp?: () => void;
 }
 
 export function TopHeaderBar({
@@ -95,6 +100,9 @@ export function TopHeaderBar({
   onToggleCinemaHud,
   onToggleShortcuts,
   onOpenSettingsModal,
+  onOpenReportIssue,
+  canInstallApp = false,
+  onInstallApp,
 }: TopHeaderBarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -170,6 +178,18 @@ export function TopHeaderBar({
               <Activity size={15} />
               <span>{activeWorkout ? activeWorkout.name : 'Workouts'}</span>
             </button>
+
+            {canInstallApp && onInstallApp && (
+              <button
+                type="button"
+                className="pill-btn"
+                onClick={onInstallApp}
+                title="Install VeloTorq as a desktop app"
+              >
+                <Download size={15} />
+                <span>Install App</span>
+              </button>
+            )}
           </>
         )}
 
@@ -428,6 +448,34 @@ export function TopHeaderBar({
                   <span>Keyboard Shortcuts</span>
                 </span>
               </button>
+
+              {onOpenReportIssue && (
+                <button
+                  type="button"
+                  className="top-menu-item"
+                  role="menuitem"
+                  onClick={closeAndRun(onOpenReportIssue)}
+                >
+                  <span className="top-menu-item-label">
+                    <AlertTriangle size={15} />
+                    <span>Report Trainer Issue</span>
+                  </span>
+                </button>
+              )}
+
+              {canInstallApp && onInstallApp && (
+                <button
+                  type="button"
+                  className="top-menu-item"
+                  role="menuitem"
+                  onClick={closeAndRun(onInstallApp)}
+                >
+                  <span className="top-menu-item-label">
+                    <Download size={15} />
+                    <span>Install App</span>
+                  </span>
+                </button>
+              )}
             </div>
           )}
         </div>

@@ -3,10 +3,13 @@ import type { RideSummary, RiderSettings, RouteDefinition } from '../types/ride'
 import {
   buildStravaAuthorizeUrl,
   checkStravaProxyHealth,
+  clearStravaSession,
   createOAuthState,
   deauthorizeStrava,
   exchangeStravaCode,
   formatStravaAthleteName,
+  hasStravaWriteScope,
+  isStravaAuthRevokedError,
   isStravaConfigured,
   loadStravaSession,
   openManualStravaUpload,
@@ -138,6 +141,15 @@ export function useStravaSync({
       return;
     }
 
+    if (!hasStravaWriteScope(cb.scope)) {
+      const msg =
+        'Strava "Upload your activities" (activity:write) permission is required. Please reconnect and keep activity upload checked.';
+      setAuthError(msg);
+      onNotify('Strava Permission Missing', 'Keep "Upload your activities" checked on Strava', 'info');
+      onOAuthConnected?.();
+      return;
+    }
+
     setConnecting(true);
     setAuthError(null);
     void (async () => {
@@ -205,7 +217,10 @@ export function useStravaSync({
     } catch {
       // ignore storage errors
     }
-    const redirectUri = `${window.location.origin}${window.location.pathname}`;
+    const normalizedPath = window.location.pathname.startsWith('/app')
+      ? '/app'
+      : window.location.pathname;
+    const redirectUri = `${window.location.origin}${normalizedPath}`;
     const state = createOAuthState();
     const authorizeUrl = buildStravaAuthorizeUrl(config, redirectUri, state);
     setConnecting(true);
@@ -243,7 +258,7 @@ export function useStravaSync({
   }, [config.proxyUrl, onNotify]);
 
   const uploadRide = useCallback(
-    async (summary: RideSummary) => {
+    async (summary: RideSummary, overrides?: { title?: string; description?: string }) => {
       if (!session) {
         openManualStravaUpload(summary, routes);
         onNotify(
@@ -267,6 +282,8 @@ export function useStravaSync({
           summary,
           route,
           unitSystem: settings.unitSystem ?? 'metric',
+          title: overrides?.title,
+          description: overrides?.description,
           onProgress: (progress) => {
             setUploadStateByRideId((prev) => ({
               ...prev,
@@ -287,6 +304,11 @@ export function useStravaSync({
         );
         return result;
       } catch (err) {
+        if (isStravaAuthRevokedError(err)) {
+          clearStravaSession();
+          setSession(null);
+          setAuthError(err.message);
+        }
         const errorText = err instanceof Error ? err.message : 'Strava upload failed.';
         setUploadStateByRideId((prev) => ({
           ...prev,
@@ -300,7 +322,7 @@ export function useStravaSync({
         return null;
       }
     },
-    [config, session, routes, onRideSynced, onNotify],
+    [config, session, routes, settings.unitSystem, onRideSynced, onNotify],
   );
 
   const manualUpload = useCallback(

@@ -29,8 +29,6 @@ export const DEFAULT_SETTINGS: RiderSettings = {
   riderWeightKg: 75,
   bikeWeightKg: 9,
   trainerDifficultyPct: 50,
-  baseVideoWatts: 190,
-  unlinkVideoSpeedFromPower: false,
   autoPauseEnabled: false,
   unitSystem: 'metric',
   graphicsQuality: 'balanced',

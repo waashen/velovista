@@ -1,11 +1,15 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import './styles/index.css';
 import type { RideSummary, RideVideoClip, RouteDefinition, WorkoutDefinition } from './types/ride';
 import type { ActiveModal, SettingsModalTab } from './types/ui';
 import { resolveLoadoutPhysics } from './data/garageCatalog';
+import { YOUTUBE_POV_PRESETS } from './data/presets';
 import { computeAirDensity } from './services/physicsEngine';
+import { isWebBluetoothSupported, trackFunnelEvent } from './services/opsClient';
 import { formatDistance } from './utils/units';
 import { usePersistedRideData } from './hooks/usePersistedRideData';
 import { useToast } from './hooks/useToast';
+import { usePwaInstall } from './hooks/usePwaInstall';
 import {
   DEFAULT_PRO_CYCLIST_MODEL,
   getDefaultCyclistModel,
@@ -33,11 +37,38 @@ import { WorkoutModal } from './components/Modals/WorkoutModal';
 
 const SettingsSummaryModal = lazy(() => import('./components/Modals/SettingsSummaryModal'));
 const GarageModal = lazy(() => import('./components/Modals/GarageModal'));
+const ReportTrainerIssueModal = lazy(
+  () => import('./components/Modals/ReportTrainerIssueModal'),
+);
 
 export default function App() {
   const { toast, showToast } = useToast();
   const persisted = usePersistedRideData();
   const media = useRouteMedia();
+  const pwa = usePwaInstall();
+
+  const [noBleBannerDismissed, setNoBleBannerDismissed] = useState(() => {
+    try {
+      return sessionStorage.getItem('velotorq.no_ble_banner_dismissed') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const bleSupported = isWebBluetoothSupported();
+  const showNoBleBanner = !bleSupported && !noBleBannerDismissed;
+
+  useEffect(() => {
+    trackFunnelEvent('cockpit_launch', { bleSupported }, { oncePerSessionKey: 'cockpit' });
+  }, [bleSupported]);
+
+  const handleDismissNoBleBanner = useCallback(() => {
+    setNoBleBannerDismissed(true);
+    try {
+      sessionStorage.setItem('velotorq.no_ble_banner_dismissed', '1');
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
 
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
   const [settingsTab, setSettingsTab] = useState<SettingsModalTab>('settings');
@@ -292,7 +323,7 @@ export default function App() {
   );
 
   const handleStravaConnected = useCallback(() => {
-    setSettingsTab('settings');
+    setSettingsTab('strava');
     setActiveModal('settings');
   }, []);
 
@@ -396,21 +427,6 @@ export default function App() {
     },
   });
 
-  const isVideoMode = media.videoSource.kind !== 'procedural';
-  const unlinkVideoSpeed = Boolean(persisted.settings.unlinkVideoSpeedFromPower);
-  const effectivePlaybackRate = unlinkVideoSpeed
-    ? sim.isPaused
-      ? 0
-      : 1
-    : sim.hud.playbackRate;
-
-  const handleChangeUnlinkVideoSpeed = useCallback(
-    (unlinked: boolean) => {
-      persisted.setSettings((s) => ({ ...s, unlinkVideoSpeedFromPower: unlinked }));
-    },
-    [persisted.setSettings],
-  );
-
   const activeModelUrl = useMemo(() => {
     const raw = media.customModel?.url ?? null;
     if (!raw) return null;
@@ -429,7 +445,11 @@ export default function App() {
   }, [media.customModel, persisted.loadout.gender]);
 
   return (
-    <div className={`app-shell ${viewport.cinemaHud ? 'cinema-mode' : ''}`}>
+    <div
+      className={`app-shell ${viewport.cinemaHud ? 'cinema-mode' : ''} ${
+        media.videoSource.kind === 'youtube' ? 'youtube-mode' : ''
+      }`}
+    >
       <VideoStage
         source={media.videoSource}
         route={media.activeRoute}
@@ -439,7 +459,6 @@ export default function App() {
         powerW={sim.displayedPowerW}
         cadenceRpm={sim.displayedCadence}
         ftpWatts={persisted.settings.ftpWatts}
-        playbackRate={effectivePlaybackRate}
         ghostDistanceM={sim.hud.ghostDistanceM}
         ghostSpeedKmh={sim.hud.ghostSpeedKmh}
         ghostWatts={sim.ghostWatts}
@@ -457,6 +476,16 @@ export default function App() {
         volume={persisted.volume}
         suspended={activeModal === 'garage'}
         onFallbackToProcedural={media.fallbackToProcedural}
+        onFallbackToYouTube={() => {
+          const preset = YOUTUBE_POV_PRESETS[0];
+          if (preset) {
+            media.setVideoSource({
+              kind: 'youtube',
+              videoId: preset.videoId,
+              title: preset.title,
+            });
+          }
+        }}
         onRegisterCapture={rideShots.registerCaptureProvider}
         onStageFrame={rideVideo.onStageFrame}
         isRecordingVideo={rideVideo.isRecording}
@@ -510,7 +539,44 @@ export default function App() {
           setSettingsTab('settings');
           setActiveModal('settings');
         }}
+        onOpenReportIssue={() => setActiveModal('report-issue')}
+        canInstallApp={pwa.canInstall}
+        onInstallApp={() => void pwa.promptInstall()}
       />
+
+      {showNoBleBanner && (
+        <div
+          className="glass-card"
+          role="status"
+          style={{
+            position: 'fixed',
+            top: 76,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 47,
+            padding: '10px 16px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            flexWrap: 'wrap',
+            justifyContent: 'center',
+            maxWidth: 'calc(100vw - 32px)',
+            borderColor: 'rgba(245, 158, 11, 0.45)',
+          }}
+        >
+          <span style={{ fontSize: 13 }}>
+            Desk Simulator works in this browser. To pair a Bluetooth FTMS smart trainer, open{' '}
+            <strong>velotorq.com/app</strong> in desktop <strong>Chrome, Edge, or Brave</strong>.
+          </span>
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            onClick={handleDismissNoBleBanner}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {showOldOriginBanner && (
         <div
@@ -655,10 +721,6 @@ export default function App() {
             ftpWatts={persisted.settings.ftpWatts}
             maxHrBpm={persisted.settings.maxHrBpm ?? 190}
             unitSystem={unitSystem}
-            isVideoMode={isVideoMode}
-            effectivePlaybackRate={effectivePlaybackRate}
-            unlinkVideoSpeedFromPower={unlinkVideoSpeed}
-            onChangeUnlinkVideoSpeed={handleChangeUnlinkVideoSpeed}
             route={media.activeRoute}
             scaleMode={viewport.routeScaleMode}
             onChangeScaleMode={viewport.setRouteScaleMode}
@@ -694,12 +756,6 @@ export default function App() {
             media.setVideoSource({ kind: 'procedural', theme: media.activeRoute.theme });
           }
         }}
-        baseVideoWatts={persisted.settings.baseVideoWatts}
-        onChangeBaseVideoWatts={(w) =>
-          persisted.setSettings((s) => ({ ...s, baseVideoWatts: w }))
-        }
-        unlinkVideoSpeedFromPower={unlinkVideoSpeed}
-        onChangeUnlinkVideoSpeed={handleChangeUnlinkVideoSpeed}
         ghostStyle={viewport.ghostStyle}
         onChangeGhostStyle={viewport.setGhostStyle}
         customModelName={
@@ -781,6 +837,17 @@ export default function App() {
               },
               onToggleMute: () => viewport.setIsMuted((m) => !m),
             }}
+            onOpenReportIssue={() => setActiveModal('report-issue')}
+          />
+        )}
+
+        {activeModal === 'report-issue' && (
+          <ReportTrainerIssueModal
+            open
+            onClose={closeModal}
+            telemetry={bt.telemetry}
+            controlMode={resistance.controlMode}
+            onNotify={showToast}
           />
         )}
 

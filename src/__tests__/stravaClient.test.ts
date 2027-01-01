@@ -15,6 +15,8 @@ import {
   exchangeStravaCode,
   formatStravaAthleteName,
   getStravaActivityEditUrl,
+  hasStravaWriteScope,
+  isStravaAuthRevokedError,
   loadStravaSession,
   normalizeProxyUrl,
   parseStravaCallbackFromSearch,
@@ -331,7 +333,8 @@ describe('Strava client config, OAuth & storage', () => {
     expect(uploadedDesc).toContain('Duration: 01:00');
     expect(uploadedDesc).toContain('Avg Power: 245 W (Max: 310 W)');
     expect(uploadedDesc).toContain('Avg Heart Rate: 156 bpm');
-    expect(uploadedDesc).toContain(VELOTORQ_APP_URL);
+    expect(uploadedDesc).not.toContain(VELOTORQ_APP_URL);
+    expect(uploadedDesc).not.toContain('velovista');
     const file = capturedForm!.get('file') as File;
     expect(file.size).toBeGreaterThan(100);
     const header = new Uint8Array(await file.slice(8, 12).arrayBuffer());
@@ -401,7 +404,8 @@ describe('Strava client config, OAuth & storage', () => {
     expect(metric).toContain('Avg Heart Rate: 156 bpm');
     expect(metric).toContain('Energy: 15 kJ');
     expect(metric).toContain('Segments Completed: 1');
-    expect(metric).toContain(`Ride with VeloTorq: ${VELOTORQ_APP_URL}`);
+    expect(metric).not.toContain(VELOTORQ_APP_URL);
+    expect(metric).not.toContain('velovista');
 
     const imperialNoHr = buildStravaActivityDescription(
       { ...ride, avgHeartRateBpm: null, segmentsCompleted: 0 },
@@ -412,11 +416,68 @@ describe('Strava client config, OAuth & storage', () => {
     expect(imperialNoHr).toContain('mph');
     expect(imperialNoHr).not.toContain('Avg Heart Rate');
     expect(imperialNoHr).not.toContain('Segments Completed');
-    expect(imperialNoHr).toContain(VELOTORQ_APP_URL);
+    expect(imperialNoHr).not.toContain(VELOTORQ_APP_URL);
 
     expect(getStravaActivityEditUrl(555666777)).toBe(
       'https://www.strava.com/activities/555666777/edit',
     );
+  });
+
+  it('validates activity:write scope, forwards editable title/description, and clears tokens on 401', async () => {
+    expect(hasStravaWriteScope('read,activity:write')).toBe(true);
+    expect(hasStravaWriteScope('activity:write')).toBe(true);
+    expect(hasStravaWriteScope('read')).toBe(false);
+    expect(hasStravaWriteScope(null)).toBe(false);
+
+    const ride = makeSampleRide();
+    let capturedForm: FormData | null = null;
+    const customFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === STRAVA_UPLOADS_URL) {
+        capturedForm = init?.body as FormData;
+        return jsonRes({ id: 9100, activity_id: 424242, status: 'ready', error: null }, 201);
+      }
+      return jsonRes({}, 404);
+    });
+    await uploadRideToStrava({
+      config: TEST_CONFIG,
+      session: BASE_SESSION,
+      summary: ride,
+      title: 'My Grimsel Morning',
+      description: 'Legs felt great today.',
+      fetchFn: customFetch,
+      sleepFn: async () => {},
+      nowSec: BASE_SESSION.expiresAt - 3600,
+    });
+    expect(capturedForm!.get('name')).toBe('My Grimsel Morning');
+    expect(capturedForm!.get('description')).toBe('Legs felt great today.');
+
+    saveStravaSession(BASE_SESSION);
+    const revokedFetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === STRAVA_UPLOADS_URL) {
+        return jsonRes({ message: 'Authorization Error' }, 401);
+      }
+      if (url.endsWith('/strava/refresh')) {
+        return jsonRes({ message: 'Refresh token revoked' }, 401);
+      }
+      return jsonRes({}, 404);
+    });
+    let caught: unknown = null;
+    try {
+      await uploadRideToStrava({
+        config: TEST_CONFIG,
+        session: BASE_SESSION,
+        summary: ride,
+        fetchFn: revokedFetch,
+        sleepFn: async () => {},
+        nowSec: BASE_SESSION.expiresAt - 3600,
+      });
+    } catch (err) {
+      caught = err;
+    }
+    expect(isStravaAuthRevokedError(caught)).toBe(true);
+    expect(loadStravaSession()).toBeNull();
   });
 
   it('throws clear errors when Strava upload polling returns an error', async () => {
@@ -488,6 +549,7 @@ describe('Cloudflare Worker Strava OAuth proxy', () => {
       ok: true,
       service: 'velotorq-strava-oauth',
       configured: true,
+      d1_configured: false,
       client_id: '12345',
     });
     expect(JSON.stringify(healthJson)).not.toContain('super-secret-value');
@@ -611,7 +673,7 @@ describe('Cloudflare Worker Strava OAuth proxy', () => {
   });
 
   it('recovers same-origin config via /health and exchanges OAuth code when settings and env are empty', async () => {
-    const origin = 'https://app.velovista.workers.dev';
+    const origin = 'https://velotorq.com';
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url === `${origin}/health`) {

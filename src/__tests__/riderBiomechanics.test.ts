@@ -30,7 +30,7 @@ describe('Cycling biomechanics & RiderStyleProfile archetypes', () => {
       expect(style.crankLengthM).toBeLessThanOrEqual(0.175);
       expect(style.cdaModifier).toBeGreaterThanOrEqual(0.85);
       expect(style.cdaModifier).toBeLessThanOrEqual(1.1);
-      expect(style.avatarUrl).toBe(`./images/styles/${style.id}.svg`);
+      expect(style.avatarUrl).toBe(`/images/styles/${style.id}.svg`);
       expect('referencePros' in style).toBe(false);
       expect('proPhotos' in style).toBe(false);
     }

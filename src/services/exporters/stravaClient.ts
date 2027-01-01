@@ -251,6 +251,28 @@ export function getStravaActivityEditUrl(activityId: number): string {
   return `https://www.strava.com/activities/${activityId}/edit`;
 }
 
+export function hasStravaWriteScope(scope: string | null | undefined): boolean {
+  if (!scope || typeof scope !== 'string') return false;
+  return scope
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .includes('activity:write');
+}
+
+export class StravaAuthRevokedError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number = 401) {
+    super(message);
+    this.name = 'StravaAuthRevokedError';
+    this.status = status;
+  }
+}
+
+export function isStravaAuthRevokedError(err: unknown): err is StravaAuthRevokedError {
+  return err instanceof StravaAuthRevokedError;
+}
+
 export function buildStravaActivityDescription(
   summary: RideSummary,
   unitSystem: UnitSystem = 'metric',
@@ -272,7 +294,6 @@ export function buildStravaActivityDescription(
   if (summary.segmentsCompleted > 0) {
     lines.push(`Segments Completed: ${summary.segmentsCompleted}`);
   }
-  lines.push('', `Ride with VeloTorq: ${VELOTORQ_APP_URL}`);
   return lines.join('\n');
 }
 
@@ -371,6 +392,13 @@ export async function refreshStravaToken(
   });
   const data = await readResponseJson(res);
   if (!res.ok || typeof data?.access_token !== 'string' || typeof data?.refresh_token !== 'string') {
+    if (res.status === 401 || res.status === 400) {
+      clearStravaSession();
+      throw new StravaAuthRevokedError(
+        'Strava authorization expired or was revoked. Please reconnect Strava.',
+        res.status,
+      );
+    }
     const msg =
       (typeof data?.error === 'string' && data.error) ||
       `Strava token refresh failed (HTTP ${res.status}).`;
@@ -443,6 +471,7 @@ function buildUploadFormData(
   summary: RideSummary,
   fitBytes: Uint8Array,
   unitSystem: UnitSystem = 'metric',
+  overrides?: { title?: string; description?: string },
 ): FormData {
   const arrayBuffer =
     fitBytes.byteOffset === 0 && fitBytes.byteLength === fitBytes.buffer.byteLength
@@ -451,11 +480,17 @@ function buildUploadFormData(
   const fileName = `velotorq-${summary.routeId}-${summary.startedAtIso.slice(0, 10)}.fit`;
   const fitBlob = new Blob([arrayBuffer], { type: 'application/octet-stream' });
 
+  const title = overrides?.title?.trim() || `VeloTorq: ${summary.routeName}`;
+  const description =
+    overrides?.description !== undefined
+      ? overrides.description
+      : buildStravaActivityDescription(summary, unitSystem);
+
   const form = new FormData();
   form.append('file', fitBlob, fileName);
   form.append('data_type', 'fit');
-  form.append('name', `VeloTorq: ${summary.routeName}`);
-  form.append('description', buildStravaActivityDescription(summary, unitSystem));
+  form.append('name', title);
+  form.append('description', description);
   form.append('external_id', `velotorq-${summary.id}`);
   return form;
 }
@@ -470,6 +505,8 @@ export async function uploadRideToStrava(params: {
   summary: RideSummary;
   route?: RouteDefinition;
   unitSystem?: UnitSystem;
+  title?: string;
+  description?: string;
   fetchFn?: FetchLike;
   sleepFn?: (ms: number) => Promise<void>;
   pollIntervalMs?: number;
@@ -482,6 +519,7 @@ export async function uploadRideToStrava(params: {
   const sleepFn = params.sleepFn ?? defaultSleep;
   const pollIntervalMs = params.pollIntervalMs ?? 2000;
   const maxPolls = params.maxPolls ?? 20;
+  const overrides = { title: params.title, description: params.description };
 
   params.onProgress?.({ phase: 'exporting', message: 'Generating VirtualRide .FIT file…' });
   const fitBytes = exportRideToFit(params.summary, params.route);
@@ -496,7 +534,7 @@ export async function uploadRideToStrava(params: {
   let uploadRes = await fetchFn(STRAVA_UPLOADS_URL, {
     method: 'POST',
     headers: { Authorization: `Bearer ${activeSession.accessToken}` },
-    body: buildUploadFormData(params.summary, fitBytes, params.unitSystem ?? 'metric'),
+    body: buildUploadFormData(params.summary, fitBytes, params.unitSystem ?? 'metric', overrides),
   });
 
   if (uploadRes.status === 401) {
@@ -510,8 +548,15 @@ export async function uploadRideToStrava(params: {
     uploadRes = await fetchFn(STRAVA_UPLOADS_URL, {
       method: 'POST',
       headers: { Authorization: `Bearer ${activeSession.accessToken}` },
-      body: buildUploadFormData(params.summary, fitBytes, params.unitSystem ?? 'metric'),
+      body: buildUploadFormData(params.summary, fitBytes, params.unitSystem ?? 'metric', overrides),
     });
+    if (uploadRes.status === 401) {
+      clearStravaSession();
+      throw new StravaAuthRevokedError(
+        'Strava session was revoked (HTTP 401). Please reconnect Strava.',
+        401,
+      );
+    }
   }
 
   let payload = await readResponseJson(uploadRes);
@@ -575,6 +620,13 @@ export async function uploadRideToStrava(params: {
       method: 'GET',
       headers: { Authorization: `Bearer ${activeSession.accessToken}` },
     });
+    if (pollRes.status === 401) {
+      clearStravaSession();
+      throw new StravaAuthRevokedError(
+        'Strava session was revoked (HTTP 401). Please reconnect Strava.',
+        401,
+      );
+    }
     const pollPayload = await readResponseJson(pollRes);
     if (!pollRes.ok || !pollPayload) {
       const pollMsg =

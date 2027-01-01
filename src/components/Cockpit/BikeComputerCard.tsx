@@ -58,10 +58,6 @@ export interface BikeComputerCardProps {
   ftpWatts: number;
   maxHrBpm?: number;
   unitSystem?: UnitSystem;
-  isVideoMode: boolean;
-  effectivePlaybackRate: number;
-  unlinkVideoSpeedFromPower: boolean;
-  onChangeUnlinkVideoSpeed: (unlinked: boolean) => void;
   route: RouteDefinition;
   scaleMode: RouteScaleMode;
   onChangeScaleMode: (mode: RouteScaleMode) => void;
@@ -98,10 +94,6 @@ export function BikeComputerCard({
   ftpWatts,
   maxHrBpm = 190,
   unitSystem = 'metric',
-  isVideoMode,
-  effectivePlaybackRate,
-  unlinkVideoSpeedFromPower,
-  onChangeUnlinkVideoSpeed,
   route,
   scaleMode,
   onChangeScaleMode,
@@ -407,7 +399,7 @@ export function BikeComputerCard({
               </div>
             </div>
 
-            <div className={`bc-meta-row mono ${isVideoMode ? 'video-active' : ''}`}>
+            <div className="bc-meta-row mono">
               <div className="meta-pill">
                 <span className="meta-label">TIME</span>
                 <strong>{formatClock(hud.elapsedSec)}</strong>
@@ -416,20 +408,6 @@ export function BikeComputerCard({
                 <span className="meta-label">DIST</span>
                 <strong>{formatDistance(hud.distanceM, unitSystem, 2)}</strong>
               </div>
-              {isVideoMode && (
-                <div className="meta-pill">
-                  <span className="meta-label">VID</span>
-                  <strong>{effectivePlaybackRate.toFixed(2)}x</strong>
-                  <label className="meta-lock-toggle" title="Lock video playback at 1.0x speed">
-                    <input
-                      type="checkbox"
-                      checked={unlinkVideoSpeedFromPower}
-                      onChange={(e) => onChangeUnlinkVideoSpeed(e.target.checked)}
-                    />
-                    <span>1x</span>
-                  </label>
-                </div>
-              )}
             </div>
           </div>
 

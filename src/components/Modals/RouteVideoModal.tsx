@@ -21,10 +21,6 @@ interface RouteVideoModalProps {
   onImportGpxRoute: (route: RouteDefinition) => void;
   videoSource: VideoSourceConfig;
   onSelectVideoSource: (src: VideoSourceConfig) => void;
-  baseVideoWatts: number;
-  onChangeBaseVideoWatts: (w: number) => void;
-  unlinkVideoSpeedFromPower: boolean;
-  onChangeUnlinkVideoSpeed: (unlinked: boolean) => void;
   ghostStyle: GhostVisualStyle;
   onChangeGhostStyle: (style: GhostVisualStyle) => void;
   customModelName: string | null;
@@ -42,10 +38,6 @@ export function RouteVideoModal({
   onImportGpxRoute,
   videoSource,
   onSelectVideoSource,
-  baseVideoWatts,
-  onChangeBaseVideoWatts,
-  unlinkVideoSpeedFromPower,
-  onChangeUnlinkVideoSpeed,
   ghostStyle,
   onChangeGhostStyle,
   customModelName,
@@ -284,32 +276,10 @@ export function RouteVideoModal({
                 Active: {videoSource.title ?? videoSource.videoId}
               </span>
             )}
+            <p className="muted-tip compact-top">
+              YouTube videos play at standard 1.0× speed with official player controls active.
+            </p>
           </div>
-
-          <label className="checkbox-row compact-top">
-            <input
-              type="checkbox"
-              checked={unlinkVideoSpeedFromPower}
-              onChange={(e) => onChangeUnlinkVideoSpeed(e.target.checked)}
-            />
-            <span>Do not link playback speed with power (play video at constant 1.0x speed)</span>
-          </label>
-
-          <label className={`slider-row compact-top ${unlinkVideoSpeedFromPower ? 'disabled' : ''}`}>
-            <div className="slider-labels">
-              <span>Video Base Speed Reference (watts that play video at 1.0x speed)</span>
-              <strong className="mono">{baseVideoWatts} W</strong>
-            </div>
-            <input
-              type="range"
-              min={100}
-              max={320}
-              step={5}
-              disabled={unlinkVideoSpeedFromPower}
-              value={baseVideoWatts}
-              onChange={(e) => onChangeBaseVideoWatts(Number(e.target.value))}
-            />
-          </label>
         </div>
       </div>
     </div>

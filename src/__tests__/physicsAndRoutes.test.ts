@@ -26,7 +26,7 @@ import {
   solveSteadyStateSpeedMps,
   stepBikePhysics,
 } from '../services/physicsEngine';
-import { computeTargetPlaybackRate, extractYouTubeVideoId } from '../services/videoSync';
+import { extractYouTubeVideoId } from '../services/videoSync';
 import {
   buildRouteCurveProfile,
   computeCornerLeanRad,
@@ -42,7 +42,7 @@ import {
 import { computeWorkoutTargetWatts, getWorkoutStepAt } from '../services/workoutEngine';
 import { getGradeStyle, getHeartRateZone, getPowerZone } from '../services/powerZones';
 
-describe('Cycling physics & video speed sync', () => {
+describe('Cycling physics', () => {
   it('produces slower climbing speed than flat speed at the same wattage', () => {
     const flatRef = computeReferenceSpeedKmh(0, 200, 75);
     const climbRef = computeReferenceSpeedKmh(7, 200, 75);
@@ -52,25 +52,12 @@ describe('Cycling physics & video speed sync', () => {
     expect(descentRef).toBeGreaterThan(flatRef);
   });
 
-  it('coasts down to pause when pedaling stops', () => {
+  it('coasts down to zero speed when pedaling stops', () => {
     let state = { speedMps: 6 };
     for (let i = 0; i < 40; i++) {
       state = stepBikePhysics(state, { powerW: 0, cadenceRpm: 0, gradePct: 0 }, 0.1);
     }
     expect(state.speedMps).toBe(0);
-    expect(computeTargetPlaybackRate(0.5, 30, false)).toBe(0);
-  });
-
-  it('clamps playback rate within [0.2, 2.5]', () => {
-    expect(computeTargetPlaybackRate(5, 35, false)).toBe(0.2);
-    expect(computeTargetPlaybackRate(95, 25, false)).toBe(2.5);
-    expect(computeTargetPlaybackRate(30, 30, false)).toBe(1);
-  });
-
-  it('locks playback rate to 1.0x when unlinked from power', () => {
-    expect(computeTargetPlaybackRate(0, 30, false, true)).toBe(1);
-    expect(computeTargetPlaybackRate(5, 35, true, true)).toBe(1);
-    expect(computeTargetPlaybackRate(70, 25, false, true)).toBe(1);
   });
 });
 

@@ -81,8 +81,8 @@ Because VeloTorq is now hosted at the root of `https://velotorq.com/` (no longer
 ---
 
 ## 3. Verification Checklist
-- [ ] `npm run build` produces a lightweight entry chunk (Three.js & `ez-tree` only loaded when navigating to `/app`).
-- [ ] `npm test` passes (including updated `/images/styles/` path test in `riderBiomechanics.test.ts`).
+- [x] `npm run build` produces a lightweight entry chunk (Three.js & `ez-tree` only loaded when navigating to `/app`).
+- [x] `npm test` passes (including updated `/images/styles/` path test in `riderBiomechanics.test.ts` and new `stage1aRoutingAndOps.test.ts`).
 - [ ] Manual check on `localhost:5173`: `/`, `/app`, `/app/`, `/privacy`, `/terms` all render cleanly with zero 404s in Network tab.
 - [ ] Verify existing IndexedDB rides & `localStorage` settings persist identically when visiting `/app`.
 - [ ] Verify Strava OAuth flow starts on `/app` and returns cleanly to `/app`.

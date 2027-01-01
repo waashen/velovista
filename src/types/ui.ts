@@ -20,6 +20,7 @@ export type ActiveModal =
   | 'settings'
   | 'garage'
   | 'shortcuts'
+  | 'report-issue'
   | null;
 
 export interface RideToast {

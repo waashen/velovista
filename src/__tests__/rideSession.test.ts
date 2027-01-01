@@ -28,7 +28,6 @@ function makeInput(overrides: Partial<RideSessionTickInput> = {}): RideSessionTi
       riderWeightKg: 75,
       bikeWeightKg: 9,
       trainerDifficultyPct: 50,
-      baseVideoWatts: 190,
       autoPauseEnabled: false,
     },
     loadout: DEFAULT_LOADOUT,

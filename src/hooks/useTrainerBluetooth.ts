@@ -3,6 +3,7 @@ import type { ControlMode, TrainerTelemetry } from '../types/ride';
 import type { RideToast } from '../types/ui';
 import { TrainerBluetoothManager } from '../services/trainerBluetooth';
 import type { SimulationEnvParams } from '../core/devices/types';
+import { trackFunnelEvent } from '../services/opsClient';
 
 interface UseTrainerBluetoothOptions {
   controlMode: ControlMode;
@@ -83,11 +84,17 @@ export function useTrainerBluetooth({
           supportedPowerRange: st.supportedPowerRange ?? null,
         }));
         if (st.connected) {
+          trackFunnelEvent('trainer_pair_success', {
+            protocol: st.protocol ?? 'unknown',
+            controlReady: st.controlPointReady,
+          });
           onNotifyRef.current(
             'Smart Trainer Paired',
             `${st.deviceName} (${st.protocol}) ready`,
             'info',
           );
+        } else if (st.error) {
+          trackFunnelEvent('trainer_pair_error', { hasError: true });
         }
       },
       onHrStatus: (st) => {
@@ -170,6 +177,7 @@ export function useTrainerBluetooth({
     try {
       await btManagerRef.current?.connectTrainer();
     } catch (err) {
+      trackFunnelEvent('trainer_pair_error', { hasError: true });
       setTelemetry((prev) => ({
         ...prev,
         lastError: err instanceof Error ? err.message : 'Bluetooth pairing cancelled.',

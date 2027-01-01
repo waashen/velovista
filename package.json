@@ -14,6 +14,8 @@
     "compress:glb": "node scripts/compress-glb.mjs",
     "predev:cf": "node scripts/stop-dev.mjs 8787",
     "dev:cf": "wrangler dev",
+    "db:migrate:local": "wrangler d1 migrations apply velotorq-billing --local",
+    "db:migrate:remote": "wrangler d1 migrations apply velotorq-billing --remote",
     "deploy:cf": "node scripts/check-git-clean-pushed.mjs && npm run build && wrangler deploy"
   },
   "dependencies": {

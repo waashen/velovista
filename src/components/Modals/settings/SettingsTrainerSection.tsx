@@ -1,4 +1,4 @@
-import { Bluetooth, CheckCircle2, HeartPulse, Laptop, Unplug, Zap } from 'lucide-react';
+import { AlertTriangle, Bluetooth, CheckCircle2, HeartPulse, Laptop, Unplug, Zap } from 'lucide-react';
 import type { RiderSettings, TrainerTelemetry } from '../../../types/ride';
 import { TrainerBluetoothManager } from '../../../services/trainerBluetooth';
 
@@ -21,12 +21,14 @@ interface SettingsTrainerSectionProps {
   settings: RiderSettings;
   onUpdateSettings: (next: RiderSettings) => void;
   trainer?: SettingsModalTrainerProps;
+  onOpenReportIssue?: () => void;
 }
 
 export function SettingsTrainerSection({
   settings,
   onUpdateSettings,
   trainer,
+  onOpenReportIssue,
 }: SettingsTrainerSectionProps) {
   const btSupported = TrainerBluetoothManager.isSupported();
 
@@ -41,18 +43,47 @@ export function SettingsTrainerSection({
                 Connect via Web Bluetooth (FTMS 0x1826) for automatic ERG &amp; virtual shifting.
               </p>
             </div>
+            {onOpenReportIssue && (
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={onOpenReportIssue}
+              >
+                <AlertTriangle size={13} /> Report Trainer Issue
+              </button>
+            )}
           </div>
 
           {!btSupported && (
             <div className="alert-box warn">
               Web Bluetooth isn&apos;t available in this browser. Use desktop{' '}
-              <strong>Chrome</strong> or <strong>Edge</strong> for live smart trainer pairing. Desk
-              Simulator works everywhere!
+              <strong>Chrome</strong>, <strong>Edge</strong>, or <strong>Brave</strong> for live
+              smart trainer pairing. Desk Simulator works everywhere!
             </div>
           )}
 
           {trainer.telemetry.lastError && (
-            <div className="alert-box error">{trainer.telemetry.lastError}</div>
+            <div
+              className="alert-box error"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+                flexWrap: 'wrap',
+              }}
+            >
+              <span>{trainer.telemetry.lastError}</span>
+              {onOpenReportIssue && (
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={onOpenReportIssue}
+                >
+                  <AlertTriangle size={13} /> Report Issue
+                </button>
+              )}
+            </div>
           )}
 
           <div className="device-row">
@@ -198,7 +229,7 @@ export function SettingsTrainerSection({
           <div>
             <h3 className="settings-card-title">Ride &amp; Slope Feel</h3>
             <p className="settings-card-desc">
-              Tune gradient resistance feel, auto-pause, and video playback scaling.
+              Tune gradient resistance feel and smart-trainer auto-pause behavior.
             </p>
           </div>
         </div>
@@ -219,23 +250,6 @@ export function SettingsTrainerSection({
                 ...settings,
                 trainerDifficultyPct: Number(e.target.value),
               })
-            }
-          />
-        </label>
-
-        <label className="slider-row">
-          <div className="slider-labels">
-            <span>Video Base Speed Reference Watts</span>
-            <strong className="mono">{settings.baseVideoWatts} W</strong>
-          </div>
-          <input
-            type="range"
-            min={100}
-            max={320}
-            step={5}
-            value={settings.baseVideoWatts}
-            onChange={(e) =>
-              onUpdateSettings({ ...settings, baseVideoWatts: Number(e.target.value) })
             }
           />
         </label>

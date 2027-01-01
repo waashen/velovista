@@ -13,10 +13,18 @@
       "enabled": true
     }
   },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "velotorq-billing",
+      "database_id": "5ca252a6-63c3-4a62-8616-67be082a951b",
+      "migrations_dir": "migrations"
+    }
+  ],
   "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/health", "/strava/*"]
+    "run_worker_first": ["/health", "/strava/*", "/billing/*", "/sync/*", "/ops/*"]
   },
   "vars": {
     "ALLOWED_ORIGINS": "https://velotorq.com,https://www.velotorq.com,https://waashen.github.io,http://localhost:5173,http://127.0.0.1:5173"

@@ -244,11 +244,7 @@ export function computeReferenceSpeedKmh(
 // Phase 1 backward-compatible re-exports
 export { sampleRouteAtDistance, parseGpxToRoute } from './routeEngine';
 export { haversineMeters } from '../utils/geo';
-export {
-  computeTargetPlaybackRate,
-  quantizeYouTubeRate,
-  extractYouTubeVideoId,
-} from './videoSync';
+export { extractYouTubeVideoId } from './videoSync';
 export { resolveSampleGps } from './exporters/sampleNormalizer';
 export { getPowerZone } from './powerZones';
 

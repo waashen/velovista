@@ -9,12 +9,12 @@ export interface CustomModelAsset {
 }
 
 export const DEFAULT_MALE_CYCLIST_MODEL: CustomModelAsset = {
-  url: './models/velovista-quad-cyclist.glb',
+  url: '/models/velovista-quad-cyclist.glb',
   fileName: 'velovista-quad-cyclist.glb',
 };
 
 export const DEFAULT_FEMALE_CYCLIST_MODEL: CustomModelAsset = {
-  url: './models/velotorq-female-cyclist.glb',
+  url: '/models/velotorq-female-cyclist.glb',
   fileName: 'velotorq-female-cyclist.glb',
 };
 
@@ -33,7 +33,10 @@ export function getDefaultCyclistModel(gender: RiderGender = 'male'): CustomMode
 
 export function isBuiltInCyclistModelUrl(url: string | null | undefined): boolean {
   return (
-    url === DEFAULT_MALE_CYCLIST_MODEL.url || url === DEFAULT_FEMALE_CYCLIST_MODEL.url
+    url === DEFAULT_MALE_CYCLIST_MODEL.url ||
+    url === DEFAULT_FEMALE_CYCLIST_MODEL.url ||
+    url === './models/velovista-quad-cyclist.glb' ||
+    url === './models/velotorq-female-cyclist.glb'
   );
 }
 

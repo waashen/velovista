@@ -10,7 +10,6 @@ import {
   Flag,
   History,
   Keyboard,
-  Link2,
   Loader2,
   Monitor,
   RotateCcw,
@@ -38,6 +37,7 @@ import type { RideUploadState } from '../../hooks/useStravaSync';
 import {
   ACTIVITY_EXPORTERS,
   STRAVA_API_SETTINGS_URL,
+  buildStravaActivityDescription,
   downloadActivityExport,
   formatStravaAthleteName,
   getStravaActivityEditUrl,
@@ -45,6 +45,10 @@ import {
   type StravaProxyHealth,
   type StravaSession,
 } from '../../services/exporters';
+import {
+  ConnectWithStravaButton,
+  PoweredByStravaBadge,
+} from '../Strava/ConnectWithStravaButton';
 import {
   downloadAllRideScreenshots,
   downloadRideScreenshot,
@@ -80,7 +84,7 @@ export interface SettingsModalStravaProps {
   onConnect: () => void;
   onDisconnect: () => void;
   onTestProxy: () => void;
-  onUploadRide: (ride: RideSummary) => void;
+  onUploadRide: (ride: RideSummary, overrides?: { title?: string; description?: string }) => void;
   onManualUpload: (ride: RideSummary) => void;
 }
 
@@ -103,6 +107,7 @@ interface SettingsSummaryModalProps {
   strava?: SettingsModalStravaProps;
   trainer?: SettingsModalTrainerProps;
   audio?: SettingsModalAudioProps;
+  onOpenReportIssue?: () => void;
 }
 
 const SECTION_META: Record<SettingsModalTab, { title: string; subtitle: string }> = {
@@ -163,12 +168,15 @@ export function SettingsSummaryModal({
   strava,
   trainer,
   audio,
+  onOpenReportIssue,
 }: SettingsSummaryModalProps) {
   const backupInputRef = useRef<HTMLInputElement | null>(null);
   const [backupStatus, setBackupStatus] = useState<string | null>(null);
   const [showAdvancedStrava, setShowAdvancedStrava] = useState(false);
   const [selectedShotIds, setSelectedShotIds] = useState<Set<string>>(() => new Set());
   const [selectedClipIds, setSelectedClipIds] = useState<Set<string>>(() => new Set());
+  const [stravaTitleDraft, setStravaTitleDraft] = useState('');
+  const [stravaDescDraft, setStravaDescDraft] = useState('');
 
   const shotIdsKey = (latestSummary?.screenshots ?? []).map((s) => s.id).join(',');
   const clipIdsKey = videoClips.map((c) => c.id).join(',');
@@ -180,6 +188,18 @@ export function SettingsSummaryModal({
   useEffect(() => {
     setSelectedClipIds(new Set(videoClips.map((c) => c.id)));
   }, [latestSummary?.id, clipIdsKey]);
+
+  useEffect(() => {
+    if (!latestSummary) {
+      setStravaTitleDraft('');
+      setStravaDescDraft('');
+      return;
+    }
+    setStravaTitleDraft(`VeloTorq: ${latestSummary.routeName}`);
+    setStravaDescDraft(
+      buildStravaActivityDescription(latestSummary, settings.unitSystem ?? 'metric'),
+    );
+  }, [latestSummary?.id, settings.unitSystem]);
 
   if (!open) return null;
 
@@ -300,7 +320,12 @@ export function SettingsSummaryModal({
           <button
             className="btn btn-strava"
             disabled={busy}
-            onClick={() => strava.onUploadRide(summary)}
+            onClick={() =>
+              strava.onUploadRide(summary, {
+                title: stravaTitleDraft,
+                description: stravaDescDraft,
+              })
+            }
           >
             {busy ? <Loader2 size={16} className="strava-spin" /> : <Upload size={16} />}
             {busy
@@ -487,6 +512,32 @@ export function SettingsSummaryModal({
                       <strong className="mono text-amber">+{latestSummary.xpEarned}</strong>
                     </div>
                   </div>
+                  {strava?.session &&
+                    !(
+                      latestSummary.stravaActivityId ??
+                      strava.uploadStateByRideId[latestSummary.id]?.activityId
+                    ) && (
+                      <div className="strava-edit-panel compact-top">
+                        <label className="strava-field">
+                          <span>Strava Activity Title (editable)</span>
+                          <input
+                            type="text"
+                            className="text-input"
+                            value={stravaTitleDraft}
+                            onChange={(e) => setStravaTitleDraft(e.target.value)}
+                            placeholder={`VeloTorq: ${latestSummary.routeName}`}
+                          />
+                        </label>
+                        <label className="strava-field">
+                          <span>Strava Description (editable — no promo footer added)</span>
+                          <textarea
+                            className="strava-description-input"
+                            value={stravaDescDraft}
+                            onChange={(e) => setStravaDescDraft(e.target.value)}
+                          />
+                        </label>
+                      </div>
+                    )}
                   <div className="inline-row compact-top" style={{ flexWrap: 'wrap' }}>
                     {renderSummaryStravaAction(latestSummary)}
                     {ACTIVITY_EXPORTERS.map((exp, idx) => (
@@ -808,6 +859,7 @@ export function SettingsSummaryModal({
                 settings={settings}
                 onUpdateSettings={onUpdateSettings}
                 trainer={trainer}
+                onOpenReportIssue={onOpenReportIssue}
               />
             )}
 
@@ -992,20 +1044,16 @@ export function SettingsSummaryModal({
                           </button>
                         </div>
                       ) : (
-                        <div className="inline-row" style={{ flexWrap: 'wrap' }}>
-                          <button
-                            type="button"
-                            className="btn btn-strava"
-                            disabled={!strava.configured || strava.connecting}
+                        <div
+                          className="inline-row"
+                          style={{ flexWrap: 'wrap', alignItems: 'center', gap: 12 }}
+                        >
+                          <ConnectWithStravaButton
+                            disabled={!strava.configured}
+                            connecting={strava.connecting}
                             onClick={strava.onConnect}
-                          >
-                            {strava.connecting ? (
-                              <Loader2 size={15} className="strava-spin" />
-                            ) : (
-                              <Link2 size={15} />
-                            )}
-                            Connect with Strava
-                          </button>
+                          />
+                          <PoweredByStravaBadge />
                         </div>
                       )}
 
@@ -1089,6 +1137,9 @@ export function SettingsSummaryModal({
                             >
                               Strava API Settings <ExternalLink size={12} />
                             </a>
+                            <span className="muted-tip">
+                              Callback domain: <code>velotorq.com</code>
+                            </span>
                           </div>
 
                           {strava.proxyHealth && (
@@ -1177,7 +1228,8 @@ export function SettingsSummaryModal({
                                     target="_blank"
                                     rel="noopener noreferrer"
                                   >
-                                    <CheckCircle2 size={13} /> Strava <ExternalLink size={12} />
+                                    <CheckCircle2 size={13} /> View on Strava{' '}
+                                    <ExternalLink size={12} />
                                   </a>
                                 ) : strava.session ? (
                                   <button
