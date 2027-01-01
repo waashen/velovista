@@ -5,6 +5,7 @@ import {
   Bike,
   Bluetooth,
   Camera,
+  Compass,
   Download,
   Eye,
   EyeOff,
@@ -66,6 +67,9 @@ export interface TopHeaderBarProps {
   onOpenReportIssue?: () => void;
   canInstallApp?: boolean;
   onInstallApp?: () => void;
+  devFlythroughAvailable?: boolean;
+  devFlythroughActive?: boolean;
+  onToggleDevFlythrough?: () => void;
 }
 
 export function TopHeaderBar({
@@ -103,6 +107,9 @@ export function TopHeaderBar({
   onOpenReportIssue,
   canInstallApp = false,
   onInstallApp,
+  devFlythroughAvailable = false,
+  devFlythroughActive = false,
+  onToggleDevFlythrough,
 }: TopHeaderBarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -191,6 +198,18 @@ export function TopHeaderBar({
               </button>
             )}
           </>
+        )}
+
+        {devFlythroughAvailable && onToggleDevFlythrough && (
+          <button
+            type="button"
+            className={`pill-btn ${devFlythroughActive ? 'accent-amber' : ''}`}
+            onClick={onToggleDevFlythrough}
+            title="Localhost-only 3D Route Explorer (no recording/PBs/Strava)"
+          >
+            <Compass size={15} />
+            <span>{devFlythroughActive ? 'Exit Explore' : 'Explore'}</span>
+          </button>
         )}
 
         {videoSource.kind === 'procedural' && (

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { ControlMode } from '../types/ride';
 import { ZONE_PRESETS } from '../services/powerZones';
+import { computeFlythroughNudgeMeters } from '../utils/devRouteFlythrough';
 
 export interface CockpitShortcutHandlers {
   controlMode: ControlMode;
@@ -20,6 +21,7 @@ export interface CockpitShortcutHandlers {
   onToggleShortcuts: () => void;
   onPrevComputerPage?: () => void;
   onNextComputerPage?: () => void;
+  onFlythroughNudge?: (deltaM: number) => void;
   onEscape: () => void;
 }
 
@@ -49,10 +51,18 @@ export function useCockpitShortcuts(handlers: CockpitShortcutHandlers) {
         else h.onAdjustErg(e.shiftKey ? -25 : -5);
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
-        h.onPrevComputerPage?.();
+        if (h.onFlythroughNudge) {
+          h.onFlythroughNudge(-computeFlythroughNudgeMeters(e.shiftKey));
+        } else {
+          h.onPrevComputerPage?.();
+        }
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
-        h.onNextComputerPage?.();
+        if (h.onFlythroughNudge) {
+          h.onFlythroughNudge(computeFlythroughNudgeMeters(e.shiftKey));
+        } else {
+          h.onNextComputerPage?.();
+        }
       } else if (['1', '2', '3', '4', '5'].includes(e.key)) {
         const preset = ZONE_PRESETS[Number(e.key) - 1];
         if (preset) h.onSelectZone(preset.ftpFactor);

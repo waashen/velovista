@@ -7,6 +7,10 @@ import { YOUTUBE_POV_PRESETS } from './data/presets';
 import { computeAirDensity } from './services/physicsEngine';
 import { isWebBluetoothSupported, trackFunnelEvent } from './services/opsClient';
 import { formatDistance } from './utils/units';
+import {
+  isLocalhostDevFlythroughAllowed,
+  type FlythroughSpeedMultiplier,
+} from './utils/devRouteFlythrough';
 import { usePersistedRideData } from './hooks/usePersistedRideData';
 import { useToast } from './hooks/useToast';
 import { usePwaInstall } from './hooks/usePwaInstall';
@@ -40,6 +44,9 @@ const GarageModal = lazy(() => import('./components/Modals/GarageModal'));
 const ReportTrainerIssueModal = lazy(
   () => import('./components/Modals/ReportTrainerIssueModal'),
 );
+const DevFlythroughBar = import.meta.env.DEV
+  ? lazy(() => import('./components/Cockpit/DevFlythroughBar'))
+  : null;
 
 export default function App() {
   const { toast, showToast } = useToast();
@@ -77,6 +84,9 @@ export default function App() {
   const [routeGradePct, setRouteGradePct] = useState(0);
   const [finishPromptOpen, setFinishPromptOpen] = useState(false);
   const [pendingRouteChange, setPendingRouteChange] = useState<RouteDefinition | null>(null);
+  const devFlythroughAvailable = import.meta.env.DEV && isLocalhostDevFlythroughAllowed();
+  const [flythroughActive, setFlythroughActive] = useState(false);
+  const [flythroughSpeed, setFlythroughSpeed] = useState<FlythroughSpeedMultiplier>(5);
   const [originBannerDismissed, setOriginBannerDismissed] = useState(() => {
     try {
       return sessionStorage.getItem('velotorq.origin_banner_dismissed') === '1';
@@ -166,7 +176,33 @@ export default function App() {
     onWorkoutElapsedChange: resistance.setWorkoutElapsedSec,
     onWorkoutComplete: handleWorkoutComplete,
     onNotify: showToast,
+    flythroughActive: devFlythroughAvailable && flythroughActive,
+    flythroughSpeedMultiplier: flythroughSpeed,
   });
+
+  const handleToggleDevFlythrough = useCallback(() => {
+    if (!devFlythroughAvailable) return;
+    if (!flythroughActive) {
+      setFlythroughActive(true);
+      if (media.videoSource.kind !== 'procedural') {
+        media.setVideoSource({ kind: 'procedural', theme: media.activeRoute.theme });
+      }
+      sim.startFlythrough();
+      showToast('Route Explorer Active', 'Dev flythrough: recording, PBs & Strava suppressed', 'info');
+    } else {
+      setFlythroughActive(false);
+      sim.stopFlythrough();
+    }
+  }, [
+    devFlythroughAvailable,
+    flythroughActive,
+    media.videoSource.kind,
+    media.activeRoute.theme,
+    media.setVideoSource,
+    sim.startFlythrough,
+    sim.stopFlythrough,
+    showToast,
+  ]);
 
   const viewport = useViewportControls({
     keepAwake: sim.rideStarted && !sim.isPaused,
@@ -308,9 +344,13 @@ export default function App() {
   );
 
   const handleRequestFinishRide = useCallback(() => {
+    if (flythroughActive) {
+      showToast('Route Explorer Active', 'Exit Explore mode before finishing a ride', 'info');
+      return;
+    }
     sim.setIsPaused(true);
     setFinishPromptOpen(true);
-  }, [sim.setIsPaused]);
+  }, [flythroughActive, showToast, sim.setIsPaused]);
 
   const handleStravaRideSynced = useCallback(
     (rideId: string, activityId: number) => {
@@ -336,6 +376,10 @@ export default function App() {
   });
 
   const handleSaveFinishedRide = useCallback(async () => {
+    if (flythroughActive) {
+      showToast('Route Explorer Active', 'Exit Explore mode before saving a ride', 'info');
+      return;
+    }
     setFinishPromptOpen(false);
     let clipsForSummary = rideVideo.clips;
     if (rideVideo.isRecording) {
@@ -419,6 +463,8 @@ export default function App() {
     },
     onPrevComputerPage: viewport.prevBikeComputerPage,
     onNextComputerPage: viewport.nextBikeComputerPage,
+    onFlythroughNudge:
+      devFlythroughAvailable && flythroughActive ? sim.nudgeRouteDistance : undefined,
     onEscape: () => {
       setActiveModal(null);
       setFinishPromptOpen(false);
@@ -542,6 +588,9 @@ export default function App() {
         onOpenReportIssue={() => setActiveModal('report-issue')}
         canInstallApp={pwa.canInstall}
         onInstallApp={() => void pwa.promptInstall()}
+        devFlythroughAvailable={devFlythroughAvailable}
+        devFlythroughActive={flythroughActive}
+        onToggleDevFlythrough={handleToggleDevFlythrough}
       />
 
       {showNoBleBanner && (
@@ -637,7 +686,7 @@ export default function App() {
         </div>
       )}
 
-      {!sim.rideStarted && (
+      {!sim.rideStarted && !flythroughActive && (
         <WelcomeHeroOverlay
           routeName={media.activeRoute.name}
           simModeActive={bt.telemetry.simModeActive}
@@ -707,6 +756,7 @@ export default function App() {
             onStartOrTogglePause={sim.startOrTogglePause}
             onTriggerUTurn={sim.triggerUTurn}
             onFinishRide={handleRequestFinishRide}
+            hideFinish={flythroughActive}
           />
 
           <BikeComputerCard
@@ -811,8 +861,20 @@ export default function App() {
               onConnect: strava.connect,
               onDisconnect: () => void strava.disconnect(),
               onTestProxy: () => void strava.testProxy(),
-              onUploadRide: (ride) => void strava.uploadRide(ride),
-              onManualUpload: strava.manualUpload,
+              onUploadRide: (ride) => {
+                if (flythroughActive) {
+                  showToast('Route Explorer Active', 'Exit Route Explorer before uploading to Strava', 'info');
+                  return;
+                }
+                void strava.uploadRide(ride);
+              },
+              onManualUpload: (ride) => {
+                if (flythroughActive) {
+                  showToast('Route Explorer Active', 'Exit Route Explorer before exporting to Strava', 'info');
+                  return;
+                }
+                strava.manualUpload(ride);
+              },
             }}
             trainer={{
               telemetry: bt.telemetry,
@@ -870,6 +932,25 @@ export default function App() {
           />
         )}
       </Suspense>
+
+      {import.meta.env.DEV && DevFlythroughBar && devFlythroughAvailable && flythroughActive && (
+        <Suspense fallback={null}>
+          <DevFlythroughBar
+            route={media.activeRoute}
+            routeDistanceM={sim.hud.routeDistanceM}
+            elevationM={sim.hud.elevationM}
+            gradePct={sim.hud.smoothedGradePct}
+            isPaused={sim.isPaused}
+            speedMultiplier={flythroughSpeed}
+            unitSystem={unitSystem}
+            onTogglePause={sim.startOrTogglePause}
+            onChangeSpeed={setFlythroughSpeed}
+            onJumpToDistance={sim.jumpToRouteDistance}
+            onNudgeDistance={sim.nudgeRouteDistance}
+            onClose={handleToggleDevFlythrough}
+          />
+        </Suspense>
+      )}
 
       <ModalShell
         open={finishPromptOpen}

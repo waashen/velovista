@@ -28,6 +28,7 @@ export interface BottomCockpitProps {
   onStartOrTogglePause: () => void;
   onTriggerUTurn: () => void;
   onFinishRide: () => void;
+  hideFinish?: boolean;
 }
 
 /**
@@ -59,6 +60,7 @@ export function BottomCockpit({
   onStartOrTogglePause,
   onTriggerUTurn,
   onFinishRide,
+  hideFinish = false,
 }: BottomCockpitProps) {
   return (
     <aside className="hud-left-rail" aria-label="Ride controls and resistance">
@@ -100,7 +102,7 @@ export function BottomCockpit({
             {isPaused ? <Play size={16} /> : <Pause size={16} />}
             {isPaused ? 'Ride' : 'Pause'}
           </button>
-          <div className={`ctrl-secondary-row ${rideStarted ? 'two-col' : ''}`}>
+          <div className={`ctrl-secondary-row ${rideStarted && !hideFinish ? 'two-col' : ''}`}>
             <button
               type="button"
               className="btn btn-outline ctrl-action-btn"
@@ -110,7 +112,7 @@ export function BottomCockpit({
             >
               <Undo2 size={16} /> U-Turn
             </button>
-            {rideStarted && (
+            {rideStarted && !hideFinish && (
               <button
                 type="button"
                 className="btn btn-outline ctrl-action-btn"

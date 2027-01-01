@@ -3,6 +3,11 @@ import { BUILT_IN_ROUTES, BUILT_IN_WORKOUTS } from '../data/presets';
 import { DEFAULT_LOADOUT } from '../data/garageCatalog';
 import { RideSession, type RideSessionTickInput } from '../core/session/RideSession';
 import { resolveRouteDistance } from '../services/routeEngine';
+import {
+  clampFlythroughDistanceM,
+  computeFlythroughNudgeMeters,
+  isLocalhostDevFlythroughAllowed,
+} from '../utils/devRouteFlythrough';
 import type { RouteDefinition, TrainerTelemetry } from '../types/ride';
 
 const baseTelemetry: TrainerTelemetry = {
@@ -425,5 +430,106 @@ describe('RideSession pure domain orchestrator', () => {
     expect(reverseBests).toBe(0);
     expect(session.phys.segmentsCompleted).toBe(1);
     expect(session.laps.filter((l) => l.trigger === 'segment')).toHaveLength(1);
+  });
+
+  it('gates localhost-only dev flythrough strictly and suppresses all recording and PB writes', () => {
+    const route = BUILT_IN_ROUTES[0];
+    expect(isLocalhostDevFlythroughAllowed(false, 'localhost')).toBe(false);
+    expect(isLocalhostDevFlythroughAllowed(false, '127.0.0.1')).toBe(false);
+    expect(isLocalhostDevFlythroughAllowed(true, 'velotorq.com')).toBe(false);
+    expect(isLocalhostDevFlythroughAllowed(true, '192.168.1.25')).toBe(false);
+    expect(isLocalhostDevFlythroughAllowed(true, 'localhost')).toBe(true);
+    expect(isLocalhostDevFlythroughAllowed(true, '127.0.0.1')).toBe(true);
+    expect(isLocalhostDevFlythroughAllowed(true, '[::1]')).toBe(true);
+
+    expect(clampFlythroughDistanceM(route, -50)).toBe(0);
+    expect(clampFlythroughDistanceM(route, Number.NaN)).toBe(0);
+    expect(clampFlythroughDistanceM(route, route.distanceM + 500)).toBe(route.distanceM);
+    expect(clampFlythroughDistanceM(route, 1234)).toBe(1234);
+    expect(computeFlythroughNudgeMeters(false)).toBe(100);
+    expect(computeFlythroughNudgeMeters(true)).toBe(500);
+
+    // Pick a real built-in Grimsel Pass segment so flying straight through proves PB suppression
+    const seg = route.segments[0];
+    expect(seg).toBeDefined();
+
+    const session = new RideSession(route, 0);
+    session.start(0);
+    const jumpedHud = session.jumpToRouteDistance(route, Math.max(0, seg.startM - 120));
+    expect(jumpedHud.routeDistanceM).toBeCloseTo(Math.max(0, seg.startM - 120), 4);
+    expect(session.phys.samples).toHaveLength(0);
+    expect(session.phys.distanceM).toBe(0);
+    expect(session.phys.elapsedSec).toBe(0);
+
+    const startDist = session.phys.routeDistanceM;
+    let sawSegPreview = false;
+    let emittedBest = 0;
+    let lastFlyHud = jumpedHud;
+
+    // Fly at 15x with 0W / 0 RPM telemetry straight across the entire segment
+    const steps = 25;
+    for (let i = 1; i <= steps; i++) {
+      const { hud, events } = session.tick(
+        0.5,
+        makeInput({
+          route,
+          telemetry: { ...baseTelemetry, powerW: 0, cadenceRpm: 0, heartRateBpm: null },
+          flythroughActive: true,
+          flythroughSpeedMultiplier: 15,
+        }),
+        i * 500,
+      );
+      if (hud) {
+        lastFlyHud = hud;
+        if (hud.activeSegment?.id === seg.id) {
+          sawSegPreview = true;
+          expect(hud.activeSegmentElapsedSec).toBe(0);
+        }
+      }
+      emittedBest += events.filter((e) => e.type === 'segment_best').length;
+    }
+
+    expect(lastFlyHud.routeDistanceM - startDist).toBeGreaterThan(seg.endM - seg.startM + 100);
+    expect(lastFlyHud.speedKmh).toBeGreaterThan(session.phys.speedMps * 3.6 * 10);
+    expect(session.phys.speedMps * 3.6).toBeLessThan(60); // realistic 1x speed kept for safe exit
+    expect(sawSegPreview).toBe(true);
+    expect(emittedBest).toBe(0);
+    expect(session.phys.segmentsCompleted).toBe(0);
+    expect(session.phys.samples).toHaveLength(0);
+    expect(session.phys.distanceM).toBe(0);
+    expect(session.phys.elapsedSec).toBe(0);
+    expect(session.phys.elevGainM).toBe(0);
+    expect(session.phys.kj).toBe(0);
+    expect(session.phys.rideXp).toBe(0);
+    expect(session.laps).toHaveLength(0);
+
+    // Confirm 30x advances significantly farther than 5x over identical dt
+    const s5 = new RideSession(route, 0);
+    const s30 = new RideSession(route, 0);
+    s5.start(0);
+    s30.start(0);
+    s5.phys.speedMps = 8;
+    s30.phys.speedMps = 8;
+    s5.tick(
+      1.0,
+      makeInput({
+        route,
+        telemetry: { ...baseTelemetry, powerW: 0, cadenceRpm: 0 },
+        flythroughActive: true,
+        flythroughSpeedMultiplier: 5,
+      }),
+      1000,
+    );
+    s30.tick(
+      1.0,
+      makeInput({
+        route,
+        telemetry: { ...baseTelemetry, powerW: 0, cadenceRpm: 0 },
+        flythroughActive: true,
+        flythroughSpeedMultiplier: 30,
+      }),
+      1000,
+    );
+    expect(s30.phys.routeDistanceM).toBeGreaterThan(s5.phys.routeDistanceM * 4);
   });
 });

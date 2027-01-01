@@ -24,6 +24,7 @@ import {
   loadActiveDraft,
   saveActiveDraft,
 } from '../core/storage/rideDb';
+import { resolveRouteDistance } from '../services/routeEngine';
 
 export type { PhysicsAccumulator, RideHudSnapshot };
 
@@ -42,6 +43,8 @@ export interface UseRideSimulationOptions {
   onWorkoutElapsedChange: (elapsedSec: number) => void;
   onWorkoutComplete: () => void;
   onNotify: (title: string, subtitle: string, type?: RideToast['type']) => void;
+  flythroughActive?: boolean;
+  flythroughSpeedMultiplier?: number;
 }
 
 export function useRideSimulation({
@@ -59,6 +62,8 @@ export function useRideSimulation({
   onWorkoutElapsedChange,
   onWorkoutComplete,
   onNotify,
+  flythroughActive = false,
+  flythroughSpeedMultiplier = 1,
 }: UseRideSimulationOptions) {
   const sessionRef = useRef<RideSession | null>(null);
   if (!sessionRef.current) {
@@ -107,6 +112,8 @@ export function useRideSimulation({
     onWorkoutElapsedChange,
     onWorkoutComplete,
     onNotify,
+    flythroughActive,
+    flythroughSpeedMultiplier,
   });
 
   liveInputsRef.current = {
@@ -131,6 +138,8 @@ export function useRideSimulation({
     onWorkoutElapsedChange,
     onWorkoutComplete,
     onNotify,
+    flythroughActive,
+    flythroughSpeedMultiplier,
   };
 
   // Load any crash-recovery draft from IndexedDB on startup
@@ -154,6 +163,9 @@ export function useRideSimulation({
     if (typeof window === 'undefined') return;
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       const s = sessionRef.current;
+      if (liveInputsRef.current.flythroughActive && (!s || s.phys.elapsedSec < 5)) {
+        return;
+      }
       if (s && s.rideStarted && s.state !== 'finished' && s.phys.elapsedSec >= 5) {
         e.preventDefault();
         e.returnValue = '';
@@ -204,6 +216,8 @@ export function useRideSimulation({
           ghostEnabled: inp.ghostEnabled,
           ghostWatts: inp.ghostWatts,
           segmentBests: inp.segmentBests,
+          flythroughActive: inp.flythroughActive,
+          flythroughSpeedMultiplier: inp.flythroughSpeedMultiplier,
         },
         nowMs,
       );
@@ -216,7 +230,9 @@ export function useRideSimulation({
         } else if (ev.type === 'workout_complete') {
           inp.onWorkoutComplete();
         } else if (ev.type === 'segment_best') {
-          inp.onRecordSegmentBest(ev.segmentId, ev.timeSec);
+          if (!inp.flythroughActive) {
+            inp.onRecordSegmentBest(ev.segmentId, ev.timeSec);
+          }
         } else if (ev.type === 'notify') {
           inp.onNotify(ev.title, ev.subtitle, ev.toastType);
         }
@@ -238,6 +254,7 @@ export function useRideSimulation({
 
       // Periodic crash-recovery checkpoint every 10s while actively riding
       if (
+        !inp.flythroughActive &&
         session.state === 'active' &&
         session.phys.elapsedSec >= 5 &&
         nowMs - lastCheckpointAtRef.current >= 10000
@@ -326,6 +343,37 @@ export function useRideSimulation({
     setHud(session.buildHudSnapshot(route));
   }, []);
 
+  const jumpToRouteDistance = useCallback((targetM: number) => {
+    const session = sessionRef.current!;
+    const nextHud = session.jumpToRouteDistance(liveInputsRef.current.activeRoute, targetM);
+    setHud(nextHud);
+  }, []);
+
+  const nudgeRouteDistance = useCallback(
+    (deltaM: number) => {
+      const session = sessionRef.current!;
+      const route = liveInputsRef.current.activeRoute;
+      const effective = resolveRouteDistance(route, session.phys.routeDistanceM).effectiveDistanceM;
+      jumpToRouteDistance(effective + deltaM);
+    },
+    [jumpToRouteDistance],
+  );
+
+  const startFlythrough = useCallback(() => {
+    const session = sessionRef.current!;
+    if (!session.rideStarted || session.state === 'finished') {
+      session.start();
+      physRef.current = session.phys;
+      setRideStarted(true);
+      setIsPaused(false);
+      setAutoPaused(false);
+    } else if (session.isPaused) {
+      session.resume(Date.now());
+      setIsPaused(false);
+      setAutoPaused(false);
+    }
+  }, []);
+
   const finishRide = useCallback((): RideSummary => {
     const session = sessionRef.current!;
     const summary = session.finish(liveInputsRef.current.activeRoute);
@@ -353,6 +401,17 @@ export function useRideSimulation({
     setRecoverableDraft(null);
     void clearActiveDraft();
   }, []);
+
+  const stopFlythrough = useCallback(() => {
+    const session = sessionRef.current!;
+    if (session.phys.elapsedSec < 1) {
+      discardRide();
+    } else {
+      session.pause(Date.now(), false);
+      setIsPaused(true);
+      setAutoPaused(false);
+    }
+  }, [discardRide]);
 
   const resetRide = useCallback(() => {
     const session = sessionRef.current!;
@@ -450,5 +509,9 @@ export function useRideSimulation({
     discardRide,
     resetRide,
     resetForRouteChange,
+    jumpToRouteDistance,
+    nudgeRouteDistance,
+    startFlythrough,
+    stopFlythrough,
   };
 }

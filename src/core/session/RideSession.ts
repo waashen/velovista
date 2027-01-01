@@ -100,6 +100,8 @@ export interface RideSessionTickInput {
   ghostEnabled: boolean;
   ghostWatts: number;
   segmentBests: SegmentBestRecord;
+  flythroughActive?: boolean;
+  flythroughSpeedMultiplier?: number;
 }
 
 export interface RideSessionCheckpoint {
@@ -403,9 +405,10 @@ export class RideSession {
       : input.telemetry.cadenceRpm;
     const livePowerW = Number.isFinite(rawPowerW) ? Math.max(0, rawPowerW) : 0;
     const liveCadenceRpm = Number.isFinite(rawCadenceRpm) ? Math.max(0, rawCadenceRpm) : 0;
+    const flythrough = Boolean(input.flythroughActive);
 
-    // Auto-pause / auto-resume handling (real smart trainer only)
-    if (input.settings.autoPauseEnabled && !input.telemetry.simModeActive) {
+    // Auto-pause / auto-resume handling (real smart trainer only; bypassed in flythrough mode)
+    if (!flythrough && input.settings.autoPauseEnabled && !input.telemetry.simModeActive) {
       const pedaling = livePowerW >= 5 || liveCadenceRpm > 0;
       if (this.state === 'active') {
         if (!pedaling) {
@@ -438,8 +441,9 @@ export class RideSession {
       return { hud: null, events };
     }
 
-    // ERG spiral-of-death cadence relief (real smart trainer only)
+    // ERG spiral-of-death cadence relief (real smart trainer only; bypassed in flythrough mode)
     if (
+      !flythrough &&
       input.controlMode === 'ERG' &&
       !input.telemetry.simModeActive &&
       input.ergTargetWatts > 120
@@ -523,6 +527,75 @@ export class RideSession {
     events: RideSessionEvent[],
   ): RideHudSnapshot {
     const p = this.phys;
+
+    if (input.flythroughActive) {
+      const speedMult = Math.max(1, Math.min(30, input.flythroughSpeedMultiplier ?? 1));
+      const effPowerW = livePowerW >= 5 ? livePowerW : 220;
+      const effCadenceRpm = liveCadenceRpm > 0 ? liveCadenceRpm : 85;
+      const here = this.sampleAtCursor(input.route);
+      p.smoothedGradePct = smoothGradePct(p.smoothedGradePct, here.gradePct, dt);
+
+      const riderResolved = resolveRouteDistance(input.route, p.routeDistanceM);
+      const posture = inferRiderPosture({
+        powerW: effPowerW,
+        cadenceRpm: effCadenceRpm,
+        gradePct: here.gradePct,
+        speedKmh: p.speedMps * 3.6,
+        ftpWatts: input.settings.ftpWatts,
+      });
+
+      const nextRider = stepBikePhysics(
+        { speedMps: p.speedMps },
+        {
+          powerW: effPowerW,
+          cadenceRpm: effCadenceRpm,
+          gradePct: here.gradePct,
+          riderWeightKg: input.settings.riderWeightKg,
+          bikeWeightKg: loadoutPhys.bikeWeightKg,
+          cda: loadoutPhys.baseCda,
+          crr: loadoutPhys.crr,
+          elevationM: here.elevationM,
+          posture,
+          postureCdaOverrides: loadoutPhys.postureCdaOverrides,
+          draftingBonus: false,
+        },
+        dt,
+      );
+      p.speedMps = nextRider.speedMps;
+      const ds = p.speedMps * dt * speedMult;
+      p.routeDistanceM += riderResolved.isClosedLoop && p.closedLoopReversed ? -ds : ds;
+
+      const updatedHere = this.sampleAtCursor(input.route);
+      p.lastEleM = updatedHere.elevationM;
+
+      const newResolved = resolveRouteDistance(input.route, p.routeDistanceM);
+      const newReversing = newResolved.isClosedLoop ? p.closedLoopReversed : newResolved.reversing;
+      const newEffective = newResolved.effectiveDistanceM;
+      const inSeg = !newReversing
+        ? (input.route.segments.find((s) => newEffective >= s.startM && newEffective <= s.endM) ??
+          null)
+        : null;
+
+      return {
+        elapsedSec: p.elapsedSec,
+        distanceM: p.distanceM,
+        routeDistanceM: p.routeDistanceM,
+        uTurnCount: p.uTurnCount,
+        elevationM: updatedHere.elevationM,
+        gradePct: updatedHere.gradePct,
+        smoothedGradePct: p.smoothedGradePct,
+        speedKmh: nextRider.speedMps * speedMult * 3.6,
+        ghostDistanceM: p.ghostDistanceM,
+        ghostSpeedKmh: p.ghostSpeedMps * 3.6,
+        isDrafting: false,
+        flowCharge: p.flowCharge,
+        flowMultiplier: p.flowMultiplier,
+        rideXp: p.rideXp,
+        activeSegment: inSeg,
+        activeSegmentRemainingM: inSeg ? Math.max(0, inSeg.endM - newEffective) : 0,
+        activeSegmentElapsedSec: 0,
+      };
+    }
 
     // Advance workout block if active in ERG mode
     if (input.activeWorkout && input.controlMode === 'ERG') {
@@ -767,6 +840,25 @@ export class RideSession {
       activeSegmentRemainingM: inSeg ? Math.max(0, inSeg.endM - newEffective) : 0,
       activeSegmentElapsedSec: inSeg ? p.elapsedSec - p.activeSegStartSec : 0,
     };
+  }
+
+  jumpToRouteDistance(route: RouteDefinition, targetDistanceM: number): RideHudSnapshot {
+    const p = this.phys;
+    const maxDist = Math.max(0, route.distanceM);
+    const clamped = Number.isFinite(targetDistanceM)
+      ? Math.max(0, Math.min(maxDist, targetDistanceM))
+      : 0;
+    p.routeDistanceM = clamped;
+    p.closedLoopReversed = false;
+    p.activeSegId = null;
+    p.activeSegStartSec = 0;
+    p.activeSegReversing = false;
+    p.ghostDistanceM = Math.min(maxDist, clamped + 12);
+
+    const here = this.sampleAtCursor(route);
+    p.lastEleM = here.elevationM;
+    p.smoothedGradePct = here.gradePct;
+    return this.buildHudSnapshot(route);
   }
 
   finish(route: RouteDefinition, nowMs: number = Date.now()): RideSummary {
