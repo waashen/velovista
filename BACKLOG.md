@@ -12,9 +12,9 @@
    - **Combined Signature Mode:** Optional 75/25 Split or floating PiP pairing YouTube playback alongside the live 3D Biomechanics Avatar + Muscle Heatmap + slim interval bar.
 
 ### Engineering Guardrails *(Enforce in Every Release)*
-- **Lightweight & Fast (<10s / 60 fps):** Keep strict bundle/asset budgets, lazy-load heavy 3D/modal chunks, and maintain smooth 60 fps on older pain-cave laptops and integrated GPUs.
+- **Lightweight Stylized 60 fps (<10s load):** Prioritize crisp, cohesive stylized 3D visuals over GPU-heavy photorealism; keep strict bundle/asset budgets, lazy-load heavy 3D/modal chunks, and hold 60 fps on older pain-cave laptops.
 - **Local-First & Offline-Safe:** Persist rides, checkpoints, and PBs locally in IndexedDB; rides must never break when Wi-Fi drops.
-- **Hardware-Agnostic Physics Core:** Standard Web Bluetooth FTMS/CPS/HRM + native 24-speed virtual shifting (zero proprietary shifting hardware) and fair, realistic physics.
+- **Cycling-Specific Physics Core:** Standard Web Bluetooth FTMS/CPS/HRM + native 24-speed virtual shifting (zero proprietary shifting hardware) and realistic, pure-TS cycling dynamics (honest CdA/drafting, inertia, altitude density, real gearing).
 - **Curated First-Party Content Only:** Keep Garage 100% first-party curated (no user `.glb` upload; clean original names without third-party bike/pro trademarks).
 - **Clean Data Ownership:** Always preserve manual `.FIT`/`.TCX` export and JSON backups.
 
@@ -25,15 +25,18 @@
 
 ---
 
-## Roadmap Overview *(Aligned 1:1 with Master Plan)*
+## Roadmap & Milestones *(Aligned 1:1 with Master Plan — Target Paid Launch: Jan 31, 2027)*
 
-| Stage | Goal | Status |
+**Priority Hierarchy:** **Beta** = Real smart-trainer compatibility · **Free** = Hardware trust + clean `PRO` previews (1-click email-gated 14-day trial) · **Paid** = **(P0)** Security/privacy & US-only Stripe billing → **(P1 Jan 31)** Strava *(w/ `.FIT` + 30-day trial/promo contingency if pending)* + Structured Training & Slim Watch & Train HUD + NP/IF/TSS + curated routes → **(P2 Feb–Mar)** Cycling-specific physics expansion + lightweight world/route/apparel drops & Bio-Scan/cloud sync.
+
+| Window / Stage | Goal & Key Outcomes | Status |
 | --- | --- | --- |
 | **Shipped (`v1.1.0` → `v1.2.0`)** | Core BLE/FTMS trust, physics, IndexedDB, `.FIT`/`.TCX`, Strava upload, `RiderPose`, rigged `.glb` male & female avatars, real-DEM terrain, VeloTorq rebrand & `velotorq.com` live | Done |
-| **Stage 1A — 10-Rider BLE/Strava Alpha *(Now)*** | Single-origin `/`, `/app`, `/privacy`, `/terms`, `www`→apex 301, Strava compliance fixes, Free YouTube player controls, D1+Resend waitlist capture — **unblocks Strava Standard Tier approval early** | Done |
-| **Stage 1B — Grimsel Polish & Club Beta *(Next)*** | Flagship **Grimsel Pass** visual/60 fps polish, 2 Beta Rider Styles, trademark cleanup, verified **\$10 BLE handlebar-remote** guide — recruits **150–250 waitlist signups** | In Progress |
-| **Stage 2 — Public Paid Launch *(US-Only Stripe)*** | Additional curated routes, **Slim Watch & Train ERG HUD + NP/IF/TSS**, `.zwo`/`.mrc` + FTP Test, US-only Stripe (`\$4.99/mo` + `\$49/yr` + `\$79` Founding cap 50) + D1 email-gated 14-day trial & daily expiry/win-back cron | Not Started |
-| **Stage 3 (`v1.1+`) — Post-Launch *(Later)*** | Remaining 3 Rider Styles (2 → 5), Bike-Fit & Live Bio-Scan Muscle Heatmap, YouTube playlists & Split/PiP, interactive MMP charts, 2-device cap & cross-device D1 PB/profile sync | Not Started |
+| **Stage 1A *(Week 1: Jan 1–7)*** | Single-origin `/`, `/app`, `/privacy`, `/terms`, `www`→apex 301, Strava compliance fixes, Free YouTube controls, D1 waitlist, PWA SW, Sentry & Report Trainer Issue — **recruit 10-rider compatibility alpha & submit Strava Standard Tier by Jan 7** | Code Done |
+| **Stage 1B *(Week 2: Jan 8–14)*** | **Real smart-trainer BLE/FTMS compatibility fixes**, Garage trademark/GLB cleanup, HoloReplay-only + 15s clips, model folders, 2 Beta Rider Styles, \$10 BLE remote guide, 60 fps Grimsel pass → **Verified Trainers list & 150–250 waitlist emails** | In Progress |
+| **Stage 2 Build *(Week 3: Jan 15–21)*** | **P0 Security & US-only Stripe billing (`\$4.99/mo` + `\$49/yr` + `\$79` Founding cap 50)** + D1 email-gated 14-day trial/webhooks/daily cron + **ERG fix, FTP Test, workouts, `.zwo`/`.mrc`, NP/IF/TSS, Slim Watch & Train HUD, local video & additional routes** | Not Started |
+| **Stage 2 Launch *(Week 4: Jan 22–31)*** | Workers Paid (\$5/mo), real \$4.99 Live smoke test, 45s demo video → **Jan 26–27** Waitlist Founding Pass drop → **Jan 28–31** Public Winter Launch | Not Started |
+| **Stage 3 (`v1.1+`) *(Feb–Mar)*** | **Cycling-specific physics expansion** (custom cassettes, hairpins, wind), **lightweight Grimsel shader/landmark polish + monthly route & apparel drops**, 3 remaining Rider Styles (2 → 5), Bike-Fit & Live Bio-Scan, YouTube playlists & Split/PiP, 2-device cap & D1 cloud PB/profile sync | Not Started |
 
 ---
 
@@ -52,11 +55,12 @@
 
 ---
 
-## Stage 1B — Grimsel Pass Polish & Wider Club Beta *(While Strava Review Runs)*
+## Stage 1B — Compatibility Hardening & Lean Cleanup *(Week 2: Jan 8–14)*
 
-*Goal: Make flagship **Grimsel Pass (`alpine`)** screenshot-worthy at 60 fps, clean up Garage trademarks & assets, and recruit **150–250 qualified Chrome/BLE waitlist signups** before paid launch.*
+*Goal: Nail **real smart-trainer BLE/FTMS compatibility** across Wahoo, Tacx, Elite, Saris & JetBlack, finish essential trademark/asset/60 fps cleanup so Grimsel Pass looks crisp & lightweight on pain-cave laptops, and grow the waitlist while Strava review runs. (Heavy photorealistic shader rewrites are intentionally deferred to Stage 3 Feb–Mar drops so we hit the **Jan 31** winter launch.)*
 
-### 3D Avatar Assets, Garage Cleanup & Shifting Ergonomics
+### Hardware Compatibility, Garage Cleanup & Shifting Ergonomics
+- [ ] **Real-Trainer Compatibility Hardening *(Beta #1 Priority)*:** Triage and fix any BLE FTMS/CPS/HRM pairing, resistance scaling, cadence, or ERG lockup issues reported from the 10-rider compatibility alpha & `trainer_reports`.
 - [ ] **Curated Garage Cleanup:** Remove user custom `.GLB` upload UI from **both** `src/components/Modals/GarageModal.tsx` and `src/components/Modals/RouteVideoModal.tsx` (keep `glbCharacterLoader` for first-party avatars) and scrub third-party bike/wheel trademarks (`Colnago`/`ENVE`/`Alpecin`) to clean original names + fair Segment PR physics.
 - [ ] **HoloReplay-Only Pacer & 15s Highlight Clips:** Simplify pacer mode to **HoloReplay only** (remove RoboPacer toggle) and shorten `.MP4` highlight clip duration from 30s → **15s** (`src/services/rideVideoRecorder.ts`) for lower RAM & faster exports.
 - [ ] **Organize 3D Model Assets & Simplify Cyclist Filenames:** Restructure `public/models/` (and matching `assets/blender/`) into clean subfolders — `cyclist/`, `bike/`, `wheels/`, `apparel/` — and rename cyclist models to simple brand-neutral names (`velovista-quad-cyclist.glb` → `cyclist/male-cyclist.glb`, `velotorq-female-cyclist.glb` → `cyclist/female-cyclist.glb`), updating references in `src/hooks/useRouteMedia.ts`, `scripts/compress-glb.mjs`, and tests.
@@ -65,24 +69,17 @@
   2. **Aero Bullet** *(Ref: Remco Evenepoel)*
 - [ ] **Verified \$10 Bluetooth Handlebar-Remote Guide:** Validate and document a cheap Bluetooth media/page-turner handlebar remote mapped to VeloTorq's existing virtual-shift keys so cyclists can shift mid-effort without touching a sweaty laptop keyboard (no phone companion app needed).
 
-### Grimsel Pass (`alpine`) Visual Realism & 60 fps Polish
-> **v1 Polish Scope:** Focus all Stage 1 visual realism upgrades strictly on **Grimsel Pass — Swiss Alps (`alpine`)** as the flagship showcase route. Keep **Big Sur (`coastal`)** and **Kyoto (`kyoto`)** intact in the app—do **not** delete or modify them for now.
-
+### Lightweight 60 fps Performance Pass *(Grimsel Pass — Keep Big Sur & Kyoto Intact)*
 - [x] **Pro-Authentic Grimsel Pass Segments & Disable Custom GPX Auto-Segments:** Realigned Grimsel Pass (`alpine-sunrise`) segments to pro cycling criteria (`alp-handegg-sprint` 350 m flat valley sprint, `alp-handegg-kom` Cat 1, `alp-summit-kom` Cat 2 ending near Passhöhe), added ASO `L_km × G%²` climb categorization helpers & badges, enforced forward-only (outbound/uphill) segment activation/PR tracking & 3D arch visibility (leaving Kyoto unchanged), and disabled synthetic auto-generated segments on custom `.GPX` imports.
 - [x] **Localhost-Only Spectator / Route Flythrough Mode *(Dev Tooling)*:** Strictly gated to localhost (`import.meta.env.DEV` / `localhost` / `127.0.0.1`, never exposed in production builds) for rapid 3D route & scenery QA: toggleable fast-travel speed multiplier (`1× / 5× / 15× / 30×`), route distance scrubber / jump-to-meter slider, `←`/`→` distance nudge, and automatic suppression of ride recording, PB writes, and Strava export while active.
-- [ ] **Photographic Sky, Cloud Shadows & Atmospheric Depth:** Upgrade `createSkyDome` (`src/engine3d/world/worldMeshes.ts`) to compressed 2K panoramic WebP skies (or baked/scrolling cloud layer) + matching horizon haze band, cool sky-blue hemisphere shadow fill with warmer sun key / ACES Filmic contrast, exponential fog matched to lower sky horizon, **scrolling valley cloud shadows** multiplying road & terrain sunlight (`0.82–1.0` slow 2D noise in fragment shaders), and **distant mountain horizon rock/snow breakup + cool blue aerial perspective** in `buildMountainHorizon`.
-- [ ] **Water Shading Realism (Anti-Moiré, Fresnel & Wet Shore):** In `buildCurvedLakeWaterRibbon` / `buildCorridorWaterSurfaceMesh` (`src/engine3d/world/terrainEngine.ts`), switch to dual-scale scrolling normal maps with mipmaps + anisotropy to eliminate grazing-angle moiré striping, add cheap analytic Fresnel sky-horizon reflection (`pow(1.0 - dot(N, V), 4.0)` — zero extra render pass), and darken a damp shoreline terrain band (`~1.5 m` above water level).
-- [ ] **Photographic PBR Surface Textures:** Replace pure canvas-noise road/terrain fills with compact tileable CC0 photographic PBR textures (albedo + normal + roughness WebP/KTX2 for weathered alpine tarmac, fractured cliff rock, pine soil) layered with existing `applyTerrainAntiTilingShader`, slope-based rock/grass blending, and a softened/feathered gravel road-to-terrain edge transition.
-- [ ] **Instanced Trees + Baked Far-Hillside Billboards:** Convert near-road `ez-tree` props (`src/engine3d/world/ezTreeFactory.ts`, `ThreeRoadStage.tsx`) to `THREE.InstancedMesh` with **per-instance `instanceColor` foliage tint variation** and pre-bake tree impostor billboards (2 crossed alpha-tested quads, 4 tris) for 70–350 m hillsides (dense forests in ~2 draw calls).
-- [ ] **Low-Poly Hero Landmarks, Roadside Micro-Clutter & Grounding AO:** Add theme-authentic instanced alpine landmarks with baked vertex-color base AO (snow-poles, granite guard stones, stone retaining walls/galleries, km markers/trail signs), instanced roadside scree pebbles/wildflowers, and baked base AO (~30% darkened bottom vertices) on rocks, posts, and grass clumps plus soft ground contact AO under props.
 - [ ] **Incremental Ring-Buffer Slot Updates:** In `src/components/ThreeRoadStage.tsx`, recompute only newly entered slots (`delta = firstSlot - lastSlot`) on `prop`, `grass`, and `accent` advance instead of rebuilding entire pools (~95% less slot-advance CPU spike).
-- [ ] **Shadow Budget & Dynamic DPR:** Decouple world `sun` shadow resolution (512–1024px / optional half-rate update) from crisp `riderShadowSun` and add automatic FPS-aware dynamic DPR scaling (`2.0 → 1.25` when `<50 fps`).
+- [ ] **Shadow Budget & Dynamic DPR:** Decouple world `sun` shadow resolution (512–1024px / optional half-rate update) from crisp `riderShadowSun` and add automatic FPS-aware dynamic DPR scaling (`2.0 → 1.25` when `<50 fps`) so pain-cave laptops hold 60 fps.
 
 ---
 
-## Stage 2 — Public Paid Launch *(US-Only Stripe)*
+## Stage 2 — Winter Paid Launch *(Target: Jan 31, 2027 · US-Only Stripe)*
 
-*Goal: Deliver undeniable Pro value (**more curated routes, Slim Watch & Train ERG HUD, NP/IF/TSS analytics, `.zwo`/`.mrc` + FTP Test**) and launch US-only Stripe + Cloudflare D1 Pro billing (**\$4.99/mo + \$49/yr Annual + \$79 Founding Pass cap 50**) once Strava Standard Tier is **approved**.*
+*Goal: Launch Pro before winter peaks (**Jan 28–31**). Priority order: **(P0 Trust Floor)** Security, privacy & bulletproof US-only Stripe billing (**\$4.99/mo + \$49/yr + \$79 Founding cap 50**) → **(Core Paid Value)** Direct Strava upload (w/ `.FIT` + temporary 30-day trial / promo contingency if review is still pending), **Structured Training & Slim Watch & Train HUD + NP/IF/TSS**, additional curated routes, and clean `PRO` previews inside the Free experience.*
 
 ### Curated Routes & Watch & Train Core *(Swapped In for High Pro Value)*
 - [ ] **Expand Curated Real-GPS Route Library:** Polish additional curated 3D routes (`src/data/realRoadData.ts`, `src/data/presets.ts`) for Pro launch (keeping Free strictly capped at **Grimsel Pass + 3–4 starter workouts**) and establish a clean workflow for regular route drops.
@@ -96,23 +93,36 @@
 - [ ] **FTP Test & Expanded Built-In Catalog:** Ship **Ramp Test & 20-min FTP Test** (with auto-FTP calculation & save prompt) plus expanded 30/45/60/90-min structured workouts.
 - [ ] **Local Video Picker & `.GPX` Elevation Clarity:** Re-wire the local `MP4`/`MOV` video file picker in `src/components/Modals/RouteVideoModal.tsx` and clarify in UI that imported custom `.GPX` files drive elevation/grade physics only.
 
-### US-Only Stripe Billing, Cloudflare D1 Trials & Pro Gating
-- [ ] **Expand Cloudflare D1 (`velotorq-billing`) Schema:** Add `entitlements`, `trials`, `webhook_events`, `recovery_codes`, `active_devices`, `profiles`, and `segment_efforts` tables and bind D1 in `wrangler.jsonc` (`run_worker_first: ["/health", "/strava/*", "/billing/*", "/sync/*"]`).
+### Lightweight Accounts (`user_id`), US-Only Stripe Billing & Pro Gating
+- [ ] **Expand Cloudflare D1 (`velotorq-billing`) Schema:** Add `users` (`id`, `email` UNIQUE lowercase, `google_sub` UNIQUE nullable, `created_at`), `entitlements` (keyed by `user_id`), `trials` (keyed by `user_id`), `webhook_events`, `recovery_codes`, `active_devices`, `profiles`, and `segment_efforts` tables and update `wrangler.jsonc` (`run_worker_first: ["/health", "/strava/*", "/auth/*", "/billing/*", "/sync/*"]`).
+- [ ] **Lightweight Passwordless Auth (`Google OAuth` + `Email 6-Digit Code`):** Keep Free riding **100% guest-first** (no login wall on `/app`). Implement `/auth/google/start` & `/auth/google/callback` (OIDC Auth Code + PKCE, requiring `email_verified: true`) alongside `POST /billing/recover` & `POST /billing/verify-code` (Cloudflare Turnstile + rate-limited 6-digit hashed single-use OTP via Resend) so both methods resolve to the same `user_id` and issue a signed HMAC-SHA256 session token *(skip Facebook/X/Microsoft; keep Strava strictly separate as ride sync)*.
 - [ ] **Hardened Worker Billing API (US-Only Checkout):** Update Worker router & CORS (`GET/POST/PUT/DELETE` + `Authorization` header + raw `request.text()` body for `Stripe-Signature`) and implement:
-  - `POST /billing/checkout` (US-only Stripe Checkout for **\$4.99/mo Monthly**, **\$49/yr Annual**, & **\$79 Founding Pass** with **pre-checkout 50-pass cap check**)
+  - `POST /billing/checkout` (US-only Stripe Checkout tied to `user_id` for **\$4.99/mo Monthly**, **\$49/yr Annual**, & **\$79 Founding Pass** with **pre-checkout 50-pass cap check**)
   - `POST /billing/webhook` (`crypto.subtle.timingSafeEqual` `Stripe-Signature` check, atomic `env.DB.batch` with `webhook_events` `event.id` idempotency, webhook `5xx` alerting; handles `checkout.session.completed` [auto-canceling monthly/annual sub on Founding upgrade + atomic Founding 50-cap with automatic overflow refund], `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated` [Cancel-at-Period-End + 1-click Resume], `customer.subscription.deleted`, `charge.refunded`, `charge.dispute.created`)
-  - `POST /billing/activate` (single-use `?session_id=` with direct Stripe `GET /v1/checkout/sessions/{id}` race-condition fallback, strips query param via `history.replaceState`, returns signed HMAC-SHA256 Pro token with `kid`/`dev`/`ver`)
-  - `POST /billing/trial/start`, `POST /billing/recover` & `POST /billing/verify-code` (Cloudflare Turnstile + rate-limited 6-digit hashed single-use OTP via Resend; email-gates 14-day Pro trials in D1 `trials` table with `trial_ends_at` to prevent local resets)
-  - `POST /billing/portal` (verified against D1; returns short-lived Stripe Billing Portal session for Cancel-at-Period-End / Resume / Update Card)
+  - `POST /billing/activate` (single-use `?session_id=` with direct Stripe `GET /v1/checkout/sessions/{id}` race-condition fallback, strips query param via `history.replaceState`, returns signed HMAC-SHA256 Pro token with `user_id`/`kid`/`dev`/`ver`)
+  - `POST /billing/trial/start` (requires signed-in `user_id` via Google or Email OTP; records `trial_ends_at` in D1 `trials` table to prevent infinite local resets)
+  - `POST /billing/portal` (verified against D1 `user_id`; returns short-lived Stripe Billing Portal session for Cancel-at-Period-End / Resume / Update Card)
 - [ ] **Lean Daily Trial & Win-Back Cron:** Add a single Cloudflare Workers scheduled daily cron reading `trial_ends_at` / `paused_at` in D1 to send Day-11 / Day-14 trial expiry reminders and seasonal pause win-back emails via Resend.
-- [ ] **Client Entitlements & Trial:** Add `src/config/entitlements.ts` and `src/hooks/useEntitlement.ts` (explicit-start email-gated 14-day no-card trial → Free fallback, 7–14d offline token cache, automatic `?session_id=` activation without colliding with `useStravaSync` URL cleanup).
-- [ ] **Upgrade UI & Non-Intrusive Gating:** Build `src/components/Modals/UpgradeModal.tsx` (advertising `[Stage 2]` live features only: Monthly \$4.99, Annual \$49, Founding \$79) and wire clean `PRO` badges & Membership/Pause controls across `RouteVideoModal`, `WorkoutModal`, `GarageModal`, and `SettingsSummaryModal`.
+- [ ] **Client Auth, Entitlements & Trial:** Add `src/config/entitlements.ts` and `src/hooks/useEntitlement.ts` (guest-first Free mode, explicit-start Google/Email 14-day no-card trial → Free fallback, 7–14d offline token cache, automatic `?session_id=` activation without colliding with `useStravaSync` URL cleanup, visible *"Signed in as … · VeloTorq Pro"* status in Settings).
+- [ ] **Upgrade UI & Non-Intrusive Gating:** Build `src/components/Modals/UpgradeModal.tsx` (advertising `[Stage 2]` live features only: Monthly \$4.99, Annual \$49, Founding \$79 + `Continue with Google / Email Code`) and wire clean `PRO` badges & Membership/Pause controls across `RouteVideoModal`, `WorkoutModal`, `GarageModal`, and `SettingsSummaryModal`.
 
 ---
 
-## Stage 3 (`v1.1+`) — Post-Launch Pro Depth *(Later)*
+## Stage 3 (`v1.1+`) — Feb–Mar Retention Drops & Pro Depth *(Post-Launch)*
 
-*Goal: Compound retention and justify future price step-up (\$6.99–\$7.99/mo) with expanded Watch & Train media, 5 Rider Styles + Bio-Scan biomechanics, and cross-device personal PB sync.*
+*Goal: Compound retention and justify future price step-up (\$6.99–\$7.99/mo) with **cycling-specific physics differentiators**, **lightweight world/route/apparel drops**, expanded Watch & Train media, 5 Rider Styles + Bio-Scan biomechanics, and cross-device personal PB sync.*
+
+### Cycling-Specific Physics Differentiation *(Pure TS, Zero GPU Bloat)*
+- [ ] **Customizable Real Outdoor Drivetrains:** Let riders select authentic outdoor gearing (`50/34`, `52/36`, `53/39` chainrings × `11–30`, `11–34` cassettes) in Garage/Settings rather than fixed arcade gear steps.
+- [ ] **Authentic Hairpin Cornering & Inertia Feel:** Add realistic corner-radius speed deceleration on alpine hairpins (e.g., Grimsel Pass switchbacks) and smooth flywheel inertia across sharp gradient transitions.
+- [ ] **Optional Wind & Aero Realism:** Add toggleable headwind/crosswind modeling and refined posture-dependent CdA / honest non-sticky drafting physics.
+
+### Lightweight Stylized World Polish & Monthly Route / Apparel Drops *(Grimsel First)*
+- [ ] **Photographic Sky, Cloud Shadows & Atmospheric Depth:** Upgrade `createSkyDome` (`src/engine3d/world/worldMeshes.ts`) to compressed 2K panoramic WebP skies (or baked/scrolling cloud layer) + matching horizon haze band, cool sky-blue hemisphere shadow fill with warmer sun key / ACES Filmic contrast, exponential fog matched to lower sky horizon, **scrolling valley cloud shadows**, and **distant mountain horizon rock/snow breakup + cool blue aerial perspective** in `buildMountainHorizon`.
+- [ ] **Water Shading Realism (Anti-Moiré, Fresnel & Wet Shore):** In `buildCurvedLakeWaterRibbon` / `buildCorridorWaterSurfaceMesh` (`src/engine3d/world/terrainEngine.ts`), switch to dual-scale scrolling normal maps with mipmaps + anisotropy, add cheap analytic Fresnel sky-horizon reflection, and darken a damp shoreline terrain band (`~1.5 m` above water level).
+- [ ] **Compact PBR Surface Textures:** Upgrade road/terrain fills with compact tileable CC0 PBR textures (albedo + normal + roughness WebP/KTX2 for weathered alpine tarmac, fractured cliff rock, pine soil) layered with `applyTerrainAntiTilingShader`, slope-based blending, and feathered gravel road edges.
+- [ ] **Instanced Trees + Baked Far-Hillside Billboards:** Convert near-road `ez-tree` props (`src/engine3d/world/ezTreeFactory.ts`, `ThreeRoadStage.tsx`) to `THREE.InstancedMesh` with per-instance foliage tint variation and pre-bake tree impostor billboards for 70–350 m hillsides (~2 draw calls).
+- [ ] **Low-Poly Hero Landmarks, Roadside Micro-Clutter & Grounding AO:** Add theme-authentic instanced landmarks with baked vertex-color base AO (alpine snow-poles, granite guard stones, stone retaining walls/galleries, km markers/trail signs) and roadside scree pebbles/wildflowers + monthly Pro apparel/bike/route drops.
 
 ### Extended "Watch & Train" & Summary Charts
 - [ ] **Web Audio Workout & Ride Cues:** Add toggleable Web Audio cues (independent of YouTube mute): 3-2-1 interval countdown ticks, transition chimes, virtual-shift click, and PR chimes.
