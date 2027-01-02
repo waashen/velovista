@@ -14,7 +14,7 @@ import { createCyclistRig3D } from '../engine3d';
 
 const ALL_POSTURES = ['cruise', 'climb', 'climb-stand', 'sprint', 'tuck', 'offbike'] as const;
 
-describe('Anthropometric bike frame sizing & dynamic fit (Canyon PPS / Colnago Y1Rs / SL8)', () => {
+describe('Anthropometric bike frame sizing & dynamic fit (XS–XL road geometry)', () => {
   it('produces zero deltas at the Size M default (180 / 84.5 / 59.5 cm)', () => {
     const fit = resolveBikeFit(DEFAULT_BODY_MEASUREMENTS, resolveRiderStyle('power-climber'));
     expect(fit.recommendedSize).toBe('M');
@@ -52,7 +52,7 @@ describe('Anthropometric bike frame sizing & dynamic fit (Canyon PPS / Colnago Y
     }
   });
 
-  it('applies Canyon PPS proportion tie-breaking and arm-length stem/spacer tuning', () => {
+  it('applies proportion tie-breaking and arm-length stem/spacer tuning', () => {
     // Same borderline height (182 cm): leggy biases down, long-torso biases up
     const leggy = resolveBikeFit({ heightCm: 182, inseamCm: 89.0, armLengthCm: 58.0 });
     const longTorso = resolveBikeFit({ heightCm: 182, inseamCm: 81.5, armLengthCm: 62.5 });
@@ -120,9 +120,9 @@ describe('Anthropometric bike frame sizing & dynamic fit (Canyon PPS / Colnago Y
     }
   });
 
-  it('resizes Velo S-Aero SL8 and Alpe Climber 3D frames monotonically across XS, M, and XL with finite bounds', () => {
-    for (const bikeId of ['velo-sl8', 'alpe-sl'] as const) {
-      const loadout = resolveLoadout({ bikeId, wheelsetId: 'enve-ses-45', apparelId: 'pro-raglan-navy' });
+  it('resizes VeloTorq Aero RS and Alpe Climber 3D frames monotonically across XS, M, and XL with finite bounds', () => {
+    for (const bikeId of ['velo-aero-rs', 'alpe-sl'] as const) {
+      const loadout = resolveLoadout({ bikeId, wheelsetId: 'aero-4556-pro', apparelId: 'pro-raglan-navy' });
       let prevFrontZ = -Infinity;
       let prevSaddleY = -Infinity;
 

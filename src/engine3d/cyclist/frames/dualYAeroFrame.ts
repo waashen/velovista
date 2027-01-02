@@ -4,15 +4,15 @@ import { UCI_RAINBOW_COLORS } from '../types';
 import type { FrameBuilderContext } from './index';
 
 /**
- * Builds the Colnago Y1Rs aero road frame modeled after true CAD proportions:
- * - Wheel-hugging curved lower seat tube -> forward-angled DEFY strut ->
- *   cantilevered upper Y-arm leaving the signature open aerodynamic rear cutout
- * - Deep curved front-wheel-hugging Kamm-tail down tube + flush Elite aero bottle
+ * Builds the dual-Y aero road frame modeled with sculpted CAD proportions:
+ * - Wheel-hugging curved lower seat tube -> forward-angled lower strut ->
+ *   cantilevered upper Y-arm leaving an open aerodynamic rear cutout
+ * - Deep curved front-wheel-hugging Kamm-tail down tube + flush aero bottle
  * - External bayonet fork crown clearing the 0.339m front tire + raw carbon tips
- * - Authentic YSWC 5-band UCI World Champion stripes on top tube & both fork blades
- * - Proprietary CC.Y1 gullwing "WYND" V-stem integrated cockpit with open V center
+ * - Optional 5-band championship stripes on top tube & both fork blades
+ * - Integrated gullwing V-stem cockpit with open V center
  */
-export function buildColnagoY1rsFrame(ctx: FrameBuilderContext): void {
+export function buildDualYAeroFrame(ctx: FrameBuilderContext): void {
   const { target, bike, materials, anchors } = ctx;
   const { frameMat, rearCarbonMat, darkPartMat, castShadow, isHolo } = materials;
   const { vBB, vSeatTop, vHeadTop, vHeadBot, vRearAxleL, vRearAxleR, vFrontAxleL, vFrontAxleR } =
@@ -36,7 +36,7 @@ export function buildColnagoY1rsFrame(ctx: FrameBuilderContext): void {
   const vDefyStayJoinL = new THREE.Vector3(-0.014, vDefyNode.y, -0.181);
   const vDefyStayJoinR = new THREE.Vector3(0.014, vDefyNode.y, -0.181);
 
-  // High compact DEFY Dual-Y signature cluster aligned parallel to seatpost (180 cm Size M)
+  // High compact dual-Y signature cluster aligned parallel to seatpost (180 cm Size M)
   const vTopJoin = new THREE.Vector3(0, 0.748 + dStack * 0.8 + bbShiftY * 0.6, -0.202 - dReach * 0.18);
   const vSeatCollar = new THREE.Vector3(0, 0.774 + dStack * 0.8 + bbShiftY * 0.6, -0.226 - dReach * 0.22);
 
@@ -52,13 +52,13 @@ export function buildColnagoY1rsFrame(ctx: FrameBuilderContext): void {
   const vChainStartR = new THREE.Vector3(0.022, vBB.y, vBB.z);
 
   target.add(
-    // Wheel-hugging lower seat tube (raw carbon base -> pearl white into DEFY node)
+    // Wheel-hugging lower seat tube (raw carbon base -> pearl white into dual-Y node)
     buildAeroTubeSegment(vBB, vStMid1, 0.015, 0.052, 0.048, rearCarbonMat, castShadow),
     buildAeroTubeSegment(vStMid1, vStMid2, 0.015, 0.048, 0.046, rearCarbonMat, castShadow),
     buildAeroTubeSegment(vStMid2, vDefyNode, 0.015, 0.046, 0.044, frameMat, castShadow),
-    // DEFY forward-angled lower Y-strut
+    // Forward-angled lower Y-strut
     buildAeroTubeSegment(vDefyNode, vTopJoin, 0.015, 0.046, 0.042, frameMat, castShadow),
-    // DEFY cantilevered upper rear Y-arm (leaves unmistakable open triangle above rear wheel!)
+    // Cantilevered upper rear Y-arm (leaves open triangle above rear wheel)
     buildAeroTubeSegment(vTopJoin, vSeatCollar, 0.015, 0.044, 0.038, frameMat, castShadow),
     // Proprietary bladed aero seatpost (internal hidden clamp)
     buildAeroTubeSegment(vSeatCollar, vSeatTop, 0.011, 0.038, 0.034, darkPartMat, castShadow),
@@ -67,7 +67,7 @@ export function buildColnagoY1rsFrame(ctx: FrameBuilderContext): void {
     // Ultra-narrow head tube + integrated forward bayonet nose fairing
     buildAeroTubeSegment(vHeadBot, vHeadTop, 0.015, 0.052, 0.05, frameMat, castShadow),
     buildAeroTubeSegment(vBayonetBot, vBayonetTop, 0.012, 0.036, 0.032, frameMat, castShadow),
-    // Dropped raw-carbon chainstays & seatstays feeding into the DEFY lower Y node
+    // Dropped raw-carbon chainstays & seatstays feeding into the lower Y node
     buildAeroTubeSegment(vChainStartL, vRearAxleL, 0.009, 0.034, 0.02, rearCarbonMat, castShadow),
     buildAeroTubeSegment(vChainStartR, vRearAxleR, 0.009, 0.034, 0.02, rearCarbonMat, castShadow),
     buildAeroTubeSegment(vRearAxleL, vDefyStayJoinL, 0.007, 0.02, 0.022, rearCarbonMat, castShadow),
@@ -93,7 +93,7 @@ export function buildColnagoY1rsFrame(ctx: FrameBuilderContext): void {
     buildAeroTubeSegment(vDt3, vBB, 0.02, 0.054, 0.052, frameMat, castShadow),
   );
 
-  // Integrated Colnago x Elite flush aero bottle cage shroud + dark aero bidon
+  // Integrated flush aero bottle cage shroud + dark aero bidon
   const shroudA = new THREE.Vector3(0, 0.348, 0.028);
   const shroudB = new THREE.Vector3(0, 0.516, 0.172);
   const sDir = new THREE.Vector3().subVectors(shroudB, shroudA).normalize();
@@ -120,7 +120,7 @@ export function buildColnagoY1rsFrame(ctx: FrameBuilderContext): void {
     ),
   );
 
-  // Authentic YSWC 5-band UCI World Champion rainbow stripes (top tube + both fork blades)
+  // Optional 5-band championship rainbow stripes (top tube + both fork blades)
   if (bike?.rainbowStripes && !isHolo) {
     const ttStart = new THREE.Vector3().lerpVectors(vTopJoin, vHeadTop, 0.52);
     const ttEnd = new THREE.Vector3().lerpVectors(vTopJoin, vHeadTop, 0.7);
@@ -169,7 +169,7 @@ export function buildColnagoY1rsFrame(ctx: FrameBuilderContext): void {
     });
   }
 
-  // Proprietary CC.Y1 gullwing "WYND" V-stem integrated cockpit scaled to frame size (180 cm Size M)
+  // Integrated gullwing V-stem cockpit scaled to frame size (180 cm Size M)
   const vMountBase = new THREE.Vector3(0, 0.85 + yBarShift, 0.344 + zBarShift);
   const vComputerPos = new THREE.Vector3(0, 0.876 + yBarShift, 0.464 + zBarShift);
   target.add(

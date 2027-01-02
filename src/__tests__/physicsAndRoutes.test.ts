@@ -401,7 +401,7 @@ describe('Enhanced bike physics, Garage stats & metric/imperial units', () => {
       apparelId: 'pro-raglan-navy',
     });
     const heavyAero = resolveLoadoutPhysics({
-      bikeId: 'velo-sl8',
+      bikeId: 'velo-aero-rs',
       wheelsetId: 'pulse-trispoke',
       apparelId: 'pro-raglan-navy',
     });

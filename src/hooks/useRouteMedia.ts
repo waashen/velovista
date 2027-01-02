@@ -125,10 +125,6 @@ export function useRouteMedia() {
     setVideoSource({ kind: 'procedural', theme: activeRoute.theme });
   }, [activeRoute.theme]);
 
-  const importCustomModel = useCallback((url: string, fileName: string) => {
-    setCustomModel({ url, fileName });
-  }, []);
-
   const clearCustomModel = useCallback(() => {
     setCustomModel(null);
   }, []);
@@ -146,7 +142,6 @@ export function useRouteMedia() {
     setVideoSource,
     fallbackToProcedural,
     customModel,
-    importCustomModel,
     clearCustomModel,
     resetToDefaultModel,
   };

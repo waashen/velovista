@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Box, Film, Globe, Mountain, Sparkles, Upload, X, Youtube } from 'lucide-react';
+import { Film, Globe, Mountain, Sparkles, Upload, X, Youtube } from 'lucide-react';
 import type {
   GhostVisualStyle,
   RouteDefinition,
@@ -23,9 +23,6 @@ interface RouteVideoModalProps {
   onSelectVideoSource: (src: VideoSourceConfig) => void;
   ghostStyle: GhostVisualStyle;
   onChangeGhostStyle: (style: GhostVisualStyle) => void;
-  customModelName: string | null;
-  onImportCustomModel: (url: string, fileName: string) => void;
-  onClearCustomModel: () => void;
   unitSystem?: UnitSystem;
 }
 
@@ -40,27 +37,15 @@ export function RouteVideoModal({
   onSelectVideoSource,
   ghostStyle,
   onChangeGhostStyle,
-  customModelName,
-  onImportCustomModel,
-  onClearCustomModel,
   unitSystem = 'metric',
 }: RouteVideoModalProps) {
   const [ytInput, setYtInput] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const gpxFileRef = useRef<HTMLInputElement | null>(null);
-  const glbFileRef = useRef<HTMLInputElement | null>(null);
 
   if (!open) return null;
 
   const selectedRoute = routes.find((r) => r.id === selectedRouteId) ?? routes[0];
-
-  const handleLoadGlb = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setErrorMsg(null);
-    const url = URL.createObjectURL(file);
-    onImportCustomModel(url, file.name);
-  };
 
   const handleLoadGpx = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -190,42 +175,7 @@ export function RouteVideoModal({
                   >
                     HoloReplay
                   </button>
-                  <button
-                    className={`mini-pill ${ghostStyle === 'robopacer' ? 'active' : ''}`}
-                    onClick={() => onChangeGhostStyle('robopacer')}
-                  >
-                    RoboPacer
-                  </button>
                 </div>
-              </div>
-
-              <div className="model-glb-upload">
-                <span className="mini-option-label">
-                  <Box size={13} /> Custom Rider (.GLB / .GLTF)
-                </span>
-                <div className="inline-row compact">
-                  <button
-                    className="btn btn-outline btn-sm"
-                    onClick={() => glbFileRef.current?.click()}
-                  >
-                    <Upload size={13} /> {customModelName ? 'Replace .GLB' : 'Import .GLB'}
-                  </button>
-                  {customModelName && (
-                    <button className="btn btn-outline btn-sm" onClick={onClearCustomModel}>
-                      Reset
-                    </button>
-                  )}
-                  <input
-                    ref={glbFileRef}
-                    type="file"
-                    accept=".glb,.gltf,model/gltf-binary,model/gltf+json"
-                    hidden
-                    onChange={handleLoadGlb}
-                  />
-                </div>
-                {customModelName && (
-                  <span className="muted-tip">Loaded: {customModelName}</span>
-                )}
               </div>
             </div>
           </div>

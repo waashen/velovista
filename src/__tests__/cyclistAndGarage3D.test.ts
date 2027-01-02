@@ -194,8 +194,8 @@ describe('3D cyclist engine, kinematics & disposal', () => {
 
   it('exhibits pro biomechanics across flat, seated climb, standing sprint, and cornering descent tuck', () => {
     const pogi = resolveLoadout({
-      bikeId: 'velo-sl8',
-      wheelsetId: 'enve-ses-45',
+      bikeId: 'velo-aero-rs',
+      wheelsetId: 'aero-4556-pro',
       apparelId: 'midnight-stealth',
     });
     const rig = createCyclistRig3D({ role: 'player', ...pogi });
@@ -275,8 +275,8 @@ describe('3D cyclist engine, kinematics & disposal', () => {
   it('orients all sculpted head, helmet, torso, limb, and garment normals strictly outward', () => {
     for (const apparelId of [APPAREL_CATALOG[0].id]) {
       const loadout = resolveLoadout({
-        bikeId: 'velo-sl8',
-        wheelsetId: 'enve-ses-45',
+        bikeId: 'velo-aero-rs',
+        wheelsetId: 'aero-4556-pro',
         apparelId,
       });
       const rig = createCyclistRig3D({ role: 'player', ...loadout });
@@ -377,8 +377,8 @@ describe('3D cyclist engine, kinematics & disposal', () => {
 
   it('builds visible articulated hood-grip hands and pebbled fingerless gloves above the brake hoods', () => {
     const loadout = resolveLoadout({
-      bikeId: 'velo-sl8',
-      wheelsetId: 'enve-ses-45',
+      bikeId: 'velo-aero-rs',
+      wheelsetId: 'aero-4556-pro',
       apparelId: 'pro-raglan-navy',
     });
     const rig = createCyclistRig3D({ role: 'player', ...loadout });
@@ -411,7 +411,7 @@ describe('3D cyclist engine, kinematics & disposal', () => {
       expect(handVerts).toBeGreaterThan(200);
       // Shell + pad + strap + collar + 4 finger stalls + thumb stall >= 6 meshes
       expect(countMeshes(glove)).toBeGreaterThanOrEqual(6);
-      // Hands rest ON TOP of the hood ramp (hood center y = 0.864 on Size M Y1Rs), never buried inside
+      // Hands rest ON TOP of the hood ramp (hood center y = 0.864 on Size M dual-Y frame), never buried inside
       expect(hand.position.y).toBeGreaterThan(0.872);
       expect(glove.position.y).toBeCloseTo(hand.position.y, 4);
       expect(glove.position.z).toBeCloseTo(hand.position.z, 4);
@@ -423,8 +423,8 @@ describe('3D cyclist engine, kinematics & disposal', () => {
   it('strictly separates the anatomical cyclist body from wearable jersey, shorts, socks, shoes, gloves, helmet, and eyewear', () => {
     for (const apparelId of [APPAREL_CATALOG[0].id]) {
       const loadout = resolveLoadout({
-        bikeId: 'velo-sl8',
-        wheelsetId: 'enve-ses-45',
+        bikeId: 'velo-aero-rs',
+        wheelsetId: 'aero-4556-pro',
         apparelId,
       });
       const rig = createCyclistRig3D({ role: 'player', ...loadout });
@@ -516,8 +516,8 @@ describe('3D cyclist engine, kinematics & disposal', () => {
 
   it('locks both hands to the swaying handlebar hoods during out-of-the-saddle sprints with constant 2-bone arm IK lengths', () => {
     const loadout = resolveLoadout({
-      bikeId: 'velo-sl8',
-      wheelsetId: 'enve-ses-45',
+      bikeId: 'velo-aero-rs',
+      wheelsetId: 'aero-4556-pro',
       apparelId: 'pro-raglan-navy',
     });
     const rig = createCyclistRig3D({ role: 'player', ...loadout });
@@ -578,10 +578,10 @@ describe('3D cyclist engine, kinematics & disposal', () => {
     rig.dispose();
   });
 
-  it('matches official Colnago Y1Rs Size M wheelbase and axle positions (978 mm WB)', () => {
+  it('matches dual-Y aero Size M wheelbase and axle positions (978 mm WB)', () => {
     const loadout = resolveLoadout({
-      bikeId: 'velo-sl8',
-      wheelsetId: 'enve-ses-45',
+      bikeId: 'velo-aero-rs',
+      wheelsetId: 'aero-4556-pro',
       apparelId: 'pro-raglan-navy',
     });
     const rig = createCyclistRig3D({ role: 'player', ...loadout });
@@ -595,8 +595,8 @@ describe('3D cyclist engine, kinematics & disposal', () => {
 
   it('animates GPU relative muscle morph targets (position + normal) in 1:1 lockstep with clothing', () => {
     const loadout = resolveLoadout({
-      bikeId: 'velo-sl8',
-      wheelsetId: 'enve-ses-45',
+      bikeId: 'velo-aero-rs',
+      wheelsetId: 'aero-4556-pro',
       apparelId: 'pro-raglan-navy',
     });
     const rig = createCyclistRig3D({ role: 'player', ...loadout });
@@ -655,8 +655,8 @@ describe('3D cyclist engine, kinematics & disposal', () => {
 
   it('models true ball-of-foot road shoe geometry, heel-up ankling, and locked sock-ankle continuity', () => {
     const loadout = resolveLoadout({
-      bikeId: 'velo-sl8',
-      wheelsetId: 'enve-ses-45',
+      bikeId: 'velo-aero-rs',
+      wheelsetId: 'aero-4556-pro',
       apparelId: 'pro-raglan-navy',
     });
     const rig = createCyclistRig3D({ role: 'player', ...loadout });
@@ -755,8 +755,8 @@ describe('3D cyclist engine, kinematics & disposal', () => {
 
   it('transitions smoothly across all 6 Garage rider posture presets including climb-stand and off-bike stand', () => {
     const loadout = resolveLoadout({
-      bikeId: 'velo-sl8',
-      wheelsetId: 'enve-ses-45',
+      bikeId: 'velo-aero-rs',
+      wheelsetId: 'aero-4556-pro',
       apparelId: 'pro-raglan-navy',
     });
     const rig = createCyclistRig3D({ role: 'player', ...loadout });
@@ -1864,8 +1864,8 @@ describe('3D cyclist engine, kinematics & disposal', () => {
       );
       const { resolveLoadout: resolveFresh } = await import('../data/garageCatalog');
       const loadout = resolveFresh({
-        bikeId: 'velo-sl8',
-        wheelsetId: 'enve-ses-45',
+        bikeId: 'velo-aero-rs',
+        wheelsetId: 'aero-4556-pro',
         apparelId: 'kyoto-blossom',
       });
       const playerRig = createRigFresh({

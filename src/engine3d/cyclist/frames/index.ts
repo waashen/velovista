@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { BikeCatalogItem, BikeFrameStyle } from '../../../types/ride';
 import { buildTubeSegment } from '../meshPrimitives';
 import type { CyclistMaterials } from '../types';
-import { buildColnagoY1rsFrame } from './colnagoY1rsFrame';
+import { buildDualYAeroFrame } from './dualYAeroFrame';
 import { buildAeroFrame, buildClimberFrame, buildTronFrame } from './standardFrames';
 
 export interface FrameAnchors {
@@ -40,7 +40,7 @@ export const FRAME_BUILDERS: Record<BikeFrameStyle, FrameBuilder> = {
   aero: buildAeroFrame,
   climber: buildClimberFrame,
   tron: buildTronFrame,
-  y1rs: buildColnagoY1rsFrame,
+  'dual-y': buildDualYAeroFrame,
 };
 
 /**
@@ -148,7 +148,7 @@ function buildRacingSaddleGeometry(): THREE.BufferGeometry {
 /**
  * Adds shared bike cockpit, drivetrain, and brake components:
  * sculpted racing saddle + rails, Varia radar taillight, aligned bottle cage
- * (skipped for 'y1rs' which mounts its integrated Elite aero bottle),
+ * (skipped for 'dual-y' which mounts its integrated flush aero bottle),
  * crankset + chainrings + chain runs + rear derailleur, and flat-mount brake calipers.
  */
 export function buildFrameCockpit(
@@ -200,8 +200,8 @@ export function buildFrameCockpit(
   tailLight.position.set(0, (anchors?.vSeatCluster.y ?? 0.768) + 0.08, (anchors?.vSeatCluster.z ?? -0.228) - 0.042);
   target.add(tailLight);
 
-  // Standard aligned bottle & dark carbon cage (Y1Rs mounts its own flush Elite aero bottle)
-  if (frameStyle !== 'y1rs' && anchors) {
+  // Standard aligned bottle & dark carbon cage (dual-y mounts its own flush aero bottle)
+  if (frameStyle !== 'dual-y' && anchors) {
     const dtA = new THREE.Vector3().lerpVectors(vBB, anchors.vHeadBot, 0.25);
     const dtB = new THREE.Vector3().lerpVectors(vBB, anchors.vHeadBot, 0.62);
     const dir = new THREE.Vector3().subVectors(dtB, dtA).normalize();

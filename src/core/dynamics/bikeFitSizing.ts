@@ -51,10 +51,8 @@ export interface FrameSizeGeometrySpec {
 }
 
 /**
- * Unified road-race frame geometry chart calibrated from:
- * - Official Colnago Y1Rs (XS–XL, primary Stack/Reach/STA/HTA/HT/BB Drop/CS)
- * - Canyon PPS b30112022 (2XS–XL height/inseam windows & Aeroad/Ultimate sizing rules)
- * - Specialized Tarmac SL8 (49–58 cross-reference) & Trek Madone Gen 8 (XS–XL)
+ * Unified road-race frame geometry chart calibrated to standard modern
+ * compact aero/all-round race frames (XS–XL Stack/Reach/STA/HTA/HT/BB Drop/CS).
  */
 export const BIKE_FRAME_SIZE_CHART: Readonly<Record<BikeFrameSize, FrameSizeGeometrySpec>> = {
   XS: {
@@ -75,7 +73,7 @@ export const BIKE_FRAME_SIZE_CHART: Readonly<Record<BikeFrameSize, FrameSizeGeom
     barReachMm: 75,
     barDropMm: 125,
     crankMm: 165,
-    crossRef: 'Canyon 2XS/XS · Colnago XS · SL8 49',
+    crossRef: '48–50 cm Class · Compact Race',
   },
   S: {
     size: 'S',
@@ -95,7 +93,7 @@ export const BIKE_FRAME_SIZE_CHART: Readonly<Record<BikeFrameSize, FrameSizeGeom
     barReachMm: 77,
     barDropMm: 128,
     crankMm: 165,
-    crossRef: 'Canyon XS/S · Colnago S · SL8 52',
+    crossRef: '51–52 cm Class · Race Fit',
   },
   M: {
     size: 'M',
@@ -115,7 +113,7 @@ export const BIKE_FRAME_SIZE_CHART: Readonly<Record<BikeFrameSize, FrameSizeGeom
     barReachMm: 79,
     barDropMm: 130,
     crankMm: 170,
-    crossRef: 'Canyon S/M · Colnago M · SL8 54',
+    crossRef: '54 cm Class · Standard Race',
   },
   L: {
     size: 'L',
@@ -135,7 +133,7 @@ export const BIKE_FRAME_SIZE_CHART: Readonly<Record<BikeFrameSize, FrameSizeGeom
     barReachMm: 80,
     barDropMm: 132,
     crankMm: 172.5,
-    crossRef: 'Canyon M/L · Colnago L · SL8 56',
+    crossRef: '56 cm Class · Tall Race',
   },
   XL: {
     size: 'XL',
@@ -155,7 +153,7 @@ export const BIKE_FRAME_SIZE_CHART: Readonly<Record<BikeFrameSize, FrameSizeGeom
     barReachMm: 82,
     barDropMm: 135,
     crankMm: 175,
-    crossRef: 'Canyon L/XL · Colnago XL · SL8 58',
+    crossRef: '58–60 cm Class · Extended Race',
   },
 };
 
@@ -171,7 +169,7 @@ export interface GripContactSpec {
   wrapTightness: number;
 }
 
-/** Size M baseline hand contacts matching colnagoY1rsFrame.ts and standardFrames.ts (180 cm metric). */
+/** Size M baseline hand contacts matching dualYAeroFrame.ts and standardFrames.ts (180 cm metric). */
 export const BASE_GRIP_CONTACTS: Readonly<Record<HandGripTarget, GripContactSpec>> = {
   tops: {
     xAbs: 0.146,
@@ -248,8 +246,8 @@ export interface ResolvedBikeFit {
 }
 
 /**
- * Recommends a road frame size (`XS`–`XL`) using Canyon PPS-style combined
- * height + inseam scoring with proportion tie-breaking:
+ * Recommends a road frame size (`XS`–`XL`) using combined height + inseam
+ * scoring with proportion tie-breaking:
  * - Leggy riders (`inseam / height > 0.482`) bias down for shorter reach.
  * - Long-torso riders (`inseam / height < 0.454`) bias up for extra cockpit length.
  */
@@ -288,7 +286,7 @@ function recommendFrameSize(
             : 3.5 + (inseamCm - 91.5) / 5.5;
 
   let combined = hScore * 0.56 + iScore * 0.44;
-  // Canyon PPS tie-breaking near size borders
+  // Proportion tie-breaking near size borders
   if (profile === 'leggy') combined -= 0.18;
   else if (profile === 'long-torso') combined += 0.18;
   if (armRatio < 0.318) combined -= 0.1;

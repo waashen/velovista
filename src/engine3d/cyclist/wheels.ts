@@ -136,8 +136,8 @@ export function buildAeroWheel(
         spokeGroup.add(spoke);
       }
     }
-  } else if (wheelStyle === 'ses45') {
-    // ENVE SES 4.5 staggered depth: 50mm front / 56mm rear + dual decals + 6 twin-paired spokes
+  } else if (wheelStyle === 'staggered5056') {
+    // Staggered aero depth: 50mm front / 56mm rear + dual decals + 6 twin-paired spokes
     const rimR = isRear ? 0.28 : 0.284;
     const rimTube = isRear ? 0.025 : 0.022;
     blurOuterR = isRear ? 0.258 : 0.264;

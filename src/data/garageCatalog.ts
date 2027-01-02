@@ -15,8 +15,8 @@ import { DEFAULT_RIDER_STYLE_ID, resolveRiderStyle } from './riderStyles';
  */
 export const BIKE_CATALOG: BikeCatalogItem[] = [
   {
-    id: 'velo-sl8',
-    name: 'Velo S-Aero SL8',
+    id: 'velo-aero-rs',
+    name: 'VeloTorq Aero RS',
     tagline: 'Dropped seatstays and sculpted Kamm-tail carbon aero tubes.',
     badge: '7.2 kg · Aero',
     frameStyle: 'aero',
@@ -44,11 +44,11 @@ export const BIKE_CATALOG: BikeCatalogItem[] = [
 
 export const WHEELSET_CATALOG: WheelsetCatalogItem[] = [
   {
-    id: 'enve-ses-45',
-    name: 'ENVE SES 4.5 Pro',
+    id: 'aero-4556-pro',
+    name: 'VeloTorq 50/56 Aero Pro',
     tagline: 'Staggered 50/56mm hookless aero carbon rims with crisp white pro decals.',
-    badge: '50/56mm · SES',
-    wheelStyle: 'ses45',
+    badge: '50/56mm · Dual',
+    wheelStyle: 'staggered5056',
     rimHex: 0x141923,
     decalHex: 0xf8fafc,
     spokeHex: 0xcbd5e1,
@@ -151,12 +151,29 @@ export const APPAREL_CATALOG: ApparelCatalogItem[] = [
 ];
 
 export const DEFAULT_LOADOUT: RiderLoadout = {
-  bikeId: 'velo-sl8',
+  bikeId: 'velo-aero-rs',
   wheelsetId: 'aero-60',
   apparelId: 'pro-raglan-navy',
   styleId: DEFAULT_RIDER_STYLE_ID,
   gender: 'male',
 };
+
+const LEGACY_BIKE_IDS: Readonly<Record<string, string>> = {
+  'velo-sl8': 'velo-aero-rs',
+};
+
+const LEGACY_WHEELSET_IDS: Readonly<Record<string, string>> = {
+  'enve-ses-45': 'aero-4556-pro',
+};
+
+export function normalizeLoadoutIds(loadout: RiderLoadout): RiderLoadout {
+  const bikeId = LEGACY_BIKE_IDS[loadout.bikeId] ?? loadout.bikeId;
+  const wheelsetId = LEGACY_WHEELSET_IDS[loadout.wheelsetId] ?? loadout.wheelsetId;
+  if (bikeId === loadout.bikeId && wheelsetId === loadout.wheelsetId) {
+    return loadout;
+  }
+  return { ...loadout, bikeId, wheelsetId };
+}
 
 export function resolveLoadout(loadout: RiderLoadout): {
   bike: BikeCatalogItem;
@@ -164,12 +181,13 @@ export function resolveLoadout(loadout: RiderLoadout): {
   apparel: ApparelCatalogItem;
   style: RiderStyleProfile;
 } {
-  const bike = BIKE_CATALOG.find((b) => b.id === loadout.bikeId) ?? BIKE_CATALOG[0];
+  const normalized = normalizeLoadoutIds(loadout);
+  const bike = BIKE_CATALOG.find((b) => b.id === normalized.bikeId) ?? BIKE_CATALOG[0];
   const wheelset =
-    WHEELSET_CATALOG.find((w) => w.id === loadout.wheelsetId) ?? WHEELSET_CATALOG[0];
+    WHEELSET_CATALOG.find((w) => w.id === normalized.wheelsetId) ?? WHEELSET_CATALOG[0];
   const apparel =
-    APPAREL_CATALOG.find((a) => a.id === loadout.apparelId) ?? APPAREL_CATALOG[0];
-  const style = resolveRiderStyle(loadout.styleId);
+    APPAREL_CATALOG.find((a) => a.id === normalized.apparelId) ?? APPAREL_CATALOG[0];
+  const style = resolveRiderStyle(normalized.styleId);
   return { bike, wheelset, apparel, style };
 }
 

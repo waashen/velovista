@@ -15,7 +15,6 @@ import { usePersistedRideData } from './hooks/usePersistedRideData';
 import { useToast } from './hooks/useToast';
 import { usePwaInstall } from './hooks/usePwaInstall';
 import {
-  DEFAULT_PRO_CYCLIST_MODEL,
   getDefaultCyclistModel,
   isBuiltInCyclistModelUrl,
   useRouteMedia,
@@ -503,14 +502,6 @@ export default function App() {
     return raw;
   }, [media.customModel?.url, persisted.loadout.gender]);
 
-  const activeModelName = useMemo(() => {
-    if (!media.customModel) return null;
-    if (isBuiltInCyclistModelUrl(media.customModel.url)) {
-      return getDefaultCyclistModel(persisted.loadout.gender ?? 'male')?.fileName ?? null;
-    }
-    return media.customModel.fileName;
-  }, [media.customModel, persisted.loadout.gender]);
-
   return (
     <div
       className={`app-shell ${viewport.cinemaHud ? 'cinema-mode' : ''} ${
@@ -829,16 +820,6 @@ export default function App() {
         }}
         ghostStyle={viewport.ghostStyle}
         onChangeGhostStyle={viewport.setGhostStyle}
-        customModelName={
-          media.customModel && media.customModel.url !== DEFAULT_PRO_CYCLIST_MODEL.url
-            ? media.customModel.fileName
-            : null
-        }
-        onImportCustomModel={(url, fileName) => {
-          media.importCustomModel(url, fileName);
-          showToast('3D Model Loaded', fileName, 'info');
-        }}
-        onClearCustomModel={media.resetToDefaultModel}
         unitSystem={unitSystem}
       />
 
@@ -940,11 +921,6 @@ export default function App() {
             onChangeLoadout={persisted.setLoadout}
             hasCustomGlb={Boolean(media.customModel)}
             customModelUrl={activeModelUrl}
-            customModelName={activeModelName}
-            onLoadCustomGlb={(url, fileName) => {
-              media.importCustomModel(url, fileName);
-              showToast('3D Avatar Loaded', fileName, 'info');
-            }}
             onClearCustomGlb={media.clearCustomModel}
             onResetDefaultGlb={media.resetToDefaultModel}
             unitSystem={unitSystem}

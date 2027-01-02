@@ -5,7 +5,7 @@ import type {
   RiderSettings,
   SegmentBestRecord,
 } from '../types/ride';
-import { DEFAULT_LOADOUT } from '../data/garageCatalog';
+import { DEFAULT_LOADOUT, normalizeLoadoutIds } from '../data/garageCatalog';
 import {
   clearAllRides,
   deleteRideById,
@@ -79,7 +79,7 @@ export function usePersistedRideData() {
     loadJson(VOLUME_KEY, 80, LEGACY_VOLUME_KEY),
   );
   const [loadout, setLoadout] = useState<RiderLoadout>(() =>
-    loadJson(LOADOUT_KEY, DEFAULT_LOADOUT, LEGACY_LOADOUT_KEY),
+    normalizeLoadoutIds(loadJson(LOADOUT_KEY, DEFAULT_LOADOUT, LEGACY_LOADOUT_KEY)),
   );
 
   // Hydrate ride history from IndexedDB (migrating any legacy localStorage rides once)

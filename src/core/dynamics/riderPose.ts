@@ -154,7 +154,7 @@ export interface RiderPose {
 
 /**
  * Verified bike-local hand contact coordinates and wrist orientations aligned with
- * both standardFrames.ts and colnagoY1rsFrame.ts handlebar geometry.
+ * both standardFrames.ts and dualYAeroFrame.ts handlebar geometry.
  * rotYSign / rotZSign are multiplied by arm side s (-1 right, +1 left).
  */
 const GRIP_CONTACTS: Record<

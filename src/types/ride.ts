@@ -256,7 +256,7 @@ export interface SegmentBestRecord {
   [segmentId: string]: number;
 }
 
-export type BikeFrameStyle = 'aero' | 'climber' | 'tron' | 'y1rs';
+export type BikeFrameStyle = 'aero' | 'climber' | 'tron' | 'dual-y';
 
 export type BikeFrameSize = 'XS' | 'S' | 'M' | 'L' | 'XL';
 
@@ -267,7 +267,7 @@ export interface RiderBodyMeasurements {
   frameSize?: BikeFrameSize | 'auto';
 }
 
-export type WheelsetStyle = 'deep60' | 'shallow32' | 'trispoke' | 'ses45';
+export type WheelsetStyle = 'deep60' | 'shallow32' | 'trispoke' | 'staggered5056';
 
 export interface BikeCatalogItem {
   id: string;
