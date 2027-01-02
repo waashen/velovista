@@ -1,5 +1,14 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BUILT_IN_ROUTES, BUILT_IN_WORKOUTS, YOUTUBE_POV_PRESETS } from '../data/presets';
+import {
+  BUILT_IN_ROUTES,
+  BUILT_IN_WORKOUTS,
+  CUSTOM_GPX_THUMBNAIL_URL,
+  YOUTUBE_POV_PRESETS,
+  buildRouteSparklinePoints,
+  resolveRouteThumbnailUrl,
+} from '../data/presets';
 import { APPAREL_CATALOG, BIKE_CATALOG, resolveLoadoutPhysics } from '../data/garageCatalog';
 import { RIDER_STYLE_CATALOG } from '../data/riderStyles';
 import { haversineMeters } from '../utils/geo';
@@ -580,5 +589,48 @@ describe('Power & heart-rate zones', () => {
     for (const color of colors) {
       expect(color.length).toBeGreaterThan(0);
     }
+  });
+
+  it('resolves valid route thumbnails and generates calm SVG elevation sparklines', () => {
+    for (const route of BUILT_IN_ROUTES) {
+      const thumbUrl = resolveRouteThumbnailUrl(route);
+      expect(thumbUrl).toMatch(/^\/images\/routes\/[a-z0-9-]+\.webp$/);
+      const diskPath = path.resolve('public', thumbUrl.replace(/^\//, ''));
+      expect(fs.existsSync(diskPath), `Missing route thumbnail ${diskPath}`).toBe(true);
+    }
+
+    expect(resolveRouteThumbnailUrl({ theme: 'coastal' })).toBe(
+      '/images/routes/pacific-coastal.webp',
+    );
+    expect(resolveRouteThumbnailUrl({ theme: 'alpine', isCustomGpx: true })).toBe(
+      CUSTOM_GPX_THUMBNAIL_URL,
+    );
+    expect(
+      resolveRouteThumbnailUrl({
+        theme: 'alpine',
+        isCustomGpx: true,
+        thumbnailUrl: '/images/routes/custom-override.webp',
+      }),
+    ).toBe('/images/routes/custom-override.webp');
+
+    const climbSpark = buildRouteSparklinePoints(BUILT_IN_ROUTES[0].points, 240, 32);
+    expect(climbSpark).not.toBeNull();
+    expect(climbSpark!.linePoints.split(' ').length).toBeLessThanOrEqual(48);
+    expect(climbSpark!.areaPath).toMatch(/^M0,32 .* L240,32 Z$/);
+    expect(climbSpark!.linePoints).not.toMatch(/NaN|Infinity/);
+
+    // Flat 2 m ripple should not stretch full height (uses 60 m minimum vertical span)
+    const flatSpark = buildRouteSparklinePoints(
+      [
+        { distanceM: 0, elevationM: 10, gradePct: 0 },
+        { distanceM: 1000, elevationM: 12, gradePct: 0.2 },
+        { distanceM: 2000, elevationM: 10, gradePct: -0.2 },
+      ],
+      240,
+      32,
+    );
+    const ys = flatSpark!.linePoints.split(' ').map((p) => Number(p.split(',')[1]));
+    expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(2);
+    expect(buildRouteSparklinePoints([{ distanceM: 0, elevationM: 10, gradePct: 0 }])).toBeNull();
   });
 });

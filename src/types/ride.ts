@@ -134,6 +134,7 @@ export interface RouteDefinition {
   name: string;
   subtitle: string;
   theme: ScenicTheme;
+  thumbnailUrl?: string;
   distanceM: number;
   elevationGainM: number;
   maxGradePct: number;

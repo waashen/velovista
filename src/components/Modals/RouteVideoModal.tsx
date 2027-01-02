@@ -1,12 +1,16 @@
 import { useRef, useState } from 'react';
-import { Film, Globe, Mountain, Upload, X, Youtube } from 'lucide-react';
+import { Check, Film, Globe, Mountain, Upload, X, Youtube } from 'lucide-react';
 import type {
   RouteDefinition,
   ScenicTheme,
   UnitSystem,
   VideoSourceConfig,
 } from '../../types/ride';
-import { YOUTUBE_POV_PRESETS } from '../../data/presets';
+import {
+  YOUTUBE_POV_PRESETS,
+  buildRouteSparklinePoints,
+  resolveRouteThumbnailUrl,
+} from '../../data/presets';
 import { extractYouTubeVideoId } from '../../services/videoSync';
 import { parseGpxToRoute } from '../../services/routeEngine';
 import { formatDistance, formatElevation } from '../../utils/units';
@@ -110,20 +114,75 @@ export function RouteVideoModal({
           <div className="route-grid">
             {routes.map((r) => {
               const selected = r.id === selectedRouteId;
+              const cardTheme = themeMeta[r.theme];
+              const sparkline = buildRouteSparklinePoints(r.points, 240, 32);
+              const gradientId = `route-spark-${r.id.replace(/[^a-zA-Z0-9_-]/g, '')}`;
               return (
                 <button
                   key={r.id}
+                  type="button"
                   className={`route-card ${selected ? 'selected' : ''}`}
                   onClick={() => onSelectRoute(r)}
                 >
-                  <div className="route-card-title">{r.name}</div>
-                  <div className="route-card-sub">{r.subtitle}</div>
-                  <div className="route-card-stats mono">
-                    <span>{formatDistance(r.distanceM, unitSystem, 1)}</span>
-                    <span>•</span>
-                    <span>+{formatElevation(r.elevationGainM, unitSystem)}</span>
-                    <span>•</span>
-                    <span>max {r.maxGradePct}%</span>
+                  <div className="route-card-media">
+                    <img
+                      className="route-card-img"
+                      src={resolveRouteThumbnailUrl(r)}
+                      alt={r.name}
+                      loading="lazy"
+                    />
+                    <div className="route-card-scrim" aria-hidden="true" />
+                    <span className="route-card-badge">
+                      {r.isCustomGpx ? 'Custom GPX' : cardTheme.label}
+                    </span>
+                    {selected && (
+                      <span className="route-card-active-pill">
+                        <Check size={13} /> Active
+                      </span>
+                    )}
+                    {sparkline && (
+                      <svg
+                        className="route-card-sparkline"
+                        viewBox="0 0 240 32"
+                        preserveAspectRatio="none"
+                        aria-hidden="true"
+                      >
+                        <defs>
+                          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.48" />
+                            <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.04" />
+                          </linearGradient>
+                        </defs>
+                        <path d={sparkline.areaPath} fill={`url(#${gradientId})`} />
+                        <polyline
+                          points={sparkline.linePoints}
+                          fill="none"
+                          stroke="#7dd3fc"
+                          strokeWidth="1.8"
+                          strokeLinejoin="round"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    )}
+                  </div>
+                  <div className="route-card-body">
+                    <div className="route-card-title">{r.name}</div>
+                    <div className="route-card-sub">{r.subtitle}</div>
+                    <div className="route-card-stats mono">
+                      <span>{formatDistance(r.distanceM, unitSystem, 1)}</span>
+                      <span>•</span>
+                      <span>+{formatElevation(r.elevationGainM, unitSystem)}</span>
+                      <span>•</span>
+                      <span>max {r.maxGradePct}%</span>
+                      {r.segments.length > 0 && (
+                        <>
+                          <span>•</span>
+                          <span>
+                            {r.segments.length} {r.segments.length === 1 ? 'seg' : 'segs'}
+                          </span>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </button>
               );

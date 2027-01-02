@@ -135,6 +135,7 @@ describe('Stage 1A routing, manifest & SW precache hygiene', () => {
     expect(shouldPrecacheForLanding('/models/cyclist/male-cyclist.glb')).toBe(false);
     expect(shouldPrecacheForLanding('/models/cyclist/female-cyclist.glb')).toBe(false);
     expect(shouldPrecacheForLanding('/images/styles/power-climber.svg')).toBe(false);
+    expect(shouldPrecacheForLanding('/images/routes/grimsel-pass.webp')).toBe(false);
     expect(shouldPrecacheForLanding('/assets/three-vendor-DJFZA2-6.js')).toBe(false);
     expect(shouldPrecacheForLanding('/assets/ez-tree.es-C5hTfWSm.js')).toBe(false);
     expect(shouldPrecacheForLanding('/assets/ez-tree-bark-pine-color-abc123.webp')).toBe(false);

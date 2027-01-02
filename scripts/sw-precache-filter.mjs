@@ -9,7 +9,11 @@ const HEAVY_PRECACHE_CHUNK_RE =
  */
 export function shouldPrecacheForLanding(urlPath) {
   const normalized = urlPath.startsWith('/') ? urlPath : `/${urlPath}`;
-  if (normalized.startsWith('/models/') || normalized.startsWith('/images/styles/')) {
+  if (
+    normalized.startsWith('/models/') ||
+    normalized.startsWith('/images/styles/') ||
+    normalized.startsWith('/images/routes/')
+  ) {
     return false;
   }
   if (/\.(glb|gltf|wasm|map)$/i.test(normalized)) {

@@ -1,4 +1,4 @@
-import type { RouteDefinition, RoutePoint, WorkoutDefinition } from '../types/ride';
+import type { RouteDefinition, RoutePoint, ScenicTheme, WorkoutDefinition } from '../types/ride';
 import { haversineMeters } from '../utils/geo';
 import { REAL_ROAD_TRACKS, type RealRoadTuple } from './realRoadData';
 
@@ -55,6 +55,7 @@ export const BUILT_IN_ROUTES: RouteDefinition[] = [
     name: 'Grimsel Pass — Swiss Alps',
     subtitle: 'Handegg → Grimsel Summit • Real Route 6 switchbacks • Out & back',
     theme: 'alpine',
+    thumbnailUrl: '/images/routes/grimsel-pass.webp',
     distanceM: alpine.distanceM,
     elevationGainM: alpine.elevationGainM,
     maxGradePct: alpine.maxGradePct,
@@ -90,6 +91,7 @@ export const BUILT_IN_ROUTES: RouteDefinition[] = [
     name: 'Kyoto — Arashiyama Parkway',
     subtitle: 'Arashiyama → Ogura Ridge → Takao • Cedar & bamboo climb • Out & back',
     theme: 'kyoto',
+    thumbnailUrl: '/images/routes/kyoto-arashiyama.webp',
     distanceM: kyoto.distanceM,
     elevationGainM: kyoto.elevationGainM,
     maxGradePct: kyoto.maxGradePct,
@@ -157,6 +159,72 @@ export const YOUTUBE_POV_PRESETS = [
     note: 'Japanese countryside morning cycling ride in 4K.',
   },
 ];
+
+const THEME_THUMBNAIL_URLS: Readonly<Record<ScenicTheme, string>> = {
+  alpine: '/images/routes/grimsel-pass.webp',
+  coastal: '/images/routes/pacific-coastal.webp',
+  kyoto: '/images/routes/kyoto-arashiyama.webp',
+};
+
+export const CUSTOM_GPX_THUMBNAIL_URL = '/images/routes/custom-gpx.webp';
+
+/**
+ * Resolves the display picture URL for a route selector card.
+ */
+export function resolveRouteThumbnailUrl(
+  route: Pick<RouteDefinition, 'thumbnailUrl' | 'theme' | 'isCustomGpx'>,
+): string {
+  if (route.thumbnailUrl && route.thumbnailUrl.trim().length > 0) {
+    return route.thumbnailUrl;
+  }
+  if (route.isCustomGpx) {
+    return CUSTOM_GPX_THUMBNAIL_URL;
+  }
+  return THEME_THUMBNAIL_URLS[route.theme];
+}
+
+/**
+ * Samples up to 48 points from a route elevation profile into an SVG sparkline.
+ * Uses a minimum 60 m vertical range so flat routes render calmly without spikes.
+ */
+export function buildRouteSparklinePoints(
+  points: readonly RoutePoint[],
+  width: number = 240,
+  height: number = 32,
+): { linePoints: string; areaPath: string } | null {
+  if (points.length < 2) return null;
+
+  const targetCount = Math.min(48, points.length);
+  const sampled: RoutePoint[] = [];
+  for (let i = 0; i < targetCount; i++) {
+    const idx = Math.round((i / (targetCount - 1)) * (points.length - 1));
+    sampled.push(points[idx]);
+  }
+
+  let minEle = Infinity;
+  let maxEle = -Infinity;
+  for (const pt of sampled) {
+    if (pt.elevationM < minEle) minEle = pt.elevationM;
+    if (pt.elevationM > maxEle) maxEle = pt.elevationM;
+  }
+  const rawSpan = Math.max(0, maxEle - minEle);
+  const span = Math.max(60, rawSpan);
+  const padTop = 4;
+  const padBottom = 3;
+  const usableH = Math.max(4, height - padTop - padBottom);
+  const baseOffset = rawSpan < 60 ? (60 - rawSpan) * 0.5 : 0;
+
+  const coords = sampled.map((pt, i) => {
+    const x = Math.round(((i / (sampled.length - 1)) * width) * 10) / 10;
+    const norm = (pt.elevationM - minEle + baseOffset) / span;
+    const y = Math.round((height - padBottom - norm * usableH) * 10) / 10;
+    return [x, y] as const;
+  });
+
+  const linePoints = coords.map(([x, y]) => `${x},${y}`).join(' ');
+  const areaPath = `M0,${height} ${coords.map(([x, y]) => `L${x},${y}`).join(' ')} L${width},${height} Z`;
+  return { linePoints, areaPath };
+}
 
 import { ZONE_PRESETS } from '../services/powerZones';
 
