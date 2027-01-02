@@ -11,6 +11,7 @@ import { createRiderPoseBlendState, solveRiderPose } from '../core/dynamics/ride
 import { resolveLoadout } from '../data/garageCatalog';
 import { resolveRiderStyle } from '../data/riderStyles';
 import { createCyclistRig3D } from '../engine3d';
+import { sampleSculptedHeadVertex } from '../engine3d/cyclist/headAndHelmet';
 
 const ALL_POSTURES = ['cruise', 'climb', 'climb-stand', 'sprint', 'tuck', 'offbike'] as const;
 
@@ -167,11 +168,61 @@ describe('Anthropometric bike frame sizing & dynamic fit (XS–XL road geometry)
     }
   });
 
-  it('provides smaller default body measurements and narrower handlebar width for female riders', () => {
+  it('provides 165 cm / XS default body measurements, 360 mm bar floor, and narrower female head sculpt', () => {
     const male = resolveBikeFit(undefined, undefined, 'male');
     const female = resolveBikeFit(undefined, undefined, 'female');
     expect(female.measurements.heightCm).toBe(DEFAULT_FEMALE_BODY_MEASUREMENTS.heightCm);
+    expect(female.measurements.heightCm).toBe(165);
+    expect(female.recommendedSize).toBe('XS');
+    expect(female.barHalfWidthM).toBeCloseTo(0.18, 4);
     expect(female.measurements.heightCm).toBeLessThan(male.measurements.heightCm);
     expect(female.barHalfWidthM).toBeLessThan(male.barHalfWidthM);
+
+    const maleCranium = sampleSculptedHeadVertex(Math.PI * 0.5, Math.PI * 0.5, 'male');
+    const femaleCranium = sampleSculptedHeadVertex(Math.PI * 0.5, Math.PI * 0.5, 'female');
+    expect(femaleCranium.x).toBeLessThan(maleCranium.x);
+
+    const maleJaw = sampleSculptedHeadVertex(Math.PI * 0.78, Math.PI * 0.5, 'male');
+    const femaleJaw = sampleSculptedHeadVertex(Math.PI * 0.78, Math.PI * 0.5, 'female');
+    expect(femaleJaw.x).toBeLessThan(maleJaw.x);
+
+    // Cleat-to-ankle lever scales proportionally with legScale
+    const style = resolveRiderStyle('power-climber');
+    const malePose = solveRiderPose(createRiderPoseBlendState(), 1.0, {
+      crankAngle: Math.PI / 2,
+      cadenceRpm: 90,
+      powerW: 200,
+      ftpW: 220,
+      gradePct: 0,
+      leanRad: 0,
+      elapsedTime: 0.4,
+      posture: 'cruise',
+      bbPosition: { x: 0, y: male.bbY, z: -0.08 },
+      style,
+      bikeFit: male,
+    });
+    const femalePose = solveRiderPose(createRiderPoseBlendState(), 1.0, {
+      crankAngle: Math.PI / 2,
+      cadenceRpm: 90,
+      powerW: 200,
+      ftpW: 220,
+      gradePct: 0,
+      leanRad: 0,
+      elapsedTime: 0.4,
+      posture: 'cruise',
+      bbPosition: { x: 0, y: female.bbY, z: -0.08 },
+      style,
+      bikeFit: female,
+    });
+    const lever = (p: typeof malePose) =>
+      Math.hypot(
+        p.legs[0].anklePos.x - p.legs[0].footPos.x,
+        p.legs[0].anklePos.y - p.legs[0].footPos.y,
+        p.legs[0].anklePos.z - p.legs[0].footPos.z,
+      );
+    const maleLever = lever(malePose);
+    const femaleLever = lever(femalePose);
+    expect(femaleLever).toBeLessThan(maleLever);
+    expect(femaleLever / maleLever).toBeCloseTo(female.legScale, 3);
   });
 });

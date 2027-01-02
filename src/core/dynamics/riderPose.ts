@@ -292,6 +292,7 @@ export function solveRiderPose(
   const upperArmLen = bikeFit?.upperArmLenM ?? 0.33;
   const forearmLen = bikeFit?.forearmLenM ?? 0.265;
   const torsoScale = bikeFit?.torsoScale ?? 1;
+  const footScale = bikeFit?.legScale ?? 1;
   const bbYDelta = bikeFit ? bikeFit.bbY - 0.268 : 0;
   const fitSaddleDeltaY = bikeFit?.saddleDeltaY ?? 0;
   const fitSaddleDeltaZ = bikeFit?.saddleDeltaZ ?? 0;
@@ -950,10 +951,20 @@ export function solveRiderPose(
     );
     const footRot = vec3(lerp(rShoePitch, 0, ob), lerp(0, s * 0.1, ob), lerp(bikeRoll, 0, ob));
 
-    const ankleOff = rotateEulerXYZ(vec3(0, 0.062, -0.124), footRot.x, footRot.y, footRot.z);
+    const ankleOff = rotateEulerXYZ(
+      vec3(0, 0.062 * footScale, -0.124 * footScale),
+      footRot.x,
+      footRot.y,
+      footRot.z,
+    );
     const anklePos = vec3(footPos.x + ankleOff.x, footPos.y + ankleOff.y, footPos.z + ankleOff.z);
 
-    const bridgeOff = rotateEulerXYZ(vec3(0, 0.048, -0.124), footRot.x, footRot.y, footRot.z);
+    const bridgeOff = rotateEulerXYZ(
+      vec3(0, 0.048 * footScale, -0.124 * footScale),
+      footRot.x,
+      footRot.y,
+      footRot.z,
+    );
     const sockBridgePos = vec3(
       footPos.x + bridgeOff.x,
       footPos.y + bridgeOff.y,

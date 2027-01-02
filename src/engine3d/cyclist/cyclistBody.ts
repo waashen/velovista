@@ -84,6 +84,7 @@ export function buildCyclistBody(
       thighLengthM,
       shinLengthM,
       hipBoneIndices: [13, 14],
+      gender,
     }),
     sculptedSkinMat,
   );

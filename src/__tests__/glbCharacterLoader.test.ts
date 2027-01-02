@@ -1563,6 +1563,235 @@ describe('GLB humanoid character loader, retargeting & exporter', () => {
       getNodeWorld(skin.joints[jointNames.indexOf('DEF-foot_L')]),
     );
 
+    const fingerNames = ['thumb', 'index', 'middle', 'ring', 'pinky'] as const;
+    const fingerBonePositions = new Map<string, THREE.Vector3>();
+    for (const side of ['L', 'R'] as const) {
+      for (const f of fingerNames) {
+        for (const lvl of ['01', '02', '03'] as const) {
+          const bName = `DEF-${f}_${lvl}_${side}`;
+          const jIdx = jointNames.indexOf(bName);
+          if (jIdx >= 0) {
+            fingerBonePositions.set(
+              bName,
+              new THREE.Vector3().setFromMatrixPosition(getNodeWorld(skin.joints[jIdx])),
+            );
+          }
+        }
+      }
+    }
+
+    // Compute chin-to-crown head height from vertices weighted > 0.5 to DEF-head,
+    // plus weighted vertex centroids for the 10 middle finger phalanges (02).
+    let headHeightY = 0;
+    const maxMidPhalanxOffset = { value: 0, worstBone: '' };
+    const headIdx = jointNames.indexOf('DEF-head');
+    const midPhalanxJoints = new Map<number, string>();
+    for (const side of ['L', 'R'] as const) {
+      for (const f of fingerNames) {
+        const bName = `DEF-${f}_02_${side}`;
+        const jIdx = jointNames.indexOf(bName);
+        if (jIdx >= 0) midPhalanxJoints.set(jIdx, bName);
+      }
+    }
+    const phalanxSums = new Map<number, { sum: THREE.Vector3; weight: number }>();
+    for (const jIdx of midPhalanxJoints.keys()) {
+      phalanxSums.set(jIdx, { sum: new THREE.Vector3(), weight: 0 });
+    }
+    const prim = bodyMesh.primitives[0] as {
+      attributes: {
+        POSITION: number;
+        JOINTS_0?: number;
+        WEIGHTS_0?: number;
+      };
+    };
+    if (
+      prim.attributes.JOINTS_0 !== undefined &&
+      prim.attributes.WEIGHTS_0 !== undefined
+    ) {
+      const readVecBytes = (accIdx: number) => {
+        const acc = gltf.accessors[accIdx];
+        const bv = gltf.bufferViews[acc.bufferView];
+        const stride = bv.extensions?.EXT_meshopt_compression?.byteStride ?? 0;
+        const bytes = decodeBufferView(acc.bufferView);
+        return {
+          acc,
+          dv: new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength),
+          stride,
+          offset: acc.byteOffset ?? 0,
+        };
+      };
+      const posR = readVecBytes(prim.attributes.POSITION);
+      const jntR = readVecBytes(prim.attributes.JOINTS_0);
+      const wgtR = readVecBytes(prim.attributes.WEIGHTS_0);
+      const pStride = posR.stride || (posR.acc.componentType === 5122 ? 8 : 12);
+      const jStride = jntR.stride || (jntR.acc.componentType === 5121 ? 4 : 8);
+      const wStride = wgtR.stride || (wgtR.acc.componentType === 5121 ? 4 : wgtR.acc.componentType === 5123 ? 8 : 16);
+      const vTmp = new THREE.Vector3();
+      let hMin = Infinity;
+      let hMax = -Infinity;
+      for (let i = 0; i < posR.acc.count; i++) {
+        const po = posR.offset + i * pStride;
+        const x =
+          posR.acc.componentType === 5122
+            ? posR.dv.getInt16(po, true) * scaleY
+            : posR.dv.getFloat32(po, true);
+        const y =
+          posR.acc.componentType === 5122
+            ? posR.dv.getInt16(po + 2, true) * scaleY
+            : posR.dv.getFloat32(po + 4, true);
+        const z =
+          posR.acc.componentType === 5122
+            ? posR.dv.getInt16(po + 4, true) * scaleY
+            : posR.dv.getFloat32(po + 8, true);
+        vTmp.set(x, y, z).applyMatrix4(meshToWorld);
+
+        const jo = jntR.offset + i * jStride;
+        const wo = wgtR.offset + i * wStride;
+        let hw = 0;
+        for (let k = 0; k < 4; k++) {
+          const j =
+            jntR.acc.componentType === 5121
+              ? jntR.dv.getUint8(jo + k)
+              : jntR.dv.getUint16(jo + k * 2, true);
+          const w =
+            wgtR.acc.componentType === 5121
+              ? wgtR.dv.getUint8(wo + k) / 255
+              : wgtR.acc.componentType === 5123
+                ? wgtR.dv.getUint16(wo + k * 2, true) / 65535
+                : wgtR.dv.getFloat32(wo + k * 4, true);
+          if (j === headIdx) hw += w;
+          const accEntry = phalanxSums.get(j);
+          if (accEntry && w > 0.05) {
+            accEntry.sum.addScaledVector(vTmp, w);
+            accEntry.weight += w;
+          }
+        }
+        if (hw > 0.5) {
+          if (vTmp.y < hMin) hMin = vTmp.y;
+          if (vTmp.y > hMax) hMax = vTmp.y;
+        }
+      }
+      if (Number.isFinite(hMin) && Number.isFinite(hMax)) {
+        headHeightY = hMax - hMin;
+      }
+      for (const [jIdx, bName] of midPhalanxJoints.entries()) {
+        const entry = phalanxSums.get(jIdx)!;
+        const pos02 = fingerBonePositions.get(bName);
+        const pos03 = fingerBonePositions.get(bName.replace('_02_', '_03_'));
+        if (entry.weight > 0 && pos02 && pos03) {
+          const centroid = entry.sum.clone().divideScalar(entry.weight);
+          const mid = pos02.clone().add(pos03).multiplyScalar(0.5);
+          const dist = mid.distanceTo(centroid);
+          if (dist > maxMidPhalanxOffset.value) {
+            maxMidPhalanxOffset.value = dist;
+            maxMidPhalanxOffset.worstBone = bName;
+          }
+        }
+      }
+    }
+
+    // Measure left bare-foot length (x > 0.02, below ankle + 1.5 cm)
+    let bareFootLen = 0;
+    {
+      const posAccF = gltf.accessors[prim.attributes.POSITION];
+      const bvF = gltf.bufferViews[posAccF.bufferView];
+      const strideF =
+        bvF.extensions?.EXT_meshopt_compression?.byteStride ??
+        (posAccF.componentType === 5122 ? 8 : 12);
+      const bytesF = decodeBufferView(posAccF.bufferView);
+      const dvF = new DataView(bytesF.buffer, bytesF.byteOffset, bytesF.byteLength);
+      const offF = posAccF.byteOffset ?? 0;
+      const vTmp = new THREE.Vector3();
+      let fMinZ = Infinity;
+      let fMaxZ = -Infinity;
+      for (let i = 0; i < posAccF.count; i++) {
+        const po = offF + i * strideF;
+        const x =
+          posAccF.componentType === 5122
+            ? dvF.getInt16(po, true) * scaleY
+            : dvF.getFloat32(po, true);
+        const y =
+          posAccF.componentType === 5122
+            ? dvF.getInt16(po + 2, true) * scaleY
+            : dvF.getFloat32(po + 4, true);
+        const z =
+          posAccF.componentType === 5122
+            ? dvF.getInt16(po + 4, true) * scaleY
+            : dvF.getFloat32(po + 8, true);
+        vTmp.set(x, y, z).applyMatrix4(meshToWorld);
+        if (vTmp.x > 0.02 && vTmp.y < ankleL.y + 0.015) {
+          if (vTmp.z < fMinZ) fMinZ = vTmp.z;
+          if (vTmp.z > fMaxZ) fMaxZ = vTmp.z;
+        }
+      }
+      if (Number.isFinite(fMinZ) && Number.isFinite(fMaxZ)) {
+        bareFootLen = fMaxZ - fMinZ;
+      }
+    }
+
+    // Measure left road-shoe outer length (x > 0.02 across all primitives)
+    let shoeLen = 0;
+    const shoeMeshIdx = gltf.meshes.findIndex((m) => m.name?.includes('Shoes'));
+    if (shoeMeshIdx >= 0) {
+      const shoeMesh = gltf.meshes[shoeMeshIdx];
+      const shoeNode = gltf.nodes.find((n) => n.mesh === shoeMeshIdx)!;
+      const sSkin = gltf.skins[shoeNode.skin ?? 0];
+      const sJointNames = sSkin.joints.map((j) => gltf.nodes[j]?.name ?? '');
+      const sIbmAcc = gltf.accessors[sSkin.inverseBindMatrices!];
+      const sIbmBytes = decodeBufferView(sIbmAcc.bufferView);
+      const sIbmView = new DataView(
+        sIbmBytes.buffer,
+        sIbmBytes.byteOffset,
+        sIbmBytes.byteLength,
+      );
+      const sIbmOff = sIbmAcc.byteOffset ?? 0;
+      const sPIdx = Math.max(0, sJointNames.indexOf('DEF-pelvis'));
+      const sArr = new Array<number>(16);
+      for (let k = 0; k < 16; k++) {
+        sArr[k] = sIbmView.getFloat32(sIbmOff + (sPIdx * 16 + k) * 4, true);
+      }
+      const shoeToWorld = getNodeWorld(sSkin.joints[sPIdx]).multiply(
+        new THREE.Matrix4().fromArray(sArr),
+      );
+      const vTmp = new THREE.Vector3();
+      let sMinZ = Infinity;
+      let sMaxZ = -Infinity;
+      for (const sPrim of shoeMesh.primitives) {
+        const sAcc = gltf.accessors[sPrim.attributes.POSITION];
+        const sBv = gltf.bufferViews[sAcc.bufferView];
+        const sStride =
+          sBv.extensions?.EXT_meshopt_compression?.byteStride ??
+          (sAcc.componentType === 5122 ? 8 : 12);
+        const sBytes = decodeBufferView(sAcc.bufferView);
+        const sDv = new DataView(sBytes.buffer, sBytes.byteOffset, sBytes.byteLength);
+        const sOff = sAcc.byteOffset ?? 0;
+        const sScale = sAcc.componentType === 5122 && sAcc.normalized ? 1 / 32767 : 1;
+        for (let i = 0; i < sAcc.count; i++) {
+          const po = sOff + i * sStride;
+          const x =
+            sAcc.componentType === 5122
+              ? sDv.getInt16(po, true) * sScale
+              : sDv.getFloat32(po, true);
+          const y =
+            sAcc.componentType === 5122
+              ? sDv.getInt16(po + 2, true) * sScale
+              : sDv.getFloat32(po + 4, true);
+          const z =
+            sAcc.componentType === 5122
+              ? sDv.getInt16(po + 4, true) * sScale
+              : sDv.getFloat32(po + 8, true);
+          vTmp.set(x, y, z).applyMatrix4(shoeToWorld);
+          if (vTmp.x > 0.02) {
+            if (vTmp.z < sMinZ) sMinZ = vTmp.z;
+            if (vTmp.z > sMaxZ) sMaxZ = vTmp.z;
+          }
+        }
+      }
+      if (Number.isFinite(sMinZ) && Number.isFinite(sMaxZ)) {
+        shoeLen = sMaxZ - sMinZ;
+      }
+    }
+
     return {
       gltf,
       bodyMesh,
@@ -1570,6 +1799,11 @@ describe('GLB humanoid character loader, retargeting & exporter', () => {
       heightY,
       thighLen: hipL.distanceTo(kneeL),
       shinLen: kneeL.distanceTo(ankleL),
+      headHeightY,
+      bareFootLen,
+      shoeLen,
+      fingerBonePositions,
+      maxMidPhalanxOffset,
     };
   };
 
@@ -1579,13 +1813,23 @@ describe('GLB humanoid character loader, retargeting & exporter', () => {
       relPath: 'public/models/cyclist/male-cyclist.glb',
       minHeight: 1.78,
       maxHeight: 1.82,
+      minBareFootLen: 0.266,
+      maxBareFootLen: 0.276,
+      minShoeLen: 0.28,
+      maxShoeLen: 0.29,
       requiredMaterials: ['Mat_Socks'],
     },
     {
       label: 'female',
       relPath: 'public/models/cyclist/female-cyclist.glb',
-      minHeight: 1.66,
-      maxHeight: 1.70,
+      minHeight: 1.635,
+      maxHeight: 1.665,
+      maxHeadHeight: 0.225,
+      minHeadHeight: 0.195,
+      minBareFootLen: 0.235,
+      maxBareFootLen: 0.245,
+      minShoeLen: 0.249,
+      maxShoeLen: 0.259,
       requiredMaterials: [
         'Mat_Jersey_Alpecin_Denim',
         'Mat_Jersey_White',
@@ -1601,9 +1845,31 @@ describe('GLB humanoid character loader, retargeting & exporter', () => {
     },
   ])(
     'ships $label cyclist GLB compressed with meshopt + WebP, expected height, 51 joints, thigh > shin, and 9 muscle morph targets',
-    async ({ relPath, minHeight, maxHeight, requiredMaterials }) => {
-      const { gltf, bodyMesh, jointNames, heightY, thighLen, shinLen } =
-        await inspectCompressedCyclistGlb(relPath);
+    async ({
+      relPath,
+      minHeight,
+      maxHeight,
+      minHeadHeight,
+      maxHeadHeight,
+      minBareFootLen,
+      maxBareFootLen,
+      minShoeLen,
+      maxShoeLen,
+      requiredMaterials,
+    }) => {
+      const {
+        gltf,
+        bodyMesh,
+        jointNames,
+        heightY,
+        thighLen,
+        shinLen,
+        headHeightY,
+        bareFootLen,
+        shoeLen,
+        fingerBonePositions,
+        maxMidPhalanxOffset,
+      } = await inspectCompressedCyclistGlb(relPath);
 
       expect(gltf.extensionsUsed).toContain('EXT_meshopt_compression');
       expect(gltf.extensionsUsed).toContain('EXT_texture_webp');
@@ -1634,6 +1900,30 @@ describe('GLB humanoid character loader, retargeting & exporter', () => {
       expect(heightY).toBeGreaterThanOrEqual(minHeight);
       expect(heightY).toBeLessThanOrEqual(maxHeight);
       expect(thighLen).toBeGreaterThan(shinLen);
+      if (minHeadHeight !== undefined && maxHeadHeight !== undefined) {
+        expect(headHeightY).toBeGreaterThanOrEqual(minHeadHeight);
+        expect(headHeightY).toBeLessThanOrEqual(maxHeadHeight);
+      }
+      expect(bareFootLen).toBeGreaterThanOrEqual(minBareFootLen);
+      expect(bareFootLen).toBeLessThanOrEqual(maxBareFootLen);
+      expect(shoeLen).toBeGreaterThanOrEqual(minShoeLen);
+      expect(shoeLen).toBeLessThanOrEqual(maxShoeLen);
+
+      // Guard against inverted or skin-detached finger bones across both hands
+      expect(fingerBonePositions.size).toBe(30);
+      for (const side of ['L', 'R'] as const) {
+        for (const f of ['thumb', 'index', 'middle', 'ring', 'pinky'] as const) {
+          const p1 = fingerBonePositions.get(`DEF-${f}_01_${side}`)!;
+          const p2 = fingerBonePositions.get(`DEF-${f}_02_${side}`)!;
+          const p3 = fingerBonePositions.get(`DEF-${f}_03_${side}`)!;
+          expect(p2.y, `DEF-${f}_01_${side} inverted upward`).toBeLessThan(p1.y);
+          expect(p3.y, `DEF-${f}_02_${side} inverted upward`).toBeLessThan(p2.y);
+        }
+      }
+      expect(
+        maxMidPhalanxOffset.value,
+        `middle phalanx bone-to-mesh offset exceeded on ${maxMidPhalanxOffset.worstBone}`,
+      ).toBeLessThan(0.008);
     },
   );
 });

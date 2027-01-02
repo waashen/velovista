@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { RiderGender } from '../../types/ride';
 import { sampleSculptedHeadVertex } from './headAndHelmet';
 
 const UP_Y = new THREE.Vector3(0, 1, 0);
@@ -933,6 +934,7 @@ export interface CurvedTorsoOptions {
   thighLengthM?: number;
   shinLengthM?: number;
   hipBoneIndices?: [number, number];
+  gender?: RiderGender;
   colorSample?: SurfaceColorSampler;
   sleeveColorSample?: (
     side: -1 | 1,
@@ -1959,6 +1961,7 @@ function sampleNeckRingPoint(
   radialOffset: number,
   outPos: THREE.Vector3,
   outDir: THREE.Vector3,
+  gender: RiderGender = 'male',
 ): { thetaHead: number; t: number; cr: number; cg: number; cb: number } {
   const t = n / TOTAL_NECK_RINGS;
   const thetaUniform = (j / radialSegs) * Math.PI * 2;
@@ -1973,7 +1976,7 @@ function sampleNeckRingPoint(
 
   // Target point: exact sculpted head seam ring transformed by Q_HEAD_REST around HEAD_CENTER_REST
   const phiJoin = neckHeadJoinPhi(thetaHead);
-  const hv = sampleSculptedHeadVertex(phiJoin, thetaHead);
+  const hv = sampleSculptedHeadVertex(phiJoin, thetaHead, gender);
   const pHeadLocal = new THREE.Vector3(hv.x, hv.y, hv.z).applyQuaternion(Q_HEAD_REST);
   const pEnd = pHeadLocal.clone().add(HEAD_CENTER_REST);
 
@@ -2055,6 +2058,7 @@ export function buildCurvedTorsoGeometry(options: CurvedTorsoOptions = {}): THRE
     thighLengthM = DEFAULT_THIGH_LEN_REST,
     shinLengthM = DEFAULT_SHIN_LEN_REST,
     hipBoneIndices = [13, 14],
+    gender = 'male',
     colorSample,
     sleeveColorSample,
     legColorSample,
@@ -2459,6 +2463,7 @@ export function buildCurvedTorsoGeometry(options: CurvedTorsoOptions = {}): THRE
           radOff,
           neckOutPos,
           neckOutDir,
+          gender,
         );
 
         const newIdx = positions.length / 3;
@@ -2551,7 +2556,7 @@ export function buildCurvedTorsoGeometry(options: CurvedTorsoOptions = {}): THRE
           const thetaHead = headAngleFromRingIndex(jWrap, radialSegs);
           const phiJoin = neckHeadJoinPhi(thetaHead);
           const phi = phiJoin * (1 - hf);
-          const hv = sampleSculptedHeadVertex(phi, thetaHead);
+          const hv = sampleSculptedHeadVertex(phi, thetaHead, gender);
           pTmp.set(hv.x, hv.y, hv.z).applyQuaternion(Q_HEAD_REST).add(HEAD_CENTER_REST);
 
           const newIdx = positions.length / 3;
@@ -2588,7 +2593,7 @@ export function buildCurvedTorsoGeometry(options: CurvedTorsoOptions = {}): THRE
       }
 
       // Crown pole vertex (phi = 0, outward normal +E_SUP_REST)
-      const crownSample = sampleSculptedHeadVertex(0, 0);
+      const crownSample = sampleSculptedHeadVertex(0, 0, gender);
       const crownPos = new THREE.Vector3(crownSample.x, crownSample.y, crownSample.z)
         .applyQuaternion(Q_HEAD_REST)
         .add(HEAD_CENTER_REST);

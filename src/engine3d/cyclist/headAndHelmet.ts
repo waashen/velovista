@@ -26,22 +26,27 @@ export interface SculptedHeadVertexSample {
  * (facing +Z, +Y up, +X left) for polar angle `phi ∈ [0, PI]` (0 = crown,
  * PI = under-chin) and azimuth `thetaHead ∈ [-PI, PI]` (0 = front face).
  */
-export function sampleSculptedHeadVertex(phi: number, thetaHead: number): SculptedHeadVertexSample {
+export function sampleSculptedHeadVertex(
+  phi: number,
+  thetaHead: number,
+  gender: RiderGender = 'male',
+): SculptedHeadVertexSample {
   const sinP = Math.sin(phi);
   const cosP = Math.cos(phi);
   const sinT = Math.sin(thetaHead);
   const cosT = Math.cos(thetaHead);
 
-  // Chiseled endurance-cyclist jawline & athletic square chin
+  const isFemale = gender === 'female';
+  // Chiseled endurance-cyclist jawline; female uses compact 165 cm / 53 kg oval taper
   const lowerT = Math.max(0, -cosP);
-  const jawNarrow = 1 - lowerT * lowerT * 0.42;
+  const jawNarrow = 1 - lowerT * lowerT * (isFemale ? 0.54 : 0.42);
 
-  let rx = 0.075 * jawNarrow;
-  const ry = cosP >= 0 ? 0.096 : 0.085;
-  const rz = cosT >= 0 ? 0.085 : 0.096;
+  let rx = (isFemale ? 0.0715 : 0.075) * jawNarrow;
+  const ry = isFemale ? (cosP >= 0 ? 0.092 : 0.078) : cosP >= 0 ? 0.096 : 0.085;
+  const rz = isFemale ? (cosT >= 0 ? 0.08 : 0.091) : cosT >= 0 ? 0.085 : 0.096;
 
   // Subtle temple flattening
-  rx -= gauss(cosP, 0.28, 0.26) * Math.pow(Math.abs(sinT), 2.5) * 0.0038;
+  rx -= gauss(cosP, 0.28, 0.26) * Math.pow(Math.abs(sinT), 2.5) * (isFemale ? 0.003 : 0.0038);
 
   let x = rx * sinP * sinT;
   let y = ry * cosP;
@@ -57,100 +62,151 @@ export function sampleSculptedHeadVertex(phi: number, thetaHead: number): Sculpt
     const absX = Math.abs(sinT * sinP);
     const ax = Math.abs(x);
 
-    // Defined supraorbital brow ridge framing shield eyewear
-    z += gauss(y, 0.023, 0.013) * gauss(absX, 0.29, 0.34) * frontMask * 0.0052;
+    // Supraorbital brow ridge framing shield eyewear (softened for female profile)
+    z +=
+      gauss(y, isFemale ? 0.022 : 0.023, 0.013) *
+      gauss(absX, isFemale ? 0.28 : 0.29, 0.34) *
+      frontMask *
+      (isFemale ? 0.0022 : 0.0052);
 
     // Clean orbital socket recess
-    z -= gauss(y, 0.009, 0.014) * gauss(absX, 0.36, 0.19) * frontMask * 0.006;
+    z -=
+      gauss(y, 0.009, 0.014) *
+      gauss(absX, isFemale ? 0.34 : 0.36, 0.19) *
+      frontMask *
+      (isFemale ? 0.0048 : 0.006);
 
-    // Athletic zygomatic cheekbone plane
-    const cheek = gauss(y, -0.01, 0.023) * gauss(absX, 0.6, 0.23) * frontMask;
-    z += cheek * 0.005;
-    x += Math.sign(x || 1) * cheek * 0.004;
+    // Athletic zygomatic cheekbone plane (higher & more sculpted on female reference)
+    const cheek =
+      gauss(y, isFemale ? -0.006 : -0.01, isFemale ? 0.02 : 0.023) *
+      gauss(absX, isFemale ? 0.56 : 0.6, 0.23) *
+      frontMask;
+    z += cheek * (isFemale ? 0.0058 : 0.005);
+    x += Math.sign(x || 1) * cheek * (isFemale ? 0.0034 : 0.004);
 
     // Straight athletic nose bridge, defined tip & nostril alae
-    const noseCenter = gauss(x, 0, 0.0135) * Math.pow(cosT, 4);
-    const noseBridge = gauss(y, 0.009, 0.021) * noseCenter * 0.011;
-    const noseTip = gauss(y, -0.012, 0.012) * gauss(x, 0, 0.014) * Math.pow(cosT, 5) * 0.02;
-    const alae = gauss(y, -0.02, 0.007) * gauss(ax, 0.01, 0.006) * Math.pow(cosT, 4) * 0.0045;
-    const subnasal = gauss(y, -0.026, 0.007) * gauss(x, 0, 0.018) * Math.pow(cosT, 4) * 0.005;
+    const noseCenter = gauss(x, 0, isFemale ? 0.011 : 0.0135) * Math.pow(cosT, 4);
+    const noseBridge = gauss(y, 0.009, 0.021) * noseCenter * (isFemale ? 0.0085 : 0.011);
+    const noseTip =
+      gauss(y, isFemale ? -0.011 : -0.012, isFemale ? 0.011 : 0.012) *
+      gauss(x, 0, isFemale ? 0.0115 : 0.014) *
+      Math.pow(cosT, 5) *
+      (isFemale ? 0.0145 : 0.02);
+    const alae =
+      gauss(y, isFemale ? -0.0185 : -0.02, 0.007) *
+      gauss(ax, isFemale ? 0.0085 : 0.01, 0.006) *
+      Math.pow(cosT, 4) *
+      (isFemale ? 0.0036 : 0.0045);
+    const subnasal =
+      gauss(y, isFemale ? -0.0245 : -0.026, 0.007) *
+      gauss(x, 0, isFemale ? 0.015 : 0.018) *
+      Math.pow(cosT, 4) *
+      (isFemale ? 0.004 : 0.005);
     z += noseBridge + noseTip + alae - subnasal;
 
     // Subtle philtrum dip & neutral determined lips
-    const philtrum = gauss(y, -0.03, 0.006) * gauss(x, 0, 0.005) * Math.pow(cosT, 4) * 0.0018;
-    const mouthW = gauss(x, 0, 0.027) * Math.pow(cosT, 3.5);
-    const upperLip = gauss(y, -0.036, 0.0065) * mouthW * 0.0044;
-    const mouthLine = gauss(y, -0.043, 0.006) * mouthW * 0.0042;
-    const lowerLip = gauss(y, -0.05, 0.007) * mouthW * 0.0042;
-    const mentoCrease = gauss(y, -0.059, 0.007) * mouthW * 0.0036;
+    const philtrum =
+      gauss(y, isFemale ? -0.028 : -0.03, 0.006) * gauss(x, 0, 0.005) * Math.pow(cosT, 4) * 0.0018;
+    const mouthW = gauss(x, 0, isFemale ? 0.024 : 0.027) * Math.pow(cosT, 3.5);
+    const upperLip = gauss(y, isFemale ? -0.0335 : -0.036, 0.0065) * mouthW * 0.0044;
+    const mouthLine = gauss(y, isFemale ? -0.04 : -0.043, 0.006) * mouthW * 0.0042;
+    const lowerLip = gauss(y, isFemale ? -0.0465 : -0.05, 0.007) * mouthW * (isFemale ? 0.0038 : 0.0042);
+    const mentoCrease =
+      gauss(y, isFemale ? -0.055 : -0.059, 0.007) * mouthW * (isFemale ? 0.0028 : 0.0036);
     z += upperLip - mouthLine + lowerLip - mentoCrease - philtrum;
 
-    // Strong athletic chin projection
-    z += gauss(y, -0.072, 0.018) * gauss(x, 0, 0.029) * Math.pow(cosT, 3) * 0.0105;
+    // Chin projection (neat softly rounded athletic chin on female vs strong square male chin)
+    z +=
+      gauss(y, isFemale ? -0.065 : -0.072, isFemale ? 0.016 : 0.018) *
+      gauss(x, 0, isFemale ? 0.02 : 0.029) *
+      Math.pow(cosT, 3) *
+      (isFemale ? 0.0065 : 0.0105);
 
     const faceMask = Math.pow(cosT, 2.2);
+    const eyeAx = isFemale ? 0.0235 : 0.025;
 
-    // Confident dark eyebrows
-    const browMask =
-      gauss(y, 0.021 - (ax - 0.024) * 0.1, 0.0042) *
-      gauss(ax, 0.026, 0.012) *
-      faceMask *
-      0.84;
-    cr = lerpNum(cr, 0.34, browMask);
-    cg = lerpNum(cg, 0.25, browMask);
-    cb = lerpNum(cb, 0.21, browMask);
+    // Eyebrows (arched honey-taupe on female, dark confident on male)
+    const browMask = isFemale
+      ? gauss(y, 0.0205 + gauss(ax, 0.027, 0.012) * 0.0028 - (ax - 0.024) * 0.06, 0.0032) *
+        gauss(ax, 0.024, 0.0115) *
+        faceMask *
+        0.82
+      : gauss(y, 0.021 - (ax - 0.024) * 0.1, 0.0042) *
+        gauss(ax, 0.026, 0.012) *
+        faceMask *
+        0.84;
+    cr = lerpNum(cr, isFemale ? 0.48 : 0.34, browMask);
+    cg = lerpNum(cg, isFemale ? 0.35 : 0.25, browMask);
+    cb = lerpNum(cb, isFemale ? 0.21 : 0.21, browMask);
 
     // Almond eyes / dark iris + lash line visible gently through smoke shield glass
     const eyeWhiteMask =
-      gauss(y, 0.009, 0.0038) * gauss(ax, 0.025, 0.0068) * faceMask * 0.65;
+      gauss(y, 0.009, 0.0038) * gauss(ax, eyeAx, 0.0068) * faceMask * 0.65;
     cr = lerpNum(cr, 0.94, eyeWhiteMask);
     cg = lerpNum(cg, 0.9, eyeWhiteMask);
     cb = lerpNum(cb, 0.87, eyeWhiteMask);
 
     const pupilMask =
-      gauss(y, 0.009, 0.0032) * gauss(ax, 0.025, 0.0032) * faceMask * 0.9;
+      gauss(y, 0.009, 0.0032) * gauss(ax, eyeAx, 0.0032) * faceMask * 0.9;
     cr = lerpNum(cr, 0.18, pupilMask);
     cg = lerpNum(cg, 0.16, pupilMask);
     cb = lerpNum(cb, 0.15, pupilMask);
 
     const lashMask =
-      gauss(y, 0.0122, 0.0018) * gauss(ax, 0.025, 0.0074) * faceMask * 0.85;
-    cr = lerpNum(cr, 0.22, lashMask);
-    cg = lerpNum(cg, 0.17, lashMask);
-    cb = lerpNum(cb, 0.16, lashMask);
+      gauss(y, 0.0122, isFemale ? 0.0021 : 0.0018) *
+      gauss(ax, eyeAx, isFemale ? 0.0076 : 0.0074) *
+      faceMask *
+      (isFemale ? 0.92 : 0.85);
+    cr = lerpNum(cr, isFemale ? 0.16 : 0.22, lashMask);
+    cg = lerpNum(cg, isFemale ? 0.12 : 0.17, lashMask);
+    cb = lerpNum(cb, isFemale ? 0.12 : 0.16, lashMask);
 
     // Soft nostril shadow
     const nostrilMask =
-      gauss(y, -0.0235, 0.0038) * gauss(ax, 0.0075, 0.0042) * Math.pow(cosT, 3) * 0.55;
+      gauss(y, isFemale ? -0.0215 : -0.0235, 0.0038) *
+      gauss(ax, isFemale ? 0.0068 : 0.0075, 0.0042) *
+      Math.pow(cosT, 3) *
+      0.55;
     cr = lerpNum(cr, 0.5, nostrilMask);
     cg = lerpNum(cg, 0.36, nostrilMask);
     cb = lerpNum(cb, 0.32, nostrilMask);
 
-    // Subtle muted lips + crisp lip-part line
+    // Subtle lips + crisp lip-part line (warm rose-terracotta on female)
+    const lipY = isFemale ? -0.0395 : -0.042;
     const lipMask =
-      gauss(y, -0.042, 0.0075) * gauss(ax, 0, 0.0165) * Math.pow(cosT, 3) * 0.72;
-    cr = lerpNum(cr, 0.82, lipMask);
-    cg = lerpNum(cg, 0.59, lipMask);
-    cb = lerpNum(cb, 0.54, lipMask);
+      gauss(y, lipY, 0.0075) *
+      gauss(ax, 0, isFemale ? 0.015 : 0.0165) *
+      Math.pow(cosT, 3) *
+      (isFemale ? 0.78 : 0.72);
+    cr = lerpNum(cr, isFemale ? 0.8 : 0.82, lipMask);
+    cg = lerpNum(cg, isFemale ? 0.46 : 0.59, lipMask);
+    cb = lerpNum(cb, isFemale ? 0.44 : 0.54, lipMask);
 
     const lipLineMask =
-      gauss(y, -0.0425, 0.0022) * gauss(ax, 0, 0.0145) * Math.pow(cosT, 3.5) * 0.78;
+      gauss(y, lipY - 0.0005, 0.0022) *
+      gauss(ax, 0, isFemale ? 0.0135 : 0.0145) *
+      Math.pow(cosT, 3.5) *
+      0.78;
     cr = lerpNum(cr, 0.52, lipLineMask);
     cg = lerpNum(cg, 0.35, lipLineMask);
     cb = lerpNum(cb, 0.32, lipLineMask);
 
     // Faint cheekbones / jawline sculpting shadow
     const jawShadow =
-      gauss(y, -0.038, 0.018) * gauss(ax, 0.056, 0.016) * Math.pow(cosT, 1.8) * 0.14;
+      gauss(y, isFemale ? -0.034 : -0.038, 0.018) *
+      gauss(ax, isFemale ? 0.052 : 0.056, 0.016) *
+      Math.pow(cosT, 1.8) *
+      0.14;
     cr = lerpNum(cr, 0.84, jawShadow);
     cg = lerpNum(cg, 0.78, jawShadow);
     cb = lerpNum(cb, 0.74, jawShadow);
   }
 
   // Clean submental underside tucking into neck with soft shadow
-  if (y < -0.068 && z < 0.035) {
+  const chinFoldY = isFemale ? -0.062 : -0.068;
+  if (y < chinFoldY && z < 0.035) {
     y += (0.035 - z) * 0.14;
-    const underShadow = Math.min(1, (-0.068 - y) * 35) * 0.28;
+    const underShadow = Math.min(1, (chinFoldY - y) * 35) * 0.28;
     cr = lerpNum(cr, 0.68, underShadow);
     cg = lerpNum(cg, 0.62, underShadow);
     cb = lerpNum(cb, 0.6, underShadow);
@@ -438,27 +494,28 @@ export function buildSeparatedHeadGear(
   headAnchor.add(headBodyGroup);
 
   for (const s of [-1, 1]) {
+    const earX = gender === 'female' ? 0.0685 : 0.072;
     const earOuter = new THREE.Mesh(
       new THREE.TorusGeometry(0.014, 0.005, 8, 12, Math.PI * 1.25),
       skinMat,
     );
-    earOuter.position.set(s * 0.072, -0.005, -0.008);
+    earOuter.position.set(s * earX, -0.005, -0.008);
     earOuter.rotation.y = s * Math.PI * 0.42;
     earOuter.rotation.z = s * 0.1;
     headBodyGroup.add(earOuter);
 
     const earLobe = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 8, 8), skinMat);
     earLobe.scale.set(0.65, 1.12, 0.85);
-    earLobe.position.set(s * 0.071, -0.015, -0.007);
+    earLobe.position.set(s * (earX - 0.001), -0.015, -0.007);
     headBodyGroup.add(earLobe);
   }
 
-  // Strictly rear/crown dark brown hair cap (every vertex satisfies z < 0.018)
+  // Strictly rear/crown hair cap (warm honey-blonde for female reference, dark brown for male)
   if (!isHolo) {
     const hairMat = new THREE.MeshStandardMaterial({
-      color: gender === 'female' ? 0x3b2618 : 0x241a14,
-      roughness: 0.84,
-      metalness: 0.02,
+      color: gender === 'female' ? 0xb88946 : 0x241a14,
+      roughness: gender === 'female' ? 0.56 : 0.84,
+      metalness: gender === 'female' ? 0.04 : 0.02,
       side: THREE.DoubleSide,
     });
     const hairMesh = new THREE.Mesh(buildRearHairGeometry(), hairMat);
@@ -540,6 +597,9 @@ export function buildSeparatedHeadGear(
   helmetGroup.name = 'apparelHelmet';
   helmetGroup.position.set(0, 0.003, -0.003);
   helmetGroup.rotation.x = -0.05;
+  if (gender === 'female') {
+    helmetGroup.scale.setScalar(0.93);
+  }
   headAnchor.add(helmetGroup);
 
   const outerShell = new THREE.Mesh(buildAeroHelmetShellGeometry(0, true), shellMat);
@@ -632,6 +692,9 @@ export function buildSeparatedHeadGear(
   // 3. TWO-TONE SPORT SHIELD SUNGLASSES (CGTrader Slide 10 style)
   const eyewearGroup = new THREE.Group();
   eyewearGroup.name = 'apparelEyewear';
+  if (gender === 'female') {
+    eyewearGroup.scale.setScalar(0.93);
+  }
   headAnchor.add(eyewearGroup);
 
   const whiteFrameMat = isHolo

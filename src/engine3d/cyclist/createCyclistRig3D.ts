@@ -508,6 +508,12 @@ export function createCyclistRig3D(options: CreateCyclistRigOptions): CyclistRig
     gender,
   });
 
+  if (Math.abs(bikeFit.legScale - 1) > 1e-4) {
+    for (const leg of anatomy.legJoints) {
+      leg.apparel.shoe.scale.setScalar(bikeFit.legScale);
+    }
+  }
+
   // Reusable scratch vectors (zero per-frame GC allocations)
   const vHip = new THREE.Vector3();
   const vKnee = new THREE.Vector3();

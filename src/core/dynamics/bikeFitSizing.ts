@@ -15,9 +15,9 @@ export const DEFAULT_BODY_MEASUREMENTS: RiderBodyMeasurements = {
 };
 
 export const DEFAULT_FEMALE_BODY_MEASUREMENTS: RiderBodyMeasurements = {
-  heightCm: 168,
-  inseamCm: 79.5,
-  armLengthCm: 55.5,
+  heightCm: 165,
+  inseamCm: 77.0,
+  armLengthCm: 53.5,
   frameSize: 'auto',
 };
 
@@ -348,25 +348,29 @@ export function resolveBikeFit(
   const deltaBbDropM = (spec.bbDropMm - 72) / 1000;
   const bbY = 0.268 - deltaBbDropM;
 
-  const barHalfWidthM = (spec.barWidthMm / 1000) * 0.5 * (gender === 'female' ? 0.9 : 1);
+  const rawBarHalfWidthM = (spec.barWidthMm / 1000) * 0.5;
+  const barHalfWidthM =
+    gender === 'female' ? Math.max(0.18, rawBarHalfWidthM * 0.935) : rawBarHalfWidthM;
   const barReachM = spec.barReachMm / 1000;
   const barDropM = spec.barDropMm / 1000;
   const deltaBarReachM = barReachM - 0.079;
   const deltaBarDropM = barDropM - 0.13;
 
+  // Biomechanical limb & torso scales (strictly 1.0 at default 180 / 84.5 / 59.5)
+  const legScale = isDefault ? 1 : clamp(inseamCm / 84.5, 0.78, 1.2);
+  const armScale = isDefault ? 1 : clamp(armLengthCm / 59.5, 0.78, 1.2);
+  const torsoScale = isDefault ? 1 : clamp((heightCm - inseamCm) / (180 - 84.5), 0.82, 1.18);
+
   // LeMond saddle height = 0.883 * inseam (projected along frame seat tube angle)
+  // plus proportional foot/ankle BDC stack compensation matching scaled ankleOff
   const lemondSaddleHeightMm = Math.round(inseamCm * 10 * 0.883);
   const deltaSaddleAlongTubeM = isDefault
     ? 0
     : clamp((inseamCm - 84.5) * 0.00883, -0.14, 0.15);
   const staRad = (spec.seatTubeAngleDeg * Math.PI) / 180;
-  const saddleDeltaY = deltaSaddleAlongTubeM * Math.sin(staRad) - deltaBbDropM;
+  const footStackDeltaY = isDefault ? 0 : (legScale - 1) * 0.068;
+  const saddleDeltaY = deltaSaddleAlongTubeM * Math.sin(staRad) - deltaBbDropM + footStackDeltaY;
   const saddleDeltaZ = -deltaSaddleAlongTubeM * Math.cos(staRad);
-
-  // Biomechanical limb & torso scales (strictly 1.0 at default 180 / 84.5 / 59.5)
-  const legScale = isDefault ? 1 : clamp(inseamCm / 84.5, 0.78, 1.2);
-  const armScale = isDefault ? 1 : clamp(armLengthCm / 59.5, 0.78, 1.2);
-  const torsoScale = isDefault ? 1 : clamp((heightCm - inseamCm) / (180 - 84.5), 0.82, 1.18);
 
   const thighLengthM = (style?.thighLengthM ?? 0.441) * legScale;
   const shinLengthM = (style?.shinLengthM ?? 0.432) * legScale;
