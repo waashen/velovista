@@ -30,7 +30,7 @@ import {
   solveSteadyStateSpeedMps,
   stepBikePhysics,
 } from '../services/physicsEngine';
-import { extractYouTubeVideoId } from '../services/videoSync';
+import { describeYouTubePlayerError, extractYouTubeVideoId } from '../services/videoSync';
 import {
   buildRouteCurveProfile,
   computeAsoClimbCategory,
@@ -632,5 +632,31 @@ describe('Power & heart-rate zones', () => {
     const ys = flatSpark!.linePoints.split(' ').map((p) => Number(p.split(',')[1]));
     expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(2);
     expect(buildRouteSparklinePoints([{ distanceM: 0, elevationM: 10, gradePct: 0 }])).toBeNull();
+  });
+
+  it('ships live YouTube POV presets, supports /live/ URLs, and maps error codes clearly', () => {
+    expect(extractYouTubeVideoId('https://www.youtube.com/live/GawrHqF4zw0?si=test')).toBe(
+      'GawrHqF4zw0',
+    );
+    expect(extractYouTubeVideoId('https://www.youtube.com/watch?v=GawrHqF4zw0EXTRA')).toBeNull();
+
+    const presetIds = YOUTUBE_POV_PRESETS.map((p) => p.videoId);
+    expect(presetIds).not.toContain('AaQuKnZodis');
+    expect(presetIds.length).toBeGreaterThanOrEqual(4);
+    for (const preset of YOUTUBE_POV_PRESETS) {
+      expect(extractYouTubeVideoId(preset.videoId)).toBe(preset.videoId);
+    }
+
+    const err100 = describeYouTubePlayerError(100);
+    const err101 = describeYouTubePlayerError(101);
+    const err150 = describeYouTubePlayerError(150);
+    const err153 = describeYouTubePlayerError(153);
+    const err2 = describeYouTubePlayerError(2);
+    const errDefault = describeYouTubePlayerError(undefined);
+    expect(err101).toBe(err150);
+    expect(new Set([err100, err101, err153, err2, errDefault]).size).toBe(5);
+    for (const msg of [err100, err101, err153, err2, errDefault]) {
+      expect(msg).not.toMatch(/local MP4/i);
+    }
   });
 });

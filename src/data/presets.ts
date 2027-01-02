@@ -144,19 +144,24 @@ export const BUILT_IN_WORKOUTS: WorkoutDefinition[] = [
 
 export const YOUTUBE_POV_PRESETS = [
   {
-    title: 'Swiss Alps Scenic Cycling (4K)',
+    title: 'Grimsel Pass Climb POV (4K)',
+    videoId: 'GawrHqF4zw0',
+    note: 'Innertkirchen to Grimsel Pass summit climb in the Swiss Alps (4K).',
+  },
+  {
+    title: 'Swiss Alps — Zermatt POV (4K)',
     videoId: 'ZrysTsGd6lM',
     note: 'Zermatt to the Matterhorn, Switzerland virtual ride.',
   },
   {
-    title: 'Dolomites Climb POV',
+    title: 'Dolomites Climb POV (4K)',
     videoId: 'a8vp2fljpuo',
     note: 'Passo Fedaia 4K climb in the Italian Dolomites.',
   },
   {
-    title: 'Japan Countryside Ride POV',
-    videoId: 'AaQuKnZodis',
-    note: 'Japanese countryside morning cycling ride in 4K.',
+    title: 'Kyoto Cycling POV (4K)',
+    videoId: 'QyCybordn70',
+    note: 'Kyoto scenic ride through Kiyomizu-dera & Gion in 4K.',
   },
 ];
 

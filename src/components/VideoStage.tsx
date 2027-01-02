@@ -9,6 +9,7 @@ import type {
   VideoSourceConfig,
 } from '../types/ride';
 import { ErrorBoundary } from './ErrorBoundary';
+import { describeYouTubePlayerError } from '../services/videoSync';
 
 const ThreeRoadStage = lazy(() => import('./ThreeRoadStage'));
 
@@ -71,6 +72,7 @@ interface VideoStageProps {
   suspended?: boolean;
   onFallbackToProcedural?: () => void;
   onFallbackToYouTube?: () => void;
+  onOpenRouteModal?: () => void;
   onRegisterCapture?: (fn: (() => HTMLCanvasElement | HTMLVideoElement | null) | null) => void;
   onStageFrame?: (source: HTMLCanvasElement | HTMLVideoElement) => void;
   isRecordingVideo?: boolean;
@@ -102,6 +104,7 @@ export function VideoStage({
   suspended,
   onFallbackToProcedural,
   onFallbackToYouTube,
+  onOpenRouteModal,
   onRegisterCapture,
   onStageFrame,
   isRecordingVideo,
@@ -200,6 +203,13 @@ export function VideoStage({
       const initial = livePropsRef.current;
       const origin = typeof window !== 'undefined' ? window.location.origin : undefined;
 
+      const ensureIframeReferrerPolicy = () => {
+        const iframe = ytMountRef.current?.querySelector('iframe');
+        if (iframe && !iframe.referrerPolicy) {
+          iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+        }
+      };
+
       ytPlayerRef.current = new window.YT.Player(playerEl, {
         videoId: activeYoutubeId,
         playerVars: {
@@ -215,6 +225,7 @@ export function VideoStage({
         events: {
           onReady: (e) => {
             if (cancelled) return;
+            ensureIframeReferrerPolicy();
             const live = livePropsRef.current;
             try {
               e.target.setVolume(live.volume);
@@ -241,14 +252,13 @@ export function VideoStage({
               }
             }
           },
-          onError: () => {
+          onError: (e) => {
             if (cancelled) return;
-            setYtError(
-              'YouTube stream unavailable or embedding disabled. You can switch to the 3D Scenic Road, pick another preset, or load a local MP4 file.',
-            );
+            setYtError(describeYouTubePlayerError(e?.data));
           },
         },
       });
+      ensureIframeReferrerPolicy();
     };
 
     if (window.YT?.Player) {
@@ -358,13 +368,20 @@ export function VideoStage({
         <div className="youtube-stage">
           <div ref={ytMountRef} className="youtube-iframe-mount" />
           {ytError && (
-            <div className="yt-fallback-banner">
+            <div className="yt-fallback-banner" role="alert">
               <p>{ytError}</p>
-              {onFallbackToProcedural && (
-                <button className="btn btn-primary" onClick={onFallbackToProcedural}>
-                  Switch to 3D Scenic Road
-                </button>
-              )}
+              <div className="inline-row" style={{ justifyContent: 'center', flexWrap: 'wrap' }}>
+                {onOpenRouteModal && (
+                  <button className="btn btn-primary" onClick={onOpenRouteModal}>
+                    Pick Another YouTube Video
+                  </button>
+                )}
+                {onFallbackToProcedural && (
+                  <button className="btn btn-outline" onClick={onFallbackToProcedural}>
+                    Switch to 3D Scenic Road
+                  </button>
+                )}
+              </div>
             </div>
           )}
         </div>

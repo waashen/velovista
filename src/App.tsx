@@ -533,6 +533,7 @@ export default function App() {
         volume={persisted.volume}
         suspended={activeModal === 'garage'}
         onFallbackToProcedural={media.fallbackToProcedural}
+        onOpenRouteModal={() => setActiveModal('route')}
         onFallbackToYouTube={() => {
           const preset = YOUTUBE_POV_PRESETS[0];
           if (preset) {
