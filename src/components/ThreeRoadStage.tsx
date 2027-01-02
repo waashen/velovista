@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type {
   CameraViewMode,
-  GhostVisualStyle,
   GraphicsQuality,
   LodAggressiveness,
   RiderLoadout,
@@ -81,6 +80,7 @@ import {
   getThemeFloraDensityConfig,
   loadCustomGlbRig,
   loadEzTreeTemplateCache,
+  resolveRingBufferSlotUpdate,
   sampleTerrainColor,
   sampleTerrainLandcover,
   sampleTerrainOffsetY,
@@ -105,7 +105,6 @@ interface ThreeRoadStageProps {
   ghostSpeedKmh: number;
   ghostWatts: number;
   ghostEnabled: boolean;
-  ghostStyle: GhostVisualStyle;
   isDrafting: boolean;
   cameraMode: CameraViewMode;
   graphicsQuality?: GraphicsQuality;
@@ -134,7 +133,6 @@ export function ThreeRoadStage(props: ThreeRoadStageProps) {
   const {
     route,
     theme,
-    ghostStyle,
     ghostWatts,
     isDrafting,
     graphicsQuality = 'balanced',
@@ -661,63 +659,80 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
       lastDecalSlot = Number.NaN;
     };
 
+    let cancelEzTreeIdle: (() => void) | null = null;
     if (quality.useEzTrees) {
-      void loadEzTreeTemplateCache(theme).then((loadedCache) => {
-        if (disposed || loadedCache.templates.size === 0) {
-          disposeEzTreeTemplateCache(loadedCache);
-          return;
-        }
-        ezTreeCache = loadedCache;
-
-        const upgradePool = (
-          pool: THREE.LOD[],
-          parentGroup: THREE.Group,
-          seedOffset: number,
-          side: 'left' | 'right',
-          isBackground: boolean,
-        ) => {
-          const nearDistM = isBackground ? bgNearM : lodPreset.lodNearM;
-          const farDistM = isBackground ? bgFarM : lodPreset.lodFarM;
-          for (let i = 0; i < pool.length; i++) {
-            const oldLod = pool[i];
-            const highDetail = isBackground
-              ? buildBackgroundTreeProp(theme, i + seedOffset, side, ezTreeCache)
-              : buildSceneryProp(theme, i + seedOffset, side, ezTreeCache);
-            if (!highDetail.userData.isEzTree) {
-              disposeObject3D(highDetail);
-              continue;
-            }
-            if (isBackground || !quality.treeShadows) {
-              setMeshShadowFlags(highDetail, false, false);
-            }
-            const midFallback = isBackground
-              ? buildBackgroundTreeProp(theme, i + seedOffset, side, undefined)
-              : buildSceneryProp(theme, i + seedOffset, side, undefined);
-            const nextLod = wrapPropWithLod(highDetail, {
-              nearDistM,
-              farDistM,
-              midFallback,
-            });
-            if (!isBackground) {
-              enableLayerRecursive(nextLod, WORLD_SHADOW_LAYER);
-            }
-            nextLod.position.copy(oldLod.position);
-            nextLod.rotation.copy(oldLod.rotation);
-            nextLod.scale.copy(oldLod.scale);
-            nextLod.visible = oldLod.visible;
-            parentGroup.remove(oldLod);
-            disposeObject3D(oldLod);
-            parentGroup.add(nextLod);
-            pool[i] = nextLod;
+      const startEzTreeLoad = () => {
+        if (disposed) return;
+        void loadEzTreeTemplateCache(theme).then((loadedCache) => {
+          if (disposed || loadedCache.templates.size === 0) {
+            disposeEzTreeTemplateCache(loadedCache);
+            return;
           }
-        };
+          ezTreeCache = loadedCache;
 
-        upgradePool(propLeftPool, propGroup, 0, 'left', false);
-        upgradePool(propRightPool, propGroup, 101, 'right', false);
-        upgradePool(bgLeftPool, bgTreeGroup, 211, 'left', true);
-        upgradePool(bgRightPool, bgTreeGroup, 307, 'right', true);
-        invalidateAllRibbonSlots();
-      });
+          const upgradePool = (
+            pool: THREE.LOD[],
+            parentGroup: THREE.Group,
+            seedOffset: number,
+            side: 'left' | 'right',
+            isBackground: boolean,
+          ) => {
+            const nearDistM = isBackground ? bgNearM : lodPreset.lodNearM;
+            const farDistM = isBackground ? bgFarM : lodPreset.lodFarM;
+            for (let i = 0; i < pool.length; i++) {
+              const oldLod = pool[i];
+              const highDetail = isBackground
+                ? buildBackgroundTreeProp(theme, i + seedOffset, side, ezTreeCache)
+                : buildSceneryProp(theme, i + seedOffset, side, ezTreeCache);
+              if (!highDetail.userData.isEzTree) {
+                disposeObject3D(highDetail);
+                continue;
+              }
+              if (isBackground || !quality.treeShadows) {
+                setMeshShadowFlags(highDetail, false, false);
+              }
+              const midFallback = isBackground
+                ? buildBackgroundTreeProp(theme, i + seedOffset, side, undefined)
+                : buildSceneryProp(theme, i + seedOffset, side, undefined);
+              const nextLod = wrapPropWithLod(highDetail, {
+                nearDistM,
+                farDistM,
+                midFallback,
+              });
+              if (!isBackground) {
+                enableLayerRecursive(nextLod, WORLD_SHADOW_LAYER);
+              }
+              nextLod.position.copy(oldLod.position);
+              nextLod.rotation.copy(oldLod.rotation);
+              nextLod.scale.copy(oldLod.scale);
+              nextLod.visible = oldLod.visible;
+              parentGroup.remove(oldLod);
+              disposeObject3D(oldLod);
+              parentGroup.add(nextLod);
+              pool[i] = nextLod;
+            }
+          };
+
+          upgradePool(propLeftPool, propGroup, 0, 'left', false);
+          upgradePool(propRightPool, propGroup, 101, 'right', false);
+          upgradePool(bgLeftPool, bgTreeGroup, 211, 'left', true);
+          upgradePool(bgRightPool, bgTreeGroup, 307, 'right', true);
+          invalidateAllRibbonSlots();
+        });
+      };
+
+      // Defer ez-tree compilation & WebP fetch off the critical first-frame mount path
+      const win = typeof window !== 'undefined' ? (window as Window & {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+        cancelIdleCallback?: (id: number) => void;
+      }) : null;
+      if (win?.requestIdleCallback && win?.cancelIdleCallback) {
+        const idleId = win.requestIdleCallback(startEzTreeLoad, { timeout: 600 });
+        cancelEzTreeIdle = () => win.cancelIdleCallback?.(idleId);
+      } else {
+        const timerId = setTimeout(startEzTreeLoad, 180);
+        cancelEzTreeIdle = () => clearTimeout(timerId);
+      }
     }
 
     // Segment start/finish arch gantries + open-road U-turn turnaround arches
@@ -800,7 +815,7 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
     );
     scene.add(playerContactShadow);
 
-    const ghostRig: CyclistRig3D = createCyclistRig3D({ role: 'ghost', ghostStyle });
+    const ghostRig: CyclistRig3D = createCyclistRig3D({ role: 'ghost' });
     let ghostShadowOn = quality.otherRiderShadows;
     if (!ghostShadowOn) {
       setMeshShadowFlags(ghostRig.root, false, false);
@@ -1346,15 +1361,23 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
         }
       }
 
-      // 2. World-slot-locked roadside scenery props (rebuild only on slot advance)
+      // 2. World-slot-locked roadside scenery props (incremental ring-buffer updates)
       const firstPropSlot = Math.floor((legDistM + propWindowStartM) / floraCfg.propSlotM);
-      if (firstPropSlot !== lastPropSlot) {
+      const propPlan = resolveRingBufferSlotUpdate({
+        firstSlot: firstPropSlot,
+        lastSlot: lastPropSlot,
+        count: propCount,
+        legDistM,
+        anchorZ: propAnchorZ,
+      });
+      if (propPlan.changed) {
         lastPropSlot = firstPropSlot;
-        propAnchorX = baseRoadX;
-        propAnchorY = baseRoadY;
-        propAnchorZ = legDistM;
-        for (let i = 0; i < propCount; i++) {
-          const slot = firstPropSlot + i;
+        if (propPlan.rebaseAnchor) {
+          propAnchorX = baseRoadX;
+          propAnchorY = baseRoadY;
+          propAnchorZ = legDistM;
+        }
+        for (let slot = propPlan.startSlot; slot < propPlan.endSlot; slot++) {
           const poolIdx = ((slot % propCount) + propCount) % propCount;
           const wd = slot * floraCfg.propSlotM;
           const canonS = toCanonS(wd);
@@ -1457,15 +1480,23 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
         propAnchorZ - legDistM,
       );
 
-      // 2.5. World-slot-locked background hillside canopy row (zero shadow-pass cost)
+      // 2.5. World-slot-locked background hillside canopy row (incremental ring-buffer updates)
       const firstBgSlot = Math.floor((legDistM + bgWindowStartM) / floraCfg.bgSlotM);
-      if (firstBgSlot !== lastBgSlot) {
+      const bgPlan = resolveRingBufferSlotUpdate({
+        firstSlot: firstBgSlot,
+        lastSlot: lastBgSlot,
+        count: bgCount,
+        legDistM,
+        anchorZ: bgAnchorZ,
+      });
+      if (bgPlan.changed) {
         lastBgSlot = firstBgSlot;
-        bgAnchorX = baseRoadX;
-        bgAnchorY = baseRoadY;
-        bgAnchorZ = legDistM;
-        for (let i = 0; i < bgCount; i++) {
-          const slot = firstBgSlot + i;
+        if (bgPlan.rebaseAnchor) {
+          bgAnchorX = baseRoadX;
+          bgAnchorY = baseRoadY;
+          bgAnchorZ = legDistM;
+        }
+        for (let slot = bgPlan.startSlot; slot < bgPlan.endSlot; slot++) {
           const poolIdx = ((slot % bgCount) + bgCount) % bgCount;
           const wd = slot * floraCfg.bgSlotM;
           const canonS = toCanonS(wd);
@@ -1538,15 +1569,23 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
         bgAnchorZ - legDistM,
       );
 
-      // 2a. World-slot-locked instanced grass tufts & accents (wind animated on GPU)
+      // 2a. World-slot-locked instanced grass tufts & accents (incremental ring-buffer updates)
       const firstGrassSlot = Math.floor((legDistM + grassWindowStartM) / floraCfg.grassSlotM);
-      if (firstGrassSlot !== lastGrassSlot) {
+      const grassPlan = resolveRingBufferSlotUpdate({
+        firstSlot: firstGrassSlot,
+        lastSlot: lastGrassSlot,
+        count: grassCount,
+        legDistM,
+        anchorZ: grassAnchorZ,
+      });
+      if (grassPlan.changed) {
         lastGrassSlot = firstGrassSlot;
-        grassAnchorX = baseRoadX;
-        grassAnchorY = baseRoadY;
-        grassAnchorZ = legDistM;
-        for (let i = 0; i < grassCount; i++) {
-          const slot = firstGrassSlot + i;
+        if (grassPlan.rebaseAnchor) {
+          grassAnchorX = baseRoadX;
+          grassAnchorY = baseRoadY;
+          grassAnchorZ = legDistM;
+        }
+        for (let slot = grassPlan.startSlot; slot < grassPlan.endSlot; slot++) {
           const idx = ((slot % grassCount) + grassCount) % grassCount;
           const wd = slot * floraCfg.grassSlotM;
           const canonS = toCanonS(wd);
@@ -1664,13 +1703,21 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
       );
 
       const firstAccentSlot = Math.floor((legDistM + accentWindowStartM) / floraCfg.accentSlotM);
-      if (firstAccentSlot !== lastAccentSlot) {
+      const accentPlan = resolveRingBufferSlotUpdate({
+        firstSlot: firstAccentSlot,
+        lastSlot: lastAccentSlot,
+        count: accentCount,
+        legDistM,
+        anchorZ: accentAnchorZ,
+      });
+      if (accentPlan.changed) {
         lastAccentSlot = firstAccentSlot;
-        accentAnchorX = baseRoadX;
-        accentAnchorY = baseRoadY;
-        accentAnchorZ = legDistM;
-        for (let i = 0; i < accentCount; i++) {
-          const slot = firstAccentSlot + i;
+        if (accentPlan.rebaseAnchor) {
+          accentAnchorX = baseRoadX;
+          accentAnchorY = baseRoadY;
+          accentAnchorZ = legDistM;
+        }
+        for (let slot = accentPlan.startSlot; slot < accentPlan.endSlot; slot++) {
           const idx = ((slot % accentCount) + accentCount) % accentCount;
           const wd = slot * floraCfg.accentSlotM;
           const canonS = toCanonS(wd);
@@ -1770,13 +1817,21 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
 
       // 2b. World-slot-locked roadside delineator posts & road-hugging surface decals
       const firstDelinSlot = Math.floor((legDistM + delinWindowStartM) / DELINEATOR_SLOT_M);
-      if (firstDelinSlot !== lastDelinSlot) {
+      const delinPlan = resolveRingBufferSlotUpdate({
+        firstSlot: firstDelinSlot,
+        lastSlot: lastDelinSlot,
+        count: DELINEATOR_COUNT,
+        legDistM,
+        anchorZ: delinAnchorZ,
+      });
+      if (delinPlan.changed) {
         lastDelinSlot = firstDelinSlot;
-        delinAnchorX = baseRoadX;
-        delinAnchorY = baseRoadY;
-        delinAnchorZ = legDistM;
-        for (let i = 0; i < DELINEATOR_COUNT; i++) {
-          const slot = firstDelinSlot + i;
+        if (delinPlan.rebaseAnchor) {
+          delinAnchorX = baseRoadX;
+          delinAnchorY = baseRoadY;
+          delinAnchorZ = legDistM;
+        }
+        for (let slot = delinPlan.startSlot; slot < delinPlan.endSlot; slot++) {
           const poolIdx = ((slot % DELINEATOR_COUNT) + DELINEATOR_COUNT) % DELINEATOR_COUNT;
           const wd = slot * DELINEATOR_SLOT_M;
           const canonS = toCanonS(wd);
@@ -1823,13 +1878,21 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
       );
 
       const firstDecalSlot = Math.floor((legDistM + decalWindowStartM) / DECAL_SLOT_M);
-      if (firstDecalSlot !== lastDecalSlot) {
+      const decalPlan = resolveRingBufferSlotUpdate({
+        firstSlot: firstDecalSlot,
+        lastSlot: lastDecalSlot,
+        count: DECAL_COUNT,
+        legDistM,
+        anchorZ: decalAnchorZ,
+      });
+      if (decalPlan.changed) {
         lastDecalSlot = firstDecalSlot;
-        decalAnchorX = baseRoadX;
-        decalAnchorY = baseRoadY;
-        decalAnchorZ = legDistM;
-        for (let i = 0; i < DECAL_COUNT; i++) {
-          const slot = firstDecalSlot + i;
+        if (decalPlan.rebaseAnchor) {
+          decalAnchorX = baseRoadX;
+          decalAnchorY = baseRoadY;
+          decalAnchorZ = legDistM;
+        }
+        for (let slot = decalPlan.startSlot; slot < decalPlan.endSlot; slot++) {
           const poolIdx = ((slot % DECAL_COUNT) + DECAL_COUNT) % DECAL_COUNT;
           const entry = decalPool[poolIdx];
           const wd = slot * DECAL_SLOT_M;
@@ -2183,6 +2246,7 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
 
     return () => {
       disposed = true;
+      cancelEzTreeIdle?.();
       propsRef.current.onRegisterCapture?.(null);
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
@@ -2195,7 +2259,7 @@ vFloraTip = clamp( position.y * 2.2, 0.0, 1.0 );
       outdoorEnv.dispose();
       teardownRenderer(renderer);
     };
-  }, [route, theme, ghostStyle, graphicsQuality, lodAggressiveness, shadowSoftness]);
+  }, [route, theme, graphicsQuality, lodAggressiveness, shadowSoftness]);
 
   return (
     <div className="three-stage-wrap">

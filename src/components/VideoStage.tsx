@@ -1,7 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import type {
   CameraViewMode,
-  GhostVisualStyle,
   GraphicsQuality,
   LodAggressiveness,
   RiderLoadout,
@@ -59,7 +58,6 @@ interface VideoStageProps {
   ghostSpeedKmh: number;
   ghostWatts: number;
   ghostEnabled: boolean;
-  ghostStyle: GhostVisualStyle;
   isDrafting: boolean;
   cameraMode: CameraViewMode;
   graphicsQuality?: GraphicsQuality;
@@ -91,7 +89,6 @@ export function VideoStage({
   ghostSpeedKmh,
   ghostWatts,
   ghostEnabled,
-  ghostStyle,
   isDrafting,
   cameraMode,
   graphicsQuality,
@@ -327,7 +324,6 @@ export function VideoStage({
               ghostSpeedKmh={ghostSpeedKmh}
               ghostWatts={ghostWatts}
               ghostEnabled={ghostEnabled}
-              ghostStyle={ghostStyle}
               isDrafting={isDrafting}
               cameraMode={cameraMode}
               graphicsQuality={graphicsQuality}

@@ -68,9 +68,45 @@ function velotorqSwPrecache(): Plugin {
   };
 }
 
+const EZ_TREE_SRC_ENTRY = path.resolve(
+  'node_modules/@dgreenheck/ez-tree/src/lib/index.js',
+);
+const EZ_TREE_TEXTURES_SHIM = path.resolve(
+  'src/engine3d/world/ezTreeTextures.ts',
+);
+
+/**
+ * Aliases `@dgreenheck/ez-tree` to its unbundled MIT ESM source (`src/lib/`)
+ * and replaces base64-inlined 1K textures with lazy 512×512 WebP assets,
+ * shrinking the `ez-tree` JS chunk from ~4 MB to <40 kB.
+ */
+function velotorqEzTreeSlim(): Plugin {
+  return {
+    name: 'velotorq-ez-tree-slim',
+    enforce: 'pre',
+    resolveId(id, importer) {
+      if (id === '@dgreenheck/ez-tree') {
+        return EZ_TREE_SRC_ENTRY;
+      }
+      const normImporter = importer ? importer.replace(/\\/g, '/') : '';
+      if (normImporter.includes('/@dgreenheck/ez-tree/src/lib/')) {
+        if (id === './textures' || id === './textures.js') {
+          return EZ_TREE_TEXTURES_SHIM;
+        }
+        if (id.startsWith('.') && !path.extname(id)) {
+          const base = path.resolve(path.dirname(normImporter), id);
+          if (fs.existsSync(`${base}.js`)) return `${base}.js`;
+          if (fs.existsSync(path.join(base, 'index.js'))) return path.join(base, 'index.js');
+        }
+      }
+      return null;
+    },
+  };
+}
+
 export default defineConfig({
   base: '/',
-  plugins: [react(), velotorqSwPrecache()],
+  plugins: [velotorqEzTreeSlim(), react(), velotorqSwPrecache()],
   server: {
     port: 5173,
     strictPort: true,
@@ -81,11 +117,15 @@ export default defineConfig({
     strictPort: true,
   },
   build: {
+    assetsInlineLimit: 4096,
     chunkSizeWarningLimit: 700,
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('node_modules/three')) return 'three-vendor';
+          if (id.includes('@dgreenheck/ez-tree') || id.includes('ezTreeTextures')) {
+            return 'ez-tree';
+          }
+          if (id.includes('node_modules/three/build/')) return 'three-vendor';
           if (id.includes('node_modules/react') || id.includes('node_modules/react-dom')) {
             return 'react-vendor';
           }
@@ -97,5 +137,10 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/__tests__/**/*.test.ts'],
+    server: {
+      deps: {
+        inline: ['@dgreenheck/ez-tree'],
+      },
+    },
   },
 });

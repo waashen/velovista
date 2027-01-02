@@ -172,3 +172,9 @@ export {
   type CameraRigState,
   type UpdateStageCameraParams,
 } from './world/cameraController';
+export {
+  DEFAULT_MAX_ANCHOR_DRIFT_M,
+  resolveRingBufferSlotUpdate,
+  type RingBufferSlotPlan,
+  type RingBufferSlotPlanInput,
+} from './world/ringBufferSlots';

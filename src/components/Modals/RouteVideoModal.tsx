@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
-import { Film, Globe, Mountain, Sparkles, Upload, X, Youtube } from 'lucide-react';
+import { Film, Globe, Mountain, Upload, X, Youtube } from 'lucide-react';
 import type {
-  GhostVisualStyle,
   RouteDefinition,
   ScenicTheme,
   UnitSystem,
@@ -21,8 +20,6 @@ interface RouteVideoModalProps {
   onImportGpxRoute: (route: RouteDefinition) => void;
   videoSource: VideoSourceConfig;
   onSelectVideoSource: (src: VideoSourceConfig) => void;
-  ghostStyle: GhostVisualStyle;
-  onChangeGhostStyle: (style: GhostVisualStyle) => void;
   unitSystem?: UnitSystem;
 }
 
@@ -35,8 +32,6 @@ export function RouteVideoModal({
   onImportGpxRoute,
   videoSource,
   onSelectVideoSource,
-  ghostStyle,
-  onChangeGhostStyle,
   unitSystem = 'metric',
 }: RouteVideoModalProps) {
   const [ytInput, setYtInput] = useState('');
@@ -161,22 +156,6 @@ export function RouteVideoModal({
                     : linkedTheme.desc}
                 </span>
               </button>
-            </div>
-
-            <div className="model-options-row">
-              <div className="model-style-toggle">
-                <span className="mini-option-label">
-                  <Sparkles size={13} /> Ghost Pacer 3D Style
-                </span>
-                <div className="mini-pill-group">
-                  <button
-                    className={`mini-pill ${ghostStyle === 'holoreplay' ? 'active' : ''}`}
-                    onClick={() => onChangeGhostStyle('holoreplay')}
-                  >
-                    HoloReplay
-                  </button>
-                </div>
-              </div>
             </div>
           </div>
 

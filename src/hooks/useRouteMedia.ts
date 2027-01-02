@@ -9,16 +9,16 @@ export interface CustomModelAsset {
 }
 
 export const DEFAULT_MALE_CYCLIST_MODEL: CustomModelAsset = {
-  url: '/models/velovista-quad-cyclist.glb',
-  fileName: 'velovista-quad-cyclist.glb',
+  url: '/models/cyclist/male-cyclist.glb',
+  fileName: 'male-cyclist.glb',
 };
 
 export const DEFAULT_FEMALE_CYCLIST_MODEL: CustomModelAsset = {
-  url: '/models/velotorq-female-cyclist.glb',
-  fileName: 'velotorq-female-cyclist.glb',
+  url: '/models/cyclist/female-cyclist.glb',
+  fileName: 'female-cyclist.glb',
 };
 
-/** Enabled now that public/models/velotorq-female-cyclist.glb is exported and compressed. */
+/** Enabled now that public/models/cyclist/female-cyclist.glb is exported and compressed. */
 export const HAS_BUILT_IN_FEMALE_GLB = true;
 
 /** Default built-in rider avatar (male). Kept for backward compatibility. */
@@ -35,6 +35,10 @@ export function isBuiltInCyclistModelUrl(url: string | null | undefined): boolea
   return (
     url === DEFAULT_MALE_CYCLIST_MODEL.url ||
     url === DEFAULT_FEMALE_CYCLIST_MODEL.url ||
+    url === './models/cyclist/male-cyclist.glb' ||
+    url === './models/cyclist/female-cyclist.glb' ||
+    url === '/models/velovista-quad-cyclist.glb' ||
+    url === '/models/velotorq-female-cyclist.glb' ||
     url === './models/velovista-quad-cyclist.glb' ||
     url === './models/velotorq-female-cyclist.glb'
   );

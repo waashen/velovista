@@ -52,10 +52,9 @@ import {
 describe('3D cyclist engine, kinematics & disposal', () => {
   it('builds, animates (seated & standing), and disposes 3D cyclist rigs without NaNs', () => {
     const player = createCyclistRig3D({ role: 'player' });
-    const holo = createCyclistRig3D({ role: 'ghost', ghostStyle: 'holoreplay' });
-    const robo = createCyclistRig3D({ role: 'ghost', ghostStyle: 'robopacer' });
+    const holo = createCyclistRig3D({ role: 'ghost' });
 
-    for (const rig of [player, holo, robo]) {
+    for (const rig of [player, holo]) {
       expect(rig.root.children.length).toBeGreaterThan(0);
       rig.update(0.016, {
         crankAngle: 1.2,
@@ -230,8 +229,7 @@ describe('3D cyclist engine, kinematics & disposal', () => {
   it('builds finite sculpted head, helmet, and shield eyewear for player and ghost rigs', () => {
     const configs = [
       { role: 'player' as const, apparel: APPAREL_CATALOG[0] },
-      { role: 'ghost' as const, ghostStyle: 'holoreplay' as const },
-      { role: 'ghost' as const, ghostStyle: 'robopacer' as const },
+      { role: 'ghost' as const },
     ];
 
     for (const cfg of configs) {
@@ -1873,8 +1871,7 @@ describe('3D cyclist engine, kinematics & disposal', () => {
         ...loadout,
         apparel: { ...loadout.apparel, rainbowBands: true },
       });
-      const holoRig = createRigFresh({ role: 'ghost', ghostStyle: 'holoreplay' });
-      const roboRig = createRigFresh({ role: 'ghost', ghostStyle: 'robopacer' });
+      const holoRig = createRigFresh({ role: 'ghost' });
 
       const lycraMaps = loadMicroMaps('lycra')!;
       const bibMaps = loadMicroMaps('bibs')!;
@@ -1943,12 +1940,9 @@ describe('3D cyclist engine, kinematics & disposal', () => {
       expect(dMinV).toBeCloseTo(0, 4);
       expect(dMaxV).toBeCloseTo(1, 4);
 
-      // Ghosts stay unchanged (holo = ShaderMaterial, robo = MeshStandardMaterial non-physical)
+      // Ghost uses HoloReplay ShaderMaterial
       const holoJersey = holoRig.root.getObjectByName('jerseyShell') as THREE.Mesh;
       expect(holoJersey.material).toBeInstanceOf(THREE.ShaderMaterial);
-      const roboJersey = roboRig.root.getObjectByName('jerseyShell') as THREE.Mesh;
-      expect(roboJersey.material).toBeInstanceOf(THREE.MeshStandardMaterial);
-      expect(roboJersey.material).not.toBeInstanceOf(THREE.MeshPhysicalMaterial);
 
       // Verify outward-biased jersey & bib crease AO variation & sock top-cuff band relief
       const jerseyMesh = playerRig.root.getObjectByName('jerseyShell') as THREE.SkinnedMesh;
@@ -1987,7 +1981,6 @@ describe('3D cyclist engine, kinematics & disposal', () => {
 
       playerRig.dispose();
       holoRig.dispose();
-      roboRig.dispose();
     } finally {
       vi.resetModules();
       if (origDocument === undefined) {

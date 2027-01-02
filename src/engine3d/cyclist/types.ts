@@ -2,7 +2,6 @@ import type * as THREE from 'three';
 import type {
   ApparelCatalogItem,
   BikeCatalogItem,
-  GhostVisualStyle,
   RiderBodyMeasurements,
   RiderGender,
   RiderStyleProfile,
@@ -57,7 +56,6 @@ export interface CyclistRig3D {
 
 export interface CreateCyclistRigOptions {
   role: 'player' | 'ghost' | 'ambient';
-  ghostStyle?: GhostVisualStyle;
   jerseyColor?: number;
   accentColor?: number;
   bibColor?: number;
@@ -71,7 +69,6 @@ export interface CreateCyclistRigOptions {
 
 export interface CyclistMaterials {
   isHolo: boolean;
-  isRobo: boolean;
   castShadow: boolean;
   holoMaterials: THREE.ShaderMaterial[];
   trackMat: <T extends THREE.Material>(m: T) => T;

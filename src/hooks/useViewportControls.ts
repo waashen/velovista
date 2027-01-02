@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { CameraViewMode, GhostVisualStyle } from '../types/ride';
+import type { CameraViewMode } from '../types/ride';
 import type {
   BikeComputerPage,
   RideToast,
@@ -31,7 +31,6 @@ export function useViewportControls(options: UseViewportControlsOptions = {}) {
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [cameraMode, setCameraMode] = useState<CameraViewMode>('chase');
-  const [ghostStyle, setGhostStyle] = useState<GhostVisualStyle>('holoreplay');
 
   // Screen Wake Lock during active rides so laptops/tablets stay awake
   useEffect(() => {
@@ -152,8 +151,6 @@ export function useViewportControls(options: UseViewportControlsOptions = {}) {
     isFullscreen,
     cameraMode,
     setCameraMode,
-    ghostStyle,
-    setGhostStyle,
     toggleFullscreen,
     cycleCamera,
     cycleRouteOverlay,

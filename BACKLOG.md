@@ -1,6 +1,6 @@
 # VeloTorq Engineering Backlog & Roadmap
 
-**Current Baseline:** `v1.2.0` · **Tests:** 18/18 suites, 187/187 passing · **Live App:** https://velotorq.com/  
+**Current Baseline:** `v1.2.0` · **Tests:** 19/19 suites, 191/191 passing · **Live App:** https://velotorq.com/  
 **Companion Doc:** Founder strategy, pricing, Free vs. Pro split, and launch checklist live in `docs/private/MONETIZATION_PLAN.md` *(gitignored)*.  
 **Task IDs, Owners & Merge State:** Open tasks use permanent sequential IDs (`VT-01`, `VT-02`, …; **next free ID: `VT-47`**), an owner tag (**`[AGENT]`** via the `next-task` skill or **`[HUMAN]`**), and explicit merge state when checked off: `- [x] ... *(pending merge: \`feat/vt-xx\`)*` on a feature branch → `- [x] ... *(merged)*` once merged into `main`. Never renumber existing IDs when tasks move between weeks or stages.
 
@@ -113,7 +113,7 @@
 - [ ] **`VT-21` `[AGENT]` Sign in with Google OAuth:** Implement `/auth/google/start` & `/auth/google/callback` (OIDC Auth Code + PKCE, requiring `email_verified: true`) resolving seamlessly to the same `users.email` (`user_id`) created by Email OTP.
 - [ ] **`VT-22` `[AGENT]` Daily Trial & Seasonal Win-Back Cron:** Add a single Cloudflare Workers scheduled daily cron reading `trial_ends_at` / `paused_at` in D1 to send Day-11 / Day-14 trial expiry reminders (ship by Feb 7) and autumn pause win-back emails via Resend.
 - [ ] **`VT-23` `[AGENT]` `.erg` & `.mrc` Workout Importers:** Extend the `.zwo` parser to support `.erg` and `.mrc` files.
-- [ ] **`VT-24` `[AGENT]` Cleanup & Bundle Diet:** Restructure `public/models/` & `assets/blender/` into `cyclist/`, `bike/`, `wheels/`, `apparel/` (`male-cyclist.glb`, `female-cyclist.glb`), fully remove dead `RoboPacer` code, implement incremental ring-buffer slot updates (`ThreeRoadStage.tsx`), and trim `/app` initial load (`ez-tree.es` 3.8 MB).
+- [x] **`VT-24` `[AGENT]` Cleanup & Bundle Diet:** Restructure `public/models/` & `assets/blender/` into `cyclist/`, `bike/`, `wheels/`, `apparel/` (`male-cyclist.glb`, `female-cyclist.glb`), fully remove dead `RoboPacer` code, implement incremental ring-buffer slot updates (`ThreeRoadStage.tsx`), and trim `/app` initial load (`ez-tree.es` 3.8 MB). *(merged)*
 
 ### Cycling-Specific Physics Differentiation *(Pure TS, Zero GPU Bloat)*
 - [ ] **`VT-25` `[AGENT]` Customizable Real Outdoor Drivetrains:** Let riders select authentic outdoor gearing (`50/34`, `52/36`, `53/39` chainrings × `11–30`, `11–34` cassettes) in Garage/Settings rather than fixed arcade gear steps.

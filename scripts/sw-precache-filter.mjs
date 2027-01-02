@@ -1,5 +1,5 @@
 const HEAVY_PRECACHE_CHUNK_RE =
-  /^\/assets\/(three-vendor|ez-tree|ThreeRoadStage|terrainEngine|draco_|mp4-muxer|GarageModal|SettingsSummaryModal|ReportTrainerIssueModal|App-)/i;
+  /^\/assets\/(three-vendor|ez-tree|ThreeRoadStage|terrainEngine|draco_|mp4-muxer|GLTFLoader|GLTFExporter|DRACOLoader|meshopt_decoder|SkeletonUtils|GarageModal|SettingsSummaryModal|ReportTrainerIssueModal|App-)/i;
 
 /**
  * Excludes heavy 3D/GLB/WASM/cockpit bundles from the `/` Service Worker precache

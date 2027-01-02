@@ -431,18 +431,11 @@ export async function loadGlbCharacter(
   const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
   const loader = new GLTFLoader();
 
-  let dracoLoader: { dispose(): void } | null = null;
   const { MeshoptDecoder } = await import(
     'three/examples/jsm/libs/meshopt_decoder.module.js'
   );
   await MeshoptDecoder.ready;
   loader.setMeshoptDecoder(MeshoptDecoder);
-  if (typeof window !== 'undefined') {
-    const { DRACOLoader } = await import('three/examples/jsm/loaders/DRACOLoader.js');
-    const dl = new DRACOLoader();
-    loader.setDRACOLoader(dl);
-    dracoLoader = dl;
-  }
 
   let gltf;
   try {
@@ -458,8 +451,6 @@ export async function loadGlbCharacter(
       );
     }
     throw err;
-  } finally {
-    dracoLoader?.dispose();
   }
 
   const root = new THREE.Group();

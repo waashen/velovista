@@ -132,10 +132,13 @@ describe('Stage 1A routing, manifest & SW precache hygiene', () => {
     expect(shouldPrecacheForLanding('/assets/index-abc123.js')).toBe(true);
     expect(shouldPrecacheForLanding('/assets/react-vendor-xyz.js')).toBe(true);
 
-    expect(shouldPrecacheForLanding('/models/velovista-quad-cyclist.glb')).toBe(false);
+    expect(shouldPrecacheForLanding('/models/cyclist/male-cyclist.glb')).toBe(false);
+    expect(shouldPrecacheForLanding('/models/cyclist/female-cyclist.glb')).toBe(false);
     expect(shouldPrecacheForLanding('/images/styles/power-climber.svg')).toBe(false);
     expect(shouldPrecacheForLanding('/assets/three-vendor-DJFZA2-6.js')).toBe(false);
     expect(shouldPrecacheForLanding('/assets/ez-tree.es-C5hTfWSm.js')).toBe(false);
+    expect(shouldPrecacheForLanding('/assets/ez-tree-bark-pine-color-abc123.webp')).toBe(false);
+    expect(shouldPrecacheForLanding('/assets/GLTFLoader-abc123.js')).toBe(false);
     expect(shouldPrecacheForLanding('/assets/ThreeRoadStage-BOMyM9ry.js')).toBe(false);
     expect(shouldPrecacheForLanding('/assets/terrainEngine-B8EaZfpt.js')).toBe(false);
     expect(shouldPrecacheForLanding('/assets/draco_decoder-C32yEggz.wasm')).toBe(false);

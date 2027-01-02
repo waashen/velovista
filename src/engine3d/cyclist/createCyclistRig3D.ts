@@ -13,7 +13,7 @@ import { getLensEnvMap } from '../textures/lensEnvTexture';
 import { getPbrMicroMaps } from '../textures/pbrMicroTextures';
 import { getWheelTireTexture } from '../textures/tireTextures';
 import { FRAME_BUILDERS, buildFrameCockpit, type FrameAnchors } from './frames';
-import type { LoadedGlbCharacter } from './glbCharacterLoader';
+import { exportCyclistRigToGlb, type LoadedGlbCharacter } from './glbCharacterLoader';
 import type { GlbMappingReport } from './humanoidBoneDriver';
 import {
   E_SUP_REST,
@@ -33,9 +33,8 @@ import type {
 import { buildAeroWheel } from './wheels';
 
 function buildCyclistMaterials(options: CreateCyclistRigOptions): CyclistMaterials {
-  const { role, ghostStyle = 'holoreplay', bike, wheelset, apparel } = options;
-  const isHolo = role === 'ghost' && ghostStyle === 'holoreplay';
-  const isRobo = role === 'ghost' && ghostStyle === 'robopacer';
+  const { role, bike, wheelset, apparel } = options;
+  const isHolo = role === 'ghost';
   const castShadow = !isHolo;
 
   const holoMaterials: THREE.ShaderMaterial[] = [];
@@ -53,27 +52,27 @@ function buildCyclistMaterials(options: CreateCyclistRigOptions): CyclistMateria
   const jerseyColor =
     apparel?.jerseyHex ??
     options.jerseyColor ??
-    (role === 'player' ? 0xf97316 : isRobo ? 0x1e293b : 0x0284c7);
+    (role === 'player' ? 0xf97316 : 0x0284c7);
   const accentColor =
     bike?.accentHex ??
     options.accentColor ??
-    (role === 'player' ? 0x38bdf8 : isRobo ? 0x22d3ee : 0x67e8f9);
-  const bibColor = apparel?.bibHex ?? options.bibColor ?? (isRobo ? 0x0f172a : 0x111827);
-  const stripeColor = apparel?.stripeHex ?? (isRobo ? 0x22d3ee : 0xf8fafc);
+    (role === 'player' ? 0x38bdf8 : 0x67e8f9);
+  const bibColor = apparel?.bibHex ?? options.bibColor ?? 0x111827;
+  const stripeColor = apparel?.stripeHex ?? 0xf8fafc;
 
-  const lycraMaps = !isHolo && !isRobo ? getPbrMicroMaps('lycra') : undefined;
-  const bibMaps = !isHolo && !isRobo ? getPbrMicroMaps('bibs') : undefined;
-  const sockMaps = !isHolo && !isRobo ? getPbrMicroMaps('ribbedSock') : undefined;
+  const lycraMaps = !isHolo ? getPbrMicroMaps('lycra') : undefined;
+  const bibMaps = !isHolo ? getPbrMicroMaps('bibs') : undefined;
+  const sockMaps = !isHolo ? getPbrMicroMaps('ribbedSock') : undefined;
   const carbonMaps = !isHolo ? getPbrMicroMaps('carbon') : undefined;
-  const skinMaps = !isHolo && !isRobo ? getPbrMicroMaps('skin') : undefined;
+  const skinMaps = !isHolo ? getPbrMicroMaps('skin') : undefined;
 
   const frameMat =
     holoFrame ??
     new THREE.MeshStandardMaterial({
-      color: bike?.primaryHex ?? (isRobo ? 0x0f172a : role === 'player' ? 0x1e293b : 0x111827),
+      color: bike?.primaryHex ?? (role === 'player' ? 0x1e293b : 0x111827),
       roughness: bike?.roughness ?? 0.24,
       metalness: bike?.metalness ?? 0.65,
-      ...(carbonMaps && !isRobo
+      ...(carbonMaps
         ? {
             normalMap: carbonMaps.normalMap,
             normalScale: new THREE.Vector2(0.22, 0.22),
@@ -88,8 +87,8 @@ function buildCyclistMaterials(options: CreateCyclistRigOptions): CyclistMateria
       color: accentColor,
       roughness: 0.22,
       metalness: 0.55,
-      emissive: new THREE.Color(isRobo || bike?.emissiveIntensity ? accentColor : 0x000000),
-      emissiveIntensity: bike?.emissiveIntensity ?? (isRobo ? 0.5 : 0),
+      emissive: new THREE.Color(bike?.emissiveIntensity ? accentColor : 0x000000),
+      emissiveIntensity: bike?.emissiveIntensity ?? 0,
     });
   const rearCarbonMat =
     holoFrame ??
@@ -118,7 +117,7 @@ function buildCyclistMaterials(options: CreateCyclistRigOptions): CyclistMateria
   const rimMat =
     holoFrame ??
     new THREE.MeshStandardMaterial({
-      color: wheelset?.rimHex ?? (isRobo ? 0x0f172a : 0x111827),
+      color: wheelset?.rimHex ?? 0x111827,
       roughness: 0.24,
       metalness: 0.65,
       ...(carbonMaps
@@ -158,245 +157,178 @@ function buildCyclistMaterials(options: CreateCyclistRigOptions): CyclistMateria
   const jerseySheenColor = new THREE.Color(jerseyColor).lerp(new THREE.Color(0xffffff), 0.35);
   const jerseyMat =
     holoPrimary ??
-    (isRobo
-      ? new THREE.MeshStandardMaterial({
-          color: jerseyColor,
-          roughness: 0.26,
-          metalness: 0.72,
-          envMapIntensity: 1.0,
-          side: THREE.DoubleSide,
-        })
-      : new THREE.MeshPhysicalMaterial({
-          color: jerseyColor,
-          roughness: lycraMaps ? 0.9 : 0.72,
-          metalness: 0.02,
-          sheen: 0.36,
-          sheenRoughness: 0.76,
-          sheenColor: jerseySheenColor,
-          ...(lycraMaps
-            ? {
-                normalMap: lycraMaps.normalMap,
-                normalScale: new THREE.Vector2(0.62, 0.62),
-                roughnessMap: lycraMaps.roughnessMap,
-              }
-            : {}),
-          envMapIntensity: 0.18,
-          side: THREE.DoubleSide,
-        }));
+    new THREE.MeshPhysicalMaterial({
+      color: jerseyColor,
+      roughness: lycraMaps ? 0.9 : 0.72,
+      metalness: 0.02,
+      sheen: 0.36,
+      sheenRoughness: 0.76,
+      sheenColor: jerseySheenColor,
+      ...(lycraMaps
+        ? {
+            normalMap: lycraMaps.normalMap,
+            normalScale: new THREE.Vector2(0.62, 0.62),
+            roughnessMap: lycraMaps.roughnessMap,
+          }
+        : {}),
+      envMapIntensity: 0.18,
+      side: THREE.DoubleSide,
+    });
   const jerseyVertexMat =
     holoPrimary ??
-    (isRobo
-      ? new THREE.MeshStandardMaterial({
-          color: 0xffffff,
-          roughness: 0.26,
-          metalness: 0.72,
-          envMapIntensity: 1.0,
-          side: THREE.DoubleSide,
-          vertexColors: true,
-        })
-      : new THREE.MeshPhysicalMaterial({
-          color: 0xffffff,
-          roughness: lycraMaps ? 0.9 : 0.74,
-          metalness: 0.02,
-          sheen: 0.36,
-          sheenRoughness: 0.76,
-          sheenColor: new THREE.Color(0xe2e8f0),
-          ...(lycraMaps
-            ? {
-                normalMap: lycraMaps.normalMap,
-                normalScale: new THREE.Vector2(0.62, 0.62),
-                roughnessMap: lycraMaps.roughnessMap,
-              }
-            : {}),
-          envMapIntensity: 0.18,
-          side: THREE.DoubleSide,
-          vertexColors: true,
-        }));
+    new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      roughness: lycraMaps ? 0.9 : 0.74,
+      metalness: 0.02,
+      sheen: 0.36,
+      sheenRoughness: 0.76,
+      sheenColor: new THREE.Color(0xe2e8f0),
+      ...(lycraMaps
+        ? {
+            normalMap: lycraMaps.normalMap,
+            normalScale: new THREE.Vector2(0.62, 0.62),
+            roughnessMap: lycraMaps.roughnessMap,
+          }
+        : {}),
+      envMapIntensity: 0.18,
+      side: THREE.DoubleSide,
+      vertexColors: true,
+    });
   const bibSheenColor = new THREE.Color(bibColor).lerp(new THREE.Color(0x94a3b8), 0.45);
   const bibMat =
     holoPrimary ??
-    (isRobo
-      ? new THREE.MeshStandardMaterial({
-          color: bibColor,
-          roughness: 0.3,
-          metalness: 0.65,
-          envMapIntensity: 1.0,
-          side: THREE.DoubleSide,
-        })
-      : new THREE.MeshPhysicalMaterial({
-          color: bibColor,
-          roughness: bibMaps ? 0.94 : 0.78,
-          metalness: 0.02,
-          sheen: 0.32,
-          sheenRoughness: 0.8,
-          sheenColor: bibSheenColor,
-          ...(bibMaps
-            ? {
-                normalMap: bibMaps.normalMap,
-                normalScale: new THREE.Vector2(0.68, 0.68),
-                roughnessMap: bibMaps.roughnessMap,
-              }
-            : {}),
-          envMapIntensity: 0.15,
-          side: THREE.DoubleSide,
-        }));
+    new THREE.MeshPhysicalMaterial({
+      color: bibColor,
+      roughness: bibMaps ? 0.94 : 0.78,
+      metalness: 0.02,
+      sheen: 0.32,
+      sheenRoughness: 0.8,
+      sheenColor: bibSheenColor,
+      ...(bibMaps
+        ? {
+            normalMap: bibMaps.normalMap,
+            normalScale: new THREE.Vector2(0.68, 0.68),
+            roughnessMap: bibMaps.roughnessMap,
+          }
+        : {}),
+      envMapIntensity: 0.15,
+      side: THREE.DoubleSide,
+    });
   const bibVertexMat =
     holoPrimary ??
-    (isRobo
-      ? new THREE.MeshStandardMaterial({
-          color: 0xffffff,
-          roughness: 0.3,
-          metalness: 0.65,
-          envMapIntensity: 1.0,
-          side: THREE.DoubleSide,
-          vertexColors: true,
-        })
-      : new THREE.MeshPhysicalMaterial({
-          color: 0xffffff,
-          roughness: bibMaps ? 0.94 : 0.78,
-          metalness: 0.02,
-          sheen: 0.32,
-          sheenRoughness: 0.8,
-          sheenColor: new THREE.Color(0x94a3b8),
-          ...(bibMaps
-            ? {
-                normalMap: bibMaps.normalMap,
-                normalScale: new THREE.Vector2(0.68, 0.68),
-                roughnessMap: bibMaps.roughnessMap,
-              }
-            : {}),
-          envMapIntensity: 0.15,
-          side: THREE.DoubleSide,
-          vertexColors: true,
-        }));
+    new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      roughness: bibMaps ? 0.94 : 0.78,
+      metalness: 0.02,
+      sheen: 0.32,
+      sheenRoughness: 0.8,
+      sheenColor: new THREE.Color(0x94a3b8),
+      ...(bibMaps
+        ? {
+            normalMap: bibMaps.normalMap,
+            normalScale: new THREE.Vector2(0.68, 0.68),
+            roughnessMap: bibMaps.roughnessMap,
+          }
+        : {}),
+      envMapIntensity: 0.15,
+      side: THREE.DoubleSide,
+      vertexColors: true,
+    });
   const lensEnv = isHolo ? undefined : getLensEnvMap();
   const baseSkinHex = 0xcf916c;
   const skinMat =
     holoPrimary ??
-    (isRobo
-      ? new THREE.MeshStandardMaterial({
-          color: 0x64748b,
-          roughness: 0.22,
-          metalness: 0.82,
-        })
-      : new THREE.MeshPhysicalMaterial({
-          color: baseSkinHex,
-          roughness: 0.56,
-          metalness: 0.01,
-          sheen: 0.24,
-          sheenRoughness: 0.65,
-          sheenColor: new THREE.Color(0xf2b595),
-          ...(skinMaps ? { roughnessMap: skinMaps.roughnessMap } : {}),
-          envMapIntensity: 0.22,
-        }));
+    new THREE.MeshPhysicalMaterial({
+      color: baseSkinHex,
+      roughness: 0.56,
+      metalness: 0.01,
+      sheen: 0.24,
+      sheenRoughness: 0.65,
+      sheenColor: new THREE.Color(0xf2b595),
+      ...(skinMaps ? { roughnessMap: skinMaps.roughnessMap } : {}),
+      envMapIntensity: 0.22,
+    });
   const sculptedSkinMat =
     holoPrimary ??
-    (isRobo
-      ? skinMat
-      : new THREE.MeshPhysicalMaterial({
-          color: baseSkinHex,
-          roughness: 0.56,
-          metalness: 0.01,
-          sheen: 0.24,
-          sheenRoughness: 0.65,
-          sheenColor: new THREE.Color(0xf2b595),
-          ...(skinMaps ? { roughnessMap: skinMaps.roughnessMap } : {}),
-          envMapIntensity: 0.22,
-          vertexColors: true,
-        }));
+    new THREE.MeshPhysicalMaterial({
+      color: baseSkinHex,
+      roughness: 0.56,
+      metalness: 0.01,
+      sheen: 0.24,
+      sheenRoughness: 0.65,
+      sheenColor: new THREE.Color(0xf2b595),
+      ...(skinMaps ? { roughnessMap: skinMaps.roughnessMap } : {}),
+      envMapIntensity: 0.22,
+      vertexColors: true,
+    });
   const headSkinMat = sculptedSkinMat;
   const sockHex = apparel?.sockHex ?? 0xf8fafc;
   const sockSheenColor = new THREE.Color(sockHex).lerp(new THREE.Color(0xffffff), 0.45);
   const sockMat =
     holoHelmet ??
-    (isRobo
-      ? new THREE.MeshStandardMaterial({
-          color: apparel?.sockHex ?? 0x22d3ee,
-          roughness: 0.52,
-          metalness: 0.5,
-          emissive: new THREE.Color(0x0891b2),
-          emissiveIntensity: 0.45,
-          side: THREE.DoubleSide,
-        })
-      : new THREE.MeshPhysicalMaterial({
-          color: sockHex,
-          roughness: sockMaps ? 0.9 : 0.72,
-          metalness: 0.02,
-          sheen: 0.4,
-          sheenRoughness: 0.74,
-          sheenColor: sockSheenColor,
-          ...(sockMaps
-            ? {
-                normalMap: sockMaps.normalMap,
-                normalScale: new THREE.Vector2(0.45, 0.45),
-                roughnessMap: sockMaps.roughnessMap,
-              }
-            : {}),
-          envMapIntensity: 0.18,
-          side: THREE.DoubleSide,
-        }));
+    new THREE.MeshPhysicalMaterial({
+      color: sockHex,
+      roughness: sockMaps ? 0.9 : 0.72,
+      metalness: 0.02,
+      sheen: 0.4,
+      sheenRoughness: 0.74,
+      sheenColor: sockSheenColor,
+      ...(sockMaps
+        ? {
+            normalMap: sockMaps.normalMap,
+            normalScale: new THREE.Vector2(0.45, 0.45),
+            roughnessMap: sockMaps.roughnessMap,
+          }
+        : {}),
+      envMapIntensity: 0.18,
+      side: THREE.DoubleSide,
+    });
   const sockVertexMat =
     holoHelmet ??
-    (isRobo
-      ? new THREE.MeshStandardMaterial({
-          color: 0xffffff,
-          roughness: 0.54,
-          metalness: 0.5,
-          emissive: new THREE.Color(0x0891b2),
-          emissiveIntensity: 0.45,
-          side: THREE.DoubleSide,
-          vertexColors: true,
-        })
-      : new THREE.MeshPhysicalMaterial({
-          color: 0xffffff,
-          roughness: sockMaps ? 0.9 : 0.74,
-          metalness: 0.02,
-          sheen: 0.4,
-          sheenRoughness: 0.74,
-          sheenColor: new THREE.Color(0xf8fafc),
-          ...(sockMaps
-            ? {
-                normalMap: sockMaps.normalMap,
-                normalScale: new THREE.Vector2(0.45, 0.45),
-                roughnessMap: sockMaps.roughnessMap,
-              }
-            : {}),
-          envMapIntensity: 0.18,
-          side: THREE.DoubleSide,
-          vertexColors: true,
-        }));
+    new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      roughness: sockMaps ? 0.9 : 0.74,
+      metalness: 0.02,
+      sheen: 0.4,
+      sheenRoughness: 0.74,
+      sheenColor: new THREE.Color(0xf8fafc),
+      ...(sockMaps
+        ? {
+            normalMap: sockMaps.normalMap,
+            normalScale: new THREE.Vector2(0.45, 0.45),
+            roughnessMap: sockMaps.roughnessMap,
+          }
+        : {}),
+      envMapIntensity: 0.18,
+      side: THREE.DoubleSide,
+      vertexColors: true,
+    });
   const stripeMat =
     holoHelmet ??
     new THREE.MeshStandardMaterial({
       color: stripeColor,
       roughness: 0.48,
-      metalness: isRobo ? 0.5 : 0.06,
+      metalness: 0.06,
       side: THREE.DoubleSide,
     });
   const shoeMat =
     holoHelmet ??
     new THREE.MeshStandardMaterial({
-      color: apparel?.shoeHex ?? (isRobo ? 0x0f172a : 0xf8fafc),
+      color: apparel?.shoeHex ?? 0xf8fafc,
       roughness: 0.36,
       metalness: 0.12,
     });
   const isLightHelmet = Boolean((apparel?.helmetHex ?? 0x232730) > 0x909090);
   const helmetMat =
     holoHelmet ??
-    (isRobo
-      ? new THREE.MeshStandardMaterial({
-          color: apparel?.helmetHex ?? 0x334155,
-          roughness: 0.2,
-          metalness: 0.75,
-        })
-      : new THREE.MeshPhysicalMaterial({
-          color: apparel?.helmetHex ?? (role === 'player' ? 0x232730 : 0xe2e8f0),
-          roughness: isLightHelmet ? 0.28 : 0.46,
-          metalness: 0.08,
-          clearcoat: isLightHelmet ? 0.45 : 0.18,
-          clearcoatRoughness: isLightHelmet ? 0.16 : 0.34,
-          ...(lensEnv ? { envMap: lensEnv, envMapIntensity: 0.45 } : {}),
-        }));
+    new THREE.MeshPhysicalMaterial({
+      color: apparel?.helmetHex ?? (role === 'player' ? 0x232730 : 0xe2e8f0),
+      roughness: isLightHelmet ? 0.28 : 0.46,
+      metalness: 0.08,
+      clearcoat: isLightHelmet ? 0.45 : 0.18,
+      clearcoatRoughness: isLightHelmet ? 0.16 : 0.34,
+      ...(lensEnv ? { envMap: lensEnv, envMapIntensity: 0.45 } : {}),
+    });
   const visorColor = isHolo ? 0x67e8f9 : (apparel?.visorHex ?? 0x18202a);
   const isColoredLens =
     role === 'ghost' || Boolean(apparel?.visorHex && apparel.visorHex !== 0x090e1a && apparel.visorHex !== 0x18202a);
@@ -422,7 +354,7 @@ function buildCyclistMaterials(options: CreateCyclistRigOptions): CyclistMateria
         opacity: isColoredLens ? 0.9 : 0.82,
         ...(lensEnv ? { envMap: lensEnv, envMapIntensity: isColoredLens ? 1.75 : 1.35 } : {}),
         emissive: new THREE.Color(isColoredLens ? visorColor : 0x000000),
-        emissiveIntensity: role === 'ghost' ? 0.25 : isColoredLens ? 0.12 : 0,
+        emissiveIntensity: isColoredLens ? 0.12 : 0,
         side: THREE.DoubleSide,
       });
   const tailLightMat = new THREE.MeshStandardMaterial({
@@ -434,7 +366,6 @@ function buildCyclistMaterials(options: CreateCyclistRigOptions): CyclistMateria
 
   return {
     isHolo,
-    isRobo,
     castShadow,
     holoMaterials,
     trackMat,
@@ -1029,10 +960,8 @@ export function createCyclistRig3D(options: CreateCyclistRigOptions): CyclistRig
     getLastPose: () => lastPose,
     setGlbCharacter,
     getGlbReport: (): GlbMappingReport | null => activeGlb?.report ?? null,
-    exportCharacterGlb: async (includeApparel: boolean = false) => {
-      const { exportCyclistRigToGlb } = await import('./glbCharacterLoader');
-      return exportCyclistRigToGlb(rigApi, { includeApparel });
-    },
+    exportCharacterGlb: async (includeApparel: boolean = false) =>
+      exportCyclistRigToGlb(rigApi, { includeApparel }),
     dispose,
   };
 

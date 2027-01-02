@@ -421,7 +421,6 @@ export function buildSeparatedHeadGear(
 ): SeparatedHeadGear {
   const {
     isHolo,
-    isRobo,
     skinMat,
     helmetMat,
     frameAccentMat,
@@ -455,7 +454,7 @@ export function buildSeparatedHeadGear(
   }
 
   // Strictly rear/crown dark brown hair cap (every vertex satisfies z < 0.018)
-  if (!isHolo && !isRobo) {
+  if (!isHolo) {
     const hairMat = new THREE.MeshStandardMaterial({
       color: gender === 'female' ? 0x3b2618 : 0x241a14,
       roughness: 0.84,
@@ -531,7 +530,7 @@ export function buildSeparatedHeadGear(
 
   // Dedicated vertex-colored helmet shell material so carved vent channels darken crisply
   let shellMat: THREE.Material = helmetMat;
-  if (!isHolo && !isRobo && helmetMat instanceof THREE.MeshStandardMaterial) {
+  if (!isHolo && helmetMat instanceof THREE.MeshStandardMaterial) {
     const cloned = helmetMat.clone();
     cloned.vertexColors = true;
     shellMat = cloned;

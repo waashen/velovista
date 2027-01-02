@@ -4,8 +4,6 @@ export type ScenicTheme = 'alpine' | 'coastal' | 'kyoto';
 
 export type CameraViewMode = 'chase' | 'pov' | 'side' | 'drone';
 
-export type GhostVisualStyle = 'holoreplay' | 'robopacer';
-
 export type RiderPostureMode = 'cruise' | 'climb' | 'climb-stand' | 'sprint' | 'tuck';
 
 export type RiderStyleId =

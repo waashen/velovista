@@ -1576,14 +1576,14 @@ describe('GLB humanoid character loader, retargeting & exporter', () => {
   it.each([
     {
       label: 'male',
-      relPath: 'public/models/velovista-quad-cyclist.glb',
+      relPath: 'public/models/cyclist/male-cyclist.glb',
       minHeight: 1.78,
       maxHeight: 1.82,
       requiredMaterials: ['Mat_Socks'],
     },
     {
       label: 'female',
-      relPath: 'public/models/velotorq-female-cyclist.glb',
+      relPath: 'public/models/cyclist/female-cyclist.glb',
       minHeight: 1.66,
       maxHeight: 1.70,
       requiredMaterials: [

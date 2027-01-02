@@ -5,7 +5,6 @@ import {
   DEFAULT_SHIN_LEN_REST,
   DEFAULT_THIGH_LEN_REST,
   NECK_BASE_REST,
-  SPINE_THORACIC_REST,
   attachSpineSkinningAttributes,
   buildCurvedTorsoGeometry,
   buildCyclistCalfGeometry,
@@ -258,7 +257,6 @@ export function buildCyclistApparel(
 ): CyclistApparelRefs {
   const {
     isHolo,
-    isRobo,
     castShadow,
     jerseyMat,
     jerseyVertexMat,
@@ -618,25 +616,6 @@ export function buildCyclistApparel(
     dossard.frustumCulled = false;
     jerseyTorsoPivot.add(dossard);
     dossard.bind(jerseySpineRig.skeleton);
-  }
-
-  // Optional RoboPacer glowing core on upper back
-  if (isRobo) {
-    const core = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.042, 0),
-      new THREE.MeshStandardMaterial({
-        color: 0x67e8f9,
-        emissive: new THREE.Color(0x22d3ee),
-        emissiveIntensity: 2.0,
-        roughness: 0.1,
-      }),
-    );
-    core.position.set(
-      0 - SPINE_THORACIC_REST.x,
-      0.272 - SPINE_THORACIC_REST.y,
-      0.292 - SPINE_THORACIC_REST.z,
-    );
-    jerseySpineRig.thoracicBone.add(core);
   }
 
   // --- 2. UNIFIED 5-BONE BIB SHORTS (WAIST -> PELVIS -> OUTER-THIGH CHEVRONS & GRIPPERS) ---

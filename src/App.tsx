@@ -521,7 +521,6 @@ export default function App() {
         ghostSpeedKmh={sim.hud.ghostSpeedKmh}
         ghostWatts={sim.ghostWatts}
         ghostEnabled={sim.ghostEnabled}
-        ghostStyle={viewport.ghostStyle}
         isDrafting={sim.hud.isDrafting}
         cameraMode={viewport.cameraMode}
         graphicsQuality={persisted.settings.graphicsQuality ?? 'balanced'}
@@ -818,8 +817,6 @@ export default function App() {
             media.setVideoSource({ kind: 'procedural', theme: media.activeRoute.theme });
           }
         }}
-        ghostStyle={viewport.ghostStyle}
-        onChangeGhostStyle={viewport.setGhostStyle}
         unitSystem={unitSystem}
       />
 
