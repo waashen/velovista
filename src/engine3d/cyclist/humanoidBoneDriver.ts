@@ -845,12 +845,12 @@ export function createGlbHumanoidDriver(
     return d > 0.02 ? d : fallback;
   };
   const extUpperArmLen: [number, number] = [
-    measureSegLen(bones.upperArmR, bones.elbowR, 0.33),
-    measureSegLen(bones.upperArmL, bones.elbowL, 0.33),
+    measureSegLen(bones.upperArmR, bones.elbowR, 0.291),
+    measureSegLen(bones.upperArmL, bones.elbowL, 0.291),
   ];
   const extForearmLen: [number, number] = [
-    measureSegLen(bones.elbowR, bones.wristR ?? bones.handR, 0.265),
-    measureSegLen(bones.elbowL, bones.wristL ?? bones.handL, 0.265),
+    measureSegLen(bones.elbowR, bones.wristR ?? bones.handR, 0.257),
+    measureSegLen(bones.elbowL, bones.wristL ?? bones.handL, 0.257),
   ];
   const extThighLen: [number, number] = [
     measureSegLen(bones.hipR, bones.kneeR, thighLengthM),

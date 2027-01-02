@@ -1562,6 +1562,15 @@ describe('GLB humanoid character loader, retargeting & exporter', () => {
     const ankleL = new THREE.Vector3().setFromMatrixPosition(
       getNodeWorld(skin.joints[jointNames.indexOf('DEF-foot_L')]),
     );
+    const shoulderL = new THREE.Vector3().setFromMatrixPosition(
+      getNodeWorld(skin.joints[jointNames.indexOf('DEF-upper_arm_L')]),
+    );
+    const elbowL = new THREE.Vector3().setFromMatrixPosition(
+      getNodeWorld(skin.joints[jointNames.indexOf('DEF-forearm_L')]),
+    );
+    const wristL = new THREE.Vector3().setFromMatrixPosition(
+      getNodeWorld(skin.joints[jointNames.indexOf('DEF-hand_L')]),
+    );
 
     const fingerNames = ['thumb', 'index', 'middle', 'ring', 'pinky'] as const;
     const fingerBonePositions = new Map<string, THREE.Vector3>();
@@ -1579,6 +1588,22 @@ describe('GLB humanoid character loader, retargeting & exporter', () => {
         }
       }
     }
+
+    const uaVec = elbowL.clone().sub(shoulderL);
+    const faVec = wristL.clone().sub(elbowL);
+    const uaLen = uaVec.length();
+    const faLen = faVec.length();
+    const uaDir = uaVec.clone().normalize();
+    const faDir = faVec.clone().normalize();
+    let bicepsDia = 0;
+    let distalUaDia = 0;
+    let forearm25Dia = 0;
+    let bicepsSum = 0;
+    let bicepsN = 0;
+    let distalUaSum = 0;
+    let distalUaN = 0;
+    let forearm25Sum = 0;
+    let forearm25N = 0;
 
     // Compute chin-to-crown head height from vertices weighted > 0.5 to DEF-head,
     // plus weighted vertex centroids for the 10 middle finger phalanges (02).
@@ -1670,7 +1695,30 @@ describe('GLB humanoid character loader, retargeting & exporter', () => {
           if (vTmp.y < hMin) hMin = vTmp.y;
           if (vTmp.y > hMax) hMax = vTmp.y;
         }
+        if (vTmp.x > shoulderL.x + 0.02) {
+          const dUa = vTmp.clone().sub(shoulderL);
+          const projUa = dUa.dot(uaDir);
+          const dFa = vTmp.clone().sub(elbowL);
+          const projFa = dFa.dot(faDir);
+          if (projFa < 0.005) {
+            if (Math.abs(projUa - 0.55 * uaLen) < 0.012) {
+              bicepsSum += Math.sqrt(Math.max(0, dUa.lengthSq() - projUa * projUa)) * 2;
+              bicepsN++;
+            }
+            if (Math.abs(projUa - 0.92 * uaLen) < 0.012) {
+              distalUaSum += Math.sqrt(Math.max(0, dUa.lengthSq() - projUa * projUa)) * 2;
+              distalUaN++;
+            }
+          }
+          if (Math.abs(projFa - 0.25 * faLen) < 0.012) {
+            forearm25Sum += Math.sqrt(Math.max(0, dFa.lengthSq() - projFa * projFa)) * 2;
+            forearm25N++;
+          }
+        }
       }
+      if (bicepsN > 0) bicepsDia = bicepsSum / bicepsN;
+      if (distalUaN > 0) distalUaDia = distalUaSum / distalUaN;
+      if (forearm25N > 0) forearm25Dia = forearm25Sum / forearm25N;
       if (Number.isFinite(hMin) && Number.isFinite(hMax)) {
         headHeightY = hMax - hMin;
       }
@@ -1799,6 +1847,11 @@ describe('GLB humanoid character loader, retargeting & exporter', () => {
       heightY,
       thighLen: hipL.distanceTo(kneeL),
       shinLen: kneeL.distanceTo(ankleL),
+      upperArmLen: shoulderL.distanceTo(elbowL),
+      forearmLen: elbowL.distanceTo(wristL),
+      bicepsDia,
+      distalUaDia,
+      forearm25Dia,
       headHeightY,
       bareFootLen,
       shoeLen,
@@ -1817,6 +1870,11 @@ describe('GLB humanoid character loader, retargeting & exporter', () => {
       maxBareFootLen: 0.276,
       minShoeLen: 0.28,
       maxShoeLen: 0.29,
+      minUpperArmLen: 0.287,
+      maxUpperArmLen: 0.295,
+      minForearmLen: 0.253,
+      maxForearmLen: 0.261,
+      minDistalUaRatio: 0.76,
       requiredMaterials: ['Mat_Socks'],
     },
     {
@@ -1830,6 +1888,13 @@ describe('GLB humanoid character loader, retargeting & exporter', () => {
       maxBareFootLen: 0.245,
       minShoeLen: 0.249,
       maxShoeLen: 0.259,
+      minUpperArmLen: 0.258,
+      maxUpperArmLen: 0.266,
+      minForearmLen: 0.227,
+      maxForearmLen: 0.235,
+      minDistalUaRatio: 0.82,
+      minLegSum: 0.79,
+      maxLegSum: 0.801,
       requiredMaterials: [
         'Mat_Jersey_Alpecin_Denim',
         'Mat_Jersey_White',
@@ -1855,6 +1920,13 @@ describe('GLB humanoid character loader, retargeting & exporter', () => {
       maxBareFootLen,
       minShoeLen,
       maxShoeLen,
+      minUpperArmLen,
+      maxUpperArmLen,
+      minForearmLen,
+      maxForearmLen,
+      minDistalUaRatio,
+      minLegSum,
+      maxLegSum,
       requiredMaterials,
     }) => {
       const {
@@ -1864,6 +1936,11 @@ describe('GLB humanoid character loader, retargeting & exporter', () => {
         heightY,
         thighLen,
         shinLen,
+        upperArmLen,
+        forearmLen,
+        bicepsDia,
+        distalUaDia,
+        forearm25Dia,
         headHeightY,
         bareFootLen,
         shoeLen,
@@ -1900,6 +1977,20 @@ describe('GLB humanoid character loader, retargeting & exporter', () => {
       expect(heightY).toBeGreaterThanOrEqual(minHeight);
       expect(heightY).toBeLessThanOrEqual(maxHeight);
       expect(thighLen).toBeGreaterThan(shinLen);
+      expect(upperArmLen).toBeGreaterThanOrEqual(minUpperArmLen);
+      expect(upperArmLen).toBeLessThanOrEqual(maxUpperArmLen);
+      expect(forearmLen).toBeGreaterThanOrEqual(minForearmLen);
+      expect(forearmLen).toBeLessThanOrEqual(maxForearmLen);
+      if (minLegSum !== undefined && maxLegSum !== undefined) {
+        expect(thighLen + shinLen).toBeGreaterThanOrEqual(minLegSum);
+        expect(thighLen + shinLen).toBeLessThanOrEqual(maxLegSum);
+      }
+
+      // Guard against pinched thin elbow & overly thick forearm belly
+      expect(bicepsDia).toBeGreaterThan(0.05);
+      expect(distalUaDia / bicepsDia).toBeGreaterThanOrEqual(minDistalUaRatio);
+      expect(forearm25Dia).toBeLessThan(bicepsDia);
+      expect(forearm25Dia).toBeLessThanOrEqual(distalUaDia * 1.04);
       if (minHeadHeight !== undefined && maxHeadHeight !== undefined) {
         expect(headHeightY).toBeGreaterThanOrEqual(minHeadHeight);
         expect(headHeightY).toBeLessThanOrEqual(maxHeadHeight);

@@ -289,8 +289,8 @@ export function solveRiderPose(
   const gripTable = bikeFit?.gripContacts ?? GRIP_CONTACTS;
   const thighLen = bikeFit?.thighLengthM ?? style.thighLengthM;
   const shinLen = bikeFit?.shinLengthM ?? style.shinLengthM;
-  const upperArmLen = bikeFit?.upperArmLenM ?? 0.33;
-  const forearmLen = bikeFit?.forearmLenM ?? 0.265;
+  const upperArmLen = bikeFit?.upperArmLenM ?? 0.291;
+  const forearmLen = bikeFit?.forearmLenM ?? 0.257;
   const torsoScale = bikeFit?.torsoScale ?? 1;
   const footScale = bikeFit?.legScale ?? 1;
   const bbYDelta = bikeFit ? bikeFit.bbY - 0.268 : 0;
@@ -392,8 +392,12 @@ export function solveRiderPose(
   // True bunch sprint: violent lateral bike whip (~8–12°+) under a low, forward, centered rider.
   const climbStandSwayNorm = style.climbStandSwayAmpRad / 0.085;
   const sprintSwayNorm = style.sprintSwayAmpRad / 0.175;
+  // Peak lateral bike lean opposite the pushing foot right at the bottom of the downstroke (~5:40-6:00 BDC):
+  // Left BDC (a = 0) -> bikeRoll > 0 (top of bike swings right -X); Right BDC (a = PI) -> bikeRoll < 0 (swings left +X).
+  const standSwayWave = Math.cos(effectiveCrankAngle + 0.18);
+  const standCounterWave = -standSwayWave; // +1 at Right BDC (bike whipped left +X), -1 at Left BDC (bike whipped right -X)
   const bikeRoll =
-    -Math.sin(effectiveCrankAngle) *
+    standSwayWave *
       (style.climbStandSwayAmpRad * climbStandFactor + style.sprintSwayAmpRad * sprintFactor) *
       (1 - ob) +
     0.04 * ob;
@@ -421,8 +425,8 @@ export function solveRiderPose(
     0.272 * sprintFactor +
     Math.cos(effectiveCrankAngle * 2) * 0.02 * sprintFactor * (1 - ob);
   const rockX =
-    Math.sin(effectiveCrankAngle) *
-    (0.012 + 0.024 * climbStandFactor + 0.012 * sprintFactor) *
+    (Math.sin(effectiveCrankAngle) * 0.012 * (1 - standFactor) +
+      standSwayWave * (0.032 * climbStandFactor + 0.014 * sprintFactor)) *
     style.pelvicRockScale *
     (1 - ob);
 
@@ -454,14 +458,14 @@ export function solveRiderPose(
     Math.sin(effectiveCrankAngle * 2) * (0.008 * climbStandFactor + 0.014 * sprintFactor) * (1 - ob);
   const rideTorsoZ = hipBaseZ;
   const rideTorsoYaw =
-    Math.sin(effectiveCrankAngle) *
+    standCounterWave *
     (0.024 * climbStandSwayNorm * climbStandFactor + 0.048 * sprintSwayNorm * sprintFactor) *
     (1 - ob);
   const rideTorsoRoll =
-    (-Math.sin(effectiveCrankAngle) *
-      ((0.026 + 0.014 * climbStandSwayNorm) * climbStandFactor +
-        (0.036 + 0.02 * sprintSwayNorm) * sprintFactor) -
-      Math.cos(effectiveCrankAngle) * (0.042 * (1 - standFactor) + 0.022 * standFactor)) *
+    (standCounterWave *
+      ((0.026 + 0.012 * climbStandSwayNorm) * climbStandFactor +
+        (0.042 + 0.018 * sprintSwayNorm) * sprintFactor) -
+      Math.cos(effectiveCrankAngle) * 0.042 * (1 - standFactor)) *
       style.pelvicRockScale *
       (1 - ob) -
     leanRad * 0.06 * (1 - ob);
@@ -485,19 +489,30 @@ export function solveRiderPose(
     0.07 * cornerDropFactor +
     aeroStyleExtra * 0.6 * cruiseBias;
 
-  const spineWave = Math.sin(effectiveCrankAngle);
-  const twistAmp = (0.016 * cruiseBias + 0.048 * climbStandSwayNorm * climbStandFactor + 0.095 * sprintSwayNorm * sprintFactor) * (1 - ob);
-  const bendAmp = (0.012 * cruiseBias + 0.034 * climbStandSwayNorm * climbStandFactor + 0.068 * sprintSwayNorm * sprintFactor) * style.pelvicRockScale * (1 - ob);
+  const seatedWave = Math.sin(effectiveCrankAngle);
+  const twistWave = lerp(seatedWave, standCounterWave, standFactor);
+  const lateralCounterWave = lerp(-seatedWave, standCounterWave, standFactor);
+  const twistAmp =
+    (0.016 * cruiseBias +
+      0.048 * climbStandSwayNorm * climbStandFactor +
+      0.085 * sprintSwayNorm * sprintFactor) *
+    (1 - ob);
+  const bendAmp =
+    (0.012 * cruiseBias +
+      0.028 * climbStandSwayNorm * climbStandFactor +
+      0.052 * sprintSwayNorm * sprintFactor) *
+    style.pelvicRockScale *
+    (1 - ob);
 
   const lumbarRot = vec3(
     lerp(rideLumbarX, -0.16, ob),
-    lerp(spineWave * twistAmp * 0.45, 0, ob),
-    lerp(-spineWave * bendAmp * 0.45 - leanRad * 0.05, 0, ob),
+    lerp(twistWave * twistAmp * 0.45, 0, ob),
+    lerp(lateralCounterWave * bendAmp * 0.45 - leanRad * 0.05, 0, ob),
   );
   const thoracicRot = vec3(
     lerp(rideThoracicX, -0.14, ob),
-    lerp(spineWave * twistAmp * 0.72, -0.02, ob),
-    lerp(-spineWave * bendAmp * 0.65 - leanRad * 0.06, 0, ob),
+    lerp(twistWave * twistAmp * 0.72, -0.02, ob),
+    lerp(lateralCounterWave * bendAmp * 0.65 - leanRad * 0.06, 0, ob),
   );
 
   const torsoPos = vec3(
@@ -761,13 +776,14 @@ export function solveRiderPose(
 
     // True anatomical SC elevation (+E_SUP superior) & protraction (+E_VENT anterior)
     // Relax/depress shoulders in Stand posture (never shrug!) while keeping slight natural sway
-    const pullSign = -s * Math.sin(effectiveCrankAngle);
+    const pullWave = lerp(Math.sin(effectiveCrankAngle), standCounterWave, standFactor);
+    const pullSign = -s * pullWave;
     const elevRad =
       (0.05 -
         0.19 * climbStandFactor +
         pullSign *
-          (0.055 * climbStandFactor * climbStandSwayNorm +
-            0.18 * sprintFactor * sprintSwayNorm +
+          (0.05 * climbStandFactor * climbStandSwayNorm +
+            0.12 * sprintFactor * sprintSwayNorm +
             0.03 * climbShiftFactor) +
         Math.max(0, -style.shoulderDropM) *
           3.8 *

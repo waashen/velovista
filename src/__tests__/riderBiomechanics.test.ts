@@ -151,6 +151,95 @@ describe('Cycling biomechanics & RiderStyleProfile archetypes', () => {
     );
   });
 
+  it('swings the bike opposite the pushing foot at bottom dead center in stand and sprint modes', () => {
+    for (const style of RIDER_STYLE_CATALOG) {
+      for (const posture of ['climb-stand', 'sprint'] as const) {
+        const powerW = posture === 'sprint' ? 780 : 340;
+        const cadenceRpm = posture === 'sprint' ? 112 : 72;
+        const gradePct = posture === 'sprint' ? 0 : 10.5;
+
+        const rightBdc = solveRiderPose(createRiderPoseBlendState(), 1.0, {
+          crankAngle: Math.PI,
+          cadenceRpm,
+          powerW,
+          ftpW: 220,
+          gradePct,
+          leanRad: 0,
+          elapsedTime: 0,
+          posture,
+          bbPosition: BB,
+          style,
+        });
+        const leftBdc = solveRiderPose(createRiderPoseBlendState(), 1.0, {
+          crankAngle: 0,
+          cadenceRpm,
+          powerW,
+          ftpW: 220,
+          gradePct,
+          leanRad: 0,
+          elapsedTime: 0,
+          posture,
+          bbPosition: BB,
+          style,
+        });
+
+        // Right BDC (a = PI): right foot (-X) at bottom -> bike swings left (+X, bikeRoll < 0), hips shift right (-X)
+        expect(rightBdc.legs[0].footPos.y, `${style.id} ${posture} right foot lower`).toBeLessThan(
+          rightBdc.legs[1].footPos.y,
+        );
+        expect(rightBdc.bikeRollRad, `${style.id} ${posture} right BDC bike roll`).toBeLessThan(-0.05);
+        expect(-0.9 * Math.sin(rightBdc.bikeRollRad)).toBeGreaterThan(0.045);
+        expect(rightBdc.torsoPos.x, `${style.id} ${posture} right BDC hip counter-shift`).toBeLessThan(0);
+
+        // Left BDC (a = 0): left foot (+X) at bottom -> bike swings right (-X, bikeRoll > 0), hips shift left (+X)
+        expect(leftBdc.legs[1].footPos.y, `${style.id} ${posture} left foot lower`).toBeLessThan(
+          leftBdc.legs[0].footPos.y,
+        );
+        expect(leftBdc.bikeRollRad, `${style.id} ${posture} left BDC bike roll`).toBeGreaterThan(0.05);
+        expect(-0.9 * Math.sin(leftBdc.bikeRollRad)).toBeLessThan(-0.045);
+        expect(leftBdc.torsoPos.x, `${style.id} ${posture} left BDC hip counter-shift`).toBeGreaterThan(0);
+
+        // Full-revolution anti-correlation guard: total rider lateral roll strictly counter-phases bikeRollRad
+        const steps = 16;
+        const riderRolls: number[] = [];
+        const bikeRolls: number[] = [];
+        for (let k = 0; k < steps; k++) {
+          const p = solveRiderPose(createRiderPoseBlendState(), 1.0, {
+            crankAngle: (k / steps) * Math.PI * 2,
+            cadenceRpm,
+            powerW,
+            ftpW: 220,
+            gradePct,
+            leanRad: 0,
+            elapsedTime: 0,
+            posture,
+            bbPosition: BB,
+            style,
+          });
+          riderRolls.push(p.torsoRot.z + p.lumbarRot.z + p.thoracicRot.z);
+          bikeRolls.push(p.bikeRollRad);
+        }
+        const meanR = riderRolls.reduce((s, v) => s + v, 0) / steps;
+        const meanB = bikeRolls.reduce((s, v) => s + v, 0) / steps;
+        let dot = 0;
+        let cov = 0;
+        let varR = 0;
+        let varB = 0;
+        for (let k = 0; k < steps; k++) {
+          dot += riderRolls[k] * bikeRolls[k];
+          const dr = riderRolls[k] - meanR;
+          const db = bikeRolls[k] - meanB;
+          cov += dr * db;
+          varR += dr * dr;
+          varB += db * db;
+        }
+        const pearson = cov / Math.sqrt(varR * varB);
+        expect(dot, `${style.id} ${posture} rider/bike roll dot`).toBeLessThan(0);
+        expect(pearson, `${style.id} ${posture} rider/bike roll correlation`).toBeLessThan(-0.95);
+      }
+    }
+  });
+
   it('maintains valid articulated cervical neck, clavicle lengths, and finite angles across all rider styles and postures', () => {
     for (const style of RIDER_STYLE_CATALOG) {
       for (const posture of ALL_POSTURES) {
@@ -200,9 +289,10 @@ describe('Cycling biomechanics & RiderStyleProfile archetypes', () => {
             acMinusGh.y * pose.thoracicSuperiorDir.y +
             acMinusGh.z * pose.thoracicSuperiorDir.z;
           expect(acSupDot).toBeGreaterThan(0.015);
-          expect(dist3(arm.elbowPos, arm.wristPos)).toBeCloseTo(0.265, 3);
+          expect(dist3(arm.shoulderPos, arm.elbowPos)).toBeCloseTo(0.291, 3);
+          expect(dist3(arm.elbowPos, arm.wristPos)).toBeCloseTo(0.257, 3);
           expect(dist3(arm.wristPos, arm.handPos)).toBeCloseTo(0.026, 3);
-          expect(dist3(arm.shoulderPos, arm.wristPos)).toBeLessThanOrEqual(0.595);
+          expect(dist3(arm.shoulderPos, arm.wristPos)).toBeLessThanOrEqual(0.548);
         }
         expect(pose.jointAngles.wristAngleDeg).toBeGreaterThan(100);
         expect(pose.jointAngles.wristAngleDeg).toBeLessThanOrEqual(180);
@@ -455,9 +545,9 @@ describe('Cycling biomechanics & RiderStyleProfile archetypes', () => {
       }
     }
 
-    // Real sagittal bend + alternating axial counter-twist & lateral side-bend
-    const spA = solveRiderPose(createRiderPoseBlendState(), 1.0, {
-      crankAngle: Math.PI / 2,
+    // Real sagittal bend + alternating axial counter-twist & lateral side-bend phase-locked to BDC whip
+    const spRightBdc = solveRiderPose(createRiderPoseBlendState(), 1.0, {
+      crankAngle: Math.PI,
       cadenceRpm: 112,
       powerW: 780,
       ftpW: 220,
@@ -468,8 +558,8 @@ describe('Cycling biomechanics & RiderStyleProfile archetypes', () => {
       bbPosition: BB,
       style: resolveRiderStyle('power-climber'),
     });
-    const spB = solveRiderPose(createRiderPoseBlendState(), 1.0, {
-      crankAngle: (3 * Math.PI) / 2,
+    const spLeftBdc = solveRiderPose(createRiderPoseBlendState(), 1.0, {
+      crankAngle: 0,
       cadenceRpm: 112,
       powerW: 780,
       ftpW: 220,
@@ -504,13 +594,13 @@ describe('Cycling biomechanics & RiderStyleProfile archetypes', () => {
       bbPosition: BB,
       style: resolveRiderStyle('power-climber'),
     });
-    expect(spA.lumbarRot.x + spA.thoracicRot.x).toBeGreaterThan(0.14);
+    expect(spRightBdc.lumbarRot.x + spRightBdc.thoracicRot.x).toBeGreaterThan(0.14);
     expect(standPose.lumbarRot.x + standPose.thoracicRot.x).toBeLessThan(-0.14);
     expect(offbikePose.lumbarRot.x + offbikePose.thoracicRot.x).toBeLessThan(-0.2);
-    expect(spA.thoracicRot.y).toBeGreaterThan(0);
-    expect(spB.thoracicRot.y).toBeLessThan(0);
-    expect(spA.thoracicRot.z).toBeLessThan(0);
-    expect(spB.thoracicRot.z).toBeGreaterThan(0);
+    expect(spRightBdc.thoracicRot.y).toBeGreaterThan(0);
+    expect(spLeftBdc.thoracicRot.y).toBeLessThan(0);
+    expect(spRightBdc.thoracicRot.z).toBeGreaterThan(0);
+    expect(spLeftBdc.thoracicRot.z).toBeLessThan(0);
     const livePose = rig.getLastPose?.();
     expect(livePose?.styleId).toBe('power-climber');
     expect(livePose?.crankLengthM).toBe(0.165);
@@ -526,8 +616,8 @@ describe('Cycling biomechanics & RiderStyleProfile archetypes', () => {
     const powerClimber = resolveRiderStyle('power-climber');
     const aeroBullet = resolveRiderStyle('aero-bullet');
 
-    const spA = solveRiderPose(createRiderPoseBlendState(), 1.0, {
-      crankAngle: Math.PI / 2,
+    const spRightBdc = solveRiderPose(createRiderPoseBlendState(), 1.0, {
+      crankAngle: Math.PI,
       cadenceRpm: 112,
       powerW: 780,
       ftpW: 220,
@@ -538,8 +628,8 @@ describe('Cycling biomechanics & RiderStyleProfile archetypes', () => {
       bbPosition: BB,
       style: powerClimber,
     });
-    const spB = solveRiderPose(createRiderPoseBlendState(), 1.0, {
-      crankAngle: (3 * Math.PI) / 2,
+    const spLeftBdc = solveRiderPose(createRiderPoseBlendState(), 1.0, {
+      crankAngle: 0,
       cadenceRpm: 112,
       powerW: 780,
       ftpW: 220,
@@ -550,15 +640,19 @@ describe('Cycling biomechanics & RiderStyleProfile archetypes', () => {
       bbPosition: BB,
       style: powerClimber,
     });
-    expect(spA.torsoRot.y).toBeGreaterThan(0);
-    expect(spB.torsoRot.y).toBeLessThan(0);
-    expect(spA.torsoRot.z).toBeLessThan(0);
-    expect(spB.torsoRot.z).toBeGreaterThan(0);
-    expect(spA.arms[0].clavicleElevationDeg).not.toBeCloseTo(spA.arms[1].clavicleElevationDeg, 1);
-    expect(Math.sign(spA.arms[0].clavicleElevationDeg - spB.arms[0].clavicleElevationDeg)).toBe(1);
+    expect(spRightBdc.torsoRot.y).toBeGreaterThan(0);
+    expect(spLeftBdc.torsoRot.y).toBeLessThan(0);
+    expect(spRightBdc.torsoRot.z).toBeGreaterThan(0);
+    expect(spLeftBdc.torsoRot.z).toBeLessThan(0);
+    expect(spRightBdc.arms[0].clavicleElevationDeg).toBeGreaterThan(
+      spRightBdc.arms[1].clavicleElevationDeg,
+    );
+    expect(spLeftBdc.arms[0].clavicleElevationDeg).toBeLessThan(
+      spLeftBdc.arms[1].clavicleElevationDeg,
+    );
 
     const aeroSprint = solveRiderPose(createRiderPoseBlendState(), 1.0, {
-      crankAngle: Math.PI / 2,
+      crankAngle: Math.PI,
       cadenceRpm: 112,
       powerW: 780,
       ftpW: 220,
@@ -569,7 +663,7 @@ describe('Cycling biomechanics & RiderStyleProfile archetypes', () => {
       bbPosition: BB,
       style: aeroBullet,
     });
-    expect(Math.abs(spA.torsoRot.y)).toBeGreaterThan(Math.abs(aeroSprint.torsoRot.y));
+    expect(Math.abs(spRightBdc.torsoRot.y)).toBeGreaterThan(Math.abs(aeroSprint.torsoRot.y));
 
     const aeroCruise = solveRiderPose(createRiderPoseBlendState(), 1.0, {
       crankAngle: 0,

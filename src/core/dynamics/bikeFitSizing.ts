@@ -374,8 +374,11 @@ export function resolveBikeFit(
 
   const thighLengthM = (style?.thighLengthM ?? 0.441) * legScale;
   const shinLengthM = (style?.shinLengthM ?? 0.432) * legScale;
-  const upperArmLenM = 0.33 * armScale;
-  const forearmLenM = 0.265 * armScale;
+  // Skeletal joint-center segment lengths (GH -> EJC, EJC -> WJC; de Leva 1996),
+  // distinct from surface Acromion-to-Wrist armLengthCm (~4.7 cm above GH):
+  // 180 cm Male (armScale = 1.0): 29.1 + 25.7 = 54.8 cm; 165 cm Female (53.5 / 59.5): 26.2 + 23.1 = 49.3 cm.
+  const upperArmLenM = 0.291 * armScale;
+  const forearmLenM = 0.257 * armScale;
 
   // Synchronized 3D handlebar/hood/drop grip coordinates matching parameterized frame geometry
   const barWidthDelta = barHalfWidthM - 0.193;

@@ -567,8 +567,8 @@ describe('3D cyclist engine, kinematics & disposal', () => {
       shoulderR.getWorldPosition(ghWorld);
       elbowR.getWorldPosition(elWorld);
       wristR.getWorldPosition(wrWorld);
-      expect(ghWorld.distanceTo(elWorld)).toBeCloseTo(0.33, 2);
-      expect(elWorld.distanceTo(wrWorld)).toBeCloseTo(0.265, 2);
+      expect(ghWorld.distanceTo(elWorld)).toBeCloseTo(0.291, 2);
+      expect(elWorld.distanceTo(wrWorld)).toBeCloseTo(0.257, 2);
     }
 
     expect(sawPosSway).toBe(true);

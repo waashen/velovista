@@ -177,6 +177,10 @@ describe('Anthropometric bike frame sizing & dynamic fit (XS–XL road geometry)
     expect(female.barHalfWidthM).toBeCloseTo(0.18, 4);
     expect(female.measurements.heightCm).toBeLessThan(male.measurements.heightCm);
     expect(female.barHalfWidthM).toBeLessThan(male.barHalfWidthM);
+    expect(male.upperArmLenM).toBeCloseTo(0.291, 3);
+    expect(male.forearmLenM).toBeCloseTo(0.257, 3);
+    expect(female.upperArmLenM).toBeCloseTo(0.262, 2);
+    expect(female.forearmLenM).toBeCloseTo(0.231, 2);
 
     const maleCranium = sampleSculptedHeadVertex(Math.PI * 0.5, Math.PI * 0.5, 'male');
     const femaleCranium = sampleSculptedHeadVertex(Math.PI * 0.5, Math.PI * 0.5, 'female');
