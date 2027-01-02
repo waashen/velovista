@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -15,6 +15,7 @@ import {
   submitTrainerIssueReport,
   type TrainerIssueCategory,
 } from '../../services/opsClient';
+import { TurnstileField } from '../TurnstileField';
 
 interface ReportTrainerIssueModalProps {
   open: boolean;
@@ -51,6 +52,12 @@ export function ReportTrainerIssueModal({
   const [submitted, setSubmitted] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileReset, setTurnstileReset] = useState(0);
+
+  const handleTurnstileToken = useCallback((token: string) => {
+    setTurnstileToken(token);
+  }, []);
 
   const diagnostics = useMemo(
     () => buildTrainerDiagnostics(telemetry, { controlMode }),
@@ -97,9 +104,12 @@ export function ReportTrainerIssueModal({
       category,
       description: description.trim(),
       replyEmail: replyEmail.trim() || undefined,
+      turnstileToken: turnstileToken || undefined,
       diagnostics,
     });
     setSubmitting(false);
+    setTurnstileToken('');
+    setTurnstileReset((v) => v + 1);
 
     if (!result.ok) {
       setErrorMsg(result.error ?? 'Could not submit report right now.');
@@ -244,6 +254,12 @@ export function ReportTrainerIssueModal({
                 </pre>
               )}
             </div>
+
+            <TurnstileField
+              action="trainer_report"
+              resetKey={turnstileReset}
+              onTokenChange={handleTurnstileToken}
+            />
 
             <div
               className="inline-row"

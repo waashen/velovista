@@ -55,6 +55,7 @@ export interface TrainerReportPayload {
   category: TrainerIssueCategory;
   description: string;
   replyEmail?: string;
+  turnstileToken?: string;
   diagnostics: TrainerDiagnosticsSnapshot;
 }
 
@@ -125,6 +126,7 @@ export async function submitWaitlistSignup(
     source: WaitlistSource;
     bleSupported?: boolean;
     referrer?: string;
+    turnstileToken?: string;
   },
   fetchFn: typeof fetch = fetch,
 ): Promise<WaitlistResult> {
@@ -134,6 +136,7 @@ export async function submitWaitlistSignup(
   }
 
   try {
+    const turnstileToken = input.turnstileToken?.trim();
     const res = await fetchFn('/billing/waitlist', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -144,6 +147,7 @@ export async function submitWaitlistSignup(
         referrer:
           input.referrer ??
           (typeof document !== 'undefined' && document.referrer ? document.referrer.slice(0, 250) : ''),
+        ...(turnstileToken ? { turnstileToken } : {}),
       }),
     });
 
@@ -209,10 +213,19 @@ export async function submitTrainerIssueReport(
   fetchFn: typeof fetch = fetch,
 ): Promise<TrainerReportResult> {
   try {
+    const turnstileToken = payload.turnstileToken?.trim();
+    const bodyPayload: TrainerReportPayload = {
+      trainerModel: payload.trainerModel,
+      category: payload.category,
+      description: payload.description,
+      replyEmail: payload.replyEmail,
+      diagnostics: payload.diagnostics,
+      ...(turnstileToken ? { turnstileToken } : {}),
+    };
     const res = await fetchFn('/ops/trainer-report', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(bodyPayload),
     });
 
     const data = (await res.json().catch(() => null)) as {

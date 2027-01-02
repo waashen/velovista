@@ -8,9 +8,12 @@ export interface ParsedSentryDsn {
 const MAX_EVENTS_PER_SESSION = 10;
 
 let activeDsn: ParsedSentryDsn | null = null;
+let runtimeTurnstileSiteKey: string | null = null;
+let pendingHealthProbe: Promise<boolean> | null = null;
 let listenersInstalled = false;
 let sentEventCount = 0;
 const seenMessages = new Set<string>();
+const turnstileListeners = new Set<(siteKey: string | null) => void>();
 
 export function parseSentryDsn(dsn: string | null | undefined): ParsedSentryDsn | null {
   if (!dsn || typeof dsn !== 'string') return null;
@@ -133,8 +136,39 @@ export function buildSentryEnvelope(
 
 export function resetSentryClientStateForTests(): void {
   activeDsn = null;
+  runtimeTurnstileSiteKey = null;
+  pendingHealthProbe = null;
   sentEventCount = 0;
   seenMessages.clear();
+  turnstileListeners.clear();
+}
+
+export function getConfiguredSentryDsn(): ParsedSentryDsn | null {
+  return activeDsn;
+}
+
+export function getRuntimeTurnstileSiteKey(): string | null {
+  return runtimeTurnstileSiteKey;
+}
+
+export function configureRuntimeTurnstileSiteKey(siteKey: string | null | undefined): boolean {
+  const trimmed = typeof siteKey === 'string' ? siteKey.trim() : '';
+  if (!trimmed) return false;
+  if (runtimeTurnstileSiteKey === trimmed) return true;
+  runtimeTurnstileSiteKey = trimmed;
+  for (const listener of turnstileListeners) {
+    listener(runtimeTurnstileSiteKey);
+  }
+  return true;
+}
+
+export function subscribeRuntimeTurnstileSiteKey(
+  listener: (siteKey: string | null) => void,
+): () => void {
+  turnstileListeners.add(listener);
+  return () => {
+    turnstileListeners.delete(listener);
+  };
 }
 
 export function configureSentryDsn(dsn: string | null | undefined): boolean {
@@ -142,6 +176,53 @@ export function configureSentryDsn(dsn: string | null | undefined): boolean {
   if (!parsed) return false;
   activeDsn = parsed;
   return true;
+}
+
+export async function loadRuntimeSentryDsnFromHealth(options?: {
+  healthUrl?: string;
+  fetchFn?: typeof fetch;
+}): Promise<boolean> {
+  const isDefaultProbe = !options?.healthUrl && !options?.fetchFn;
+  if (isDefaultProbe && pendingHealthProbe) {
+    return pendingHealthProbe;
+  }
+
+  const fetchImpl = options?.fetchFn ?? (typeof fetch === 'function' ? fetch : null);
+  if (!fetchImpl) return Boolean(activeDsn);
+
+  const runProbe = (async () => {
+    try {
+      const res = await fetchImpl(options?.healthUrl ?? '/health', {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+      });
+      if (!res.ok) return Boolean(activeDsn);
+      const data = (await res.json().catch(() => null)) as {
+        sentry_dsn?: unknown;
+        turnstile_site_key?: unknown;
+      } | null;
+      if (data && typeof data === 'object') {
+        if (typeof data.turnstile_site_key === 'string' && data.turnstile_site_key.trim()) {
+          configureRuntimeTurnstileSiteKey(data.turnstile_site_key);
+        }
+        if (!activeDsn && typeof data.sentry_dsn === 'string') {
+          configureSentryDsn(data.sentry_dsn);
+        }
+      }
+      return Boolean(activeDsn);
+    } catch {
+      return Boolean(activeDsn);
+    } finally {
+      if (isDefaultProbe) {
+        pendingHealthProbe = null;
+      }
+    }
+  })();
+
+  if (isDefaultProbe) {
+    pendingHealthProbe = runProbe;
+  }
+  return runProbe;
 }
 
 export function captureClientException(
@@ -191,8 +272,15 @@ export function initSentryErrorTracking(): void {
   try {
     const env = (import.meta as { env?: Record<string, string | undefined> }).env;
     configureSentryDsn(env?.VITE_SENTRY_DSN);
+    if (env?.VITE_TURNSTILE_SITE_KEY) {
+      configureRuntimeTurnstileSiteKey(env.VITE_TURNSTILE_SITE_KEY);
+    }
   } catch {
     // Ignore missing import.meta.env
+  }
+
+  if (!activeDsn || !getRuntimeTurnstileSiteKey()) {
+    void loadRuntimeSentryDsnFromHealth();
   }
 
   if (listenersInstalled) return;

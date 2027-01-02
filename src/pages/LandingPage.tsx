@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
   ArrowRight,
@@ -20,6 +20,7 @@ import {
   trackFunnelEvent,
 } from '../services/opsClient';
 import { usePwaInstall } from '../hooks/usePwaInstall';
+import { TurnstileField } from '../components/TurnstileField';
 
 interface LandingPageProps {
   onNavigate: (to: string) => void;
@@ -32,6 +33,8 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
   const [mobileEmail, setMobileEmail] = useState('');
   const [mobileStatus, setMobileStatus] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [mobileSubmitting, setMobileSubmitting] = useState(false);
+  const [mobileTurnstileToken, setMobileTurnstileToken] = useState('');
+  const [mobileTurnstileReset, setMobileTurnstileReset] = useState(0);
   const [copiedLink, setCopiedLink] = useState(false);
 
   const [waitlistEmail, setWaitlistEmail] = useState('');
@@ -39,6 +42,16 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
     null,
   );
   const [waitlistSubmitting, setWaitlistSubmitting] = useState(false);
+  const [waitlistTurnstileToken, setWaitlistTurnstileToken] = useState('');
+  const [waitlistTurnstileReset, setWaitlistTurnstileReset] = useState(0);
+
+  const handleMobileTurnstileToken = useCallback((token: string) => {
+    setMobileTurnstileToken(token);
+  }, []);
+
+  const handleWaitlistTurnstileToken = useCallback((token: string) => {
+    setWaitlistTurnstileToken(token);
+  }, []);
 
   useEffect(() => {
     trackFunnelEvent('landing_view', { bleSupported }, { oncePerSessionKey: 'landing' });
@@ -70,8 +83,11 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
       email: mobileEmail,
       source: 'mobile_laptop_link',
       bleSupported,
+      turnstileToken: mobileTurnstileToken || undefined,
     });
     setMobileSubmitting(false);
+    setMobileTurnstileToken('');
+    setMobileTurnstileReset((v) => v + 1);
 
     if (!res.ok) {
       setMobileStatus({ kind: 'err', text: res.error ?? 'Could not send link right now.' });
@@ -96,8 +112,11 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
       email: waitlistEmail,
       source: 'beta_waitlist',
       bleSupported,
+      turnstileToken: waitlistTurnstileToken || undefined,
     });
     setWaitlistSubmitting(false);
+    setWaitlistTurnstileToken('');
+    setWaitlistTurnstileReset((v) => v + 1);
 
     if (!res.ok) {
       setWaitlistStatus({ kind: 'err', text: res.error ?? 'Could not save your email.' });
@@ -218,6 +237,11 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                     {mobileSubmitting ? 'Sending…' : 'Email Link to Laptop'}
                   </button>
                 </form>
+                <TurnstileField
+                  action="waitlist"
+                  resetKey={mobileTurnstileReset}
+                  onTokenChange={handleMobileTurnstileToken}
+                />
 
                 {mobileStatus && (
                   <p
@@ -422,6 +446,11 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                 {waitlistSubmitting ? 'Joining…' : 'Join Beta Waitlist'}
               </button>
             </form>
+            <TurnstileField
+              action="waitlist"
+              resetKey={waitlistTurnstileReset}
+              onTokenChange={handleWaitlistTurnstileToken}
+            />
             {waitlistStatus && (
               <p
                 className={`vt-form-status ${waitlistStatus.kind === 'ok' ? 'ok' : 'err'}`}

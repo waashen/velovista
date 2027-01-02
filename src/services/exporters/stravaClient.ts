@@ -7,6 +7,7 @@ import {
   speedUnitLabel,
 } from '../../utils/units';
 import { exportRideToFit } from './fitExporter';
+import { configureRuntimeTurnstileSiteKey, configureSentryDsn } from '../sentryClient';
 
 export const VELOTORQ_APP_URL = 'https://velotorq.com/';
 export const STRAVA_WORKER_ORIGIN = 'https://velotorq.com';
@@ -46,6 +47,7 @@ export interface StravaProxyHealth {
   service?: string;
   configured: boolean;
   clientId?: string;
+  sentryDsn?: string;
   error?: string;
 }
 
@@ -354,11 +356,22 @@ export async function checkStravaProxyHealth(
           `Proxy health check failed (HTTP ${res.status}).`,
       };
     }
+    const sentryDsn =
+      typeof data.sentry_dsn === 'string' && data.sentry_dsn.trim()
+        ? data.sentry_dsn.trim()
+        : undefined;
+    if (sentryDsn) {
+      configureSentryDsn(sentryDsn);
+    }
+    if (typeof data.turnstile_site_key === 'string' && data.turnstile_site_key.trim()) {
+      configureRuntimeTurnstileSiteKey(data.turnstile_site_key);
+    }
     return {
       ok: true,
       service: typeof data.service === 'string' ? data.service : undefined,
       configured: Boolean(data.configured),
       clientId: typeof data.client_id === 'string' && data.client_id.trim() ? data.client_id.trim() : undefined,
+      ...(sentryDsn ? { sentryDsn } : {}),
     };
   } catch (err) {
     return {

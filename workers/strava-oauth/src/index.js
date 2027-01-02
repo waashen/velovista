@@ -1,9 +1,200 @@
 const STRAVA_TOKEN_URL = 'https://www.strava.com/oauth/token';
 const STRAVA_DEAUTHORIZE_URL = 'https://www.strava.com/oauth/deauthorize';
 const RESEND_EMAILS_URL = 'https://api.resend.com/emails';
+const TURNSTILE_SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const WAITLIST_COOLDOWN_MS = 10 * 60 * 1000;
+const WAITLIST_RAW_IP_WINDOW_MS = 10 * 60 * 1000;
+const WAITLIST_RAW_IP_MAX = 15;
+const WAITLIST_IP_WINDOW_MS = 10 * 60 * 1000;
+const WAITLIST_IP_MAX = 5;
+const MAX_WAITLIST_EMAILS_PER_HOUR = 25;
+
+const EVENT_IP_WINDOW_MS = 60 * 1000;
+const EVENT_IP_MAX = 30;
+
+const TRAINER_REPORT_RAW_IP_WINDOW_MS = 10 * 60 * 1000;
+const TRAINER_REPORT_RAW_IP_MAX = 15;
+const TRAINER_REPORT_COOLDOWN_MS = 60 * 1000;
+const TRAINER_REPORT_HOURLY_IP_WINDOW_MS = 60 * 60 * 1000;
+const TRAINER_REPORT_HOURLY_IP_MAX = 5;
+const TRAINER_REPORT_REPLY_EMAIL_COOLDOWN_MS = 5 * 60 * 1000;
+const MAX_TRAINER_REPORT_EMAILS_PER_HOUR = 10;
+
+const MAX_RATE_BUCKETS = 2048;
+const rateBuckets = new Map();
+
+export function resetWorkerRateLimitsForTests() {
+  rateBuckets.clear();
+}
+
+function getClientIp(request) {
+  return request.headers.get('CF-Connecting-IP')?.trim() || 'unknown';
+}
+
+function pruneRateBuckets(nowMs) {
+  for (const [key, entry] of rateBuckets) {
+    if (!entry || entry.expiresAt <= nowMs) {
+      rateBuckets.delete(key);
+    }
+  }
+  while (rateBuckets.size >= MAX_RATE_BUCKETS) {
+    const oldestKey = rateBuckets.keys().next().value;
+    if (oldestKey === undefined) break;
+    rateBuckets.delete(oldestKey);
+  }
+}
+
+function checkSlidingWindow(bucketKey, maxCount, windowMs, nowMs, { commit = true } = {}) {
+  const existing = rateBuckets.get(bucketKey);
+  const cutoff = nowMs - windowMs;
+  const timestamps = existing
+    ? existing.timestamps.filter((ts) => ts > cutoff)
+    : [];
+
+  if (timestamps.length >= maxCount) {
+    const retryAfterMs = Math.max(1000, timestamps[0] + windowMs - nowMs);
+    if (existing) {
+      existing.timestamps = timestamps;
+      existing.expiresAt = timestamps[timestamps.length - 1] + windowMs;
+    }
+    return { allowed: false, retryAfterMs };
+  }
+
+  if (commit) {
+    if (!existing && rateBuckets.size >= MAX_RATE_BUCKETS) {
+      pruneRateBuckets(nowMs);
+    }
+    timestamps.push(nowMs);
+    rateBuckets.set(bucketKey, {
+      timestamps,
+      expiresAt: nowMs + windowMs,
+    });
+  } else if (existing) {
+    if (timestamps.length === 0) {
+      rateBuckets.delete(bucketKey);
+    } else {
+      existing.timestamps = timestamps;
+      existing.expiresAt = timestamps[timestamps.length - 1] + windowMs;
+    }
+  }
+
+  return { allowed: true, retryAfterMs: 0 };
+}
+
+function rateLimitResponse(message, retryAfterMs, corsHeaders) {
+  const retryAfterSec = Math.max(1, Math.ceil(retryAfterMs / 1000));
+  const headers = new Headers(corsHeaders);
+  headers.set('Content-Type', 'application/json; charset=utf-8');
+  headers.set('Cache-Control', 'no-store');
+  headers.set('Retry-After', String(retryAfterSec));
+  return new Response(JSON.stringify({ error: message, retryAfterSec }), {
+    status: 429,
+    headers,
+  });
+}
+
+function resolveHourlyCap(rawValue, fallback) {
+  if (rawValue === undefined || rawValue === null || rawValue === '') return fallback;
+  const parsed = Number(rawValue);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+}
+
+function resolveExpectedTurnstileHostnames(env, url, allowedOrigins) {
+  const explicit = env?.TURNSTILE_HOSTNAMES;
+  if (typeof explicit === 'string' && explicit.trim()) {
+    return new Set(
+      explicit
+        .split(',')
+        .map((h) => h.trim().toLowerCase())
+        .filter(Boolean),
+    );
+  }
+  const hosts = new Set();
+  if (url?.hostname) hosts.add(url.hostname.toLowerCase());
+  for (const origin of allowedOrigins) {
+    try {
+      const parsed = new URL(origin);
+      if (parsed.hostname) hosts.add(parsed.hostname.toLowerCase());
+    } catch {
+      // ignore malformed origin entry
+    }
+  }
+  return hosts;
+}
+
+async function verifyTurnstileToken({ env, body, expectedAction, clientIp, url, allowedOrigins }) {
+  const secret = typeof env?.TURNSTILE_SECRET_KEY === 'string' ? env.TURNSTILE_SECRET_KEY.trim() : '';
+  if (!secret) {
+    return { ok: true, skipped: true };
+  }
+
+  const rawToken = body?.turnstileToken ?? body?.['cf-turnstile-response'];
+  if (typeof rawToken !== 'string' || rawToken.length === 0 || rawToken.length > 2048) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Security verification required. Please complete the check and try again.',
+    };
+  }
+
+  const expectedHostnames = resolveExpectedTurnstileHostnames(env, url, allowedOrigins);
+  if (expectedHostnames.size === 0) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Security verification failed. Please try again later.',
+    };
+  }
+
+  const form = new URLSearchParams({
+    secret,
+    response: rawToken,
+  });
+  if (clientIp && clientIp !== 'unknown') {
+    form.set('remoteip', clientIp);
+  }
+
+  let result;
+  try {
+    const res = await fetch(TURNSTILE_SITEVERIFY_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      signal: AbortSignal.timeout(10_000),
+      body: form.toString(),
+    });
+    if (!res.ok) {
+      return {
+        ok: false,
+        status: 403,
+        error: 'Security verification failed. Please refresh and try again.',
+      };
+    }
+    result = await res.json();
+  } catch {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Security verification failed. Please try again.',
+    };
+  }
+
+  const returnedHost = typeof result?.hostname === 'string' ? result.hostname.toLowerCase() : '';
+  if (
+    !result?.success ||
+    result.action !== expectedAction ||
+    !expectedHostnames.has(returnedHost)
+  ) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Security verification failed. Please complete the check and try again.',
+    };
+  }
+
+  return { ok: true, skipped: false };
+}
 const ALLOWED_WAITLIST_SOURCES = new Set(['mobile_laptop_link', 'beta_waitlist', 'app_banner']);
 const ALLOWED_FUNNEL_EVENTS = new Set([
   'landing_view',
@@ -222,6 +413,9 @@ export default {
       if (env?.SENTRY_DSN) {
         payload.sentry_dsn = String(env.SENTRY_DSN);
       }
+      if (env?.TURNSTILE_SITE_KEY) {
+        payload.turnstile_site_key = String(env.TURNSTILE_SITE_KEY);
+      }
       return jsonResponse(payload, 200, corsHeaders);
     }
 
@@ -349,6 +543,22 @@ export default {
     }
 
     if (url.pathname === '/billing/waitlist' || url.pathname === '/ops/waitlist') {
+      const nowMs = Date.now();
+      const clientIp = getClientIp(request);
+      const rawLimit = checkSlidingWindow(
+        `waitlist_raw:${clientIp}`,
+        WAITLIST_RAW_IP_MAX,
+        WAITLIST_RAW_IP_WINDOW_MS,
+        nowMs,
+      );
+      if (!rawLimit.allowed) {
+        return rateLimitResponse(
+          'Too many waitlist attempts from this connection. Please try again shortly.',
+          rawLimit.retryAfterMs,
+          corsHeaders,
+        );
+      }
+
       const body = await readJsonBody(request);
       const email = normalizeEmail(body?.email);
       if (!email) {
@@ -358,12 +568,46 @@ export default {
         return jsonResponse({ error: 'Waitlist database is not configured.' }, 503, corsHeaders);
       }
 
+      const ipLimitCheck = checkSlidingWindow(
+        `waitlist_ok:${clientIp}`,
+        WAITLIST_IP_MAX,
+        WAITLIST_IP_WINDOW_MS,
+        nowMs,
+        { commit: false },
+      );
+      if (!ipLimitCheck.allowed) {
+        return rateLimitResponse(
+          'Too many waitlist signups from this connection. Please wait a few minutes and try again.',
+          ipLimitCheck.retryAfterMs,
+          corsHeaders,
+        );
+      }
+
+      const turnstile = await verifyTurnstileToken({
+        env,
+        body,
+        expectedAction: 'waitlist',
+        clientIp,
+        url,
+        allowedOrigins,
+      });
+      if (!turnstile.ok) {
+        return jsonResponse({ error: turnstile.error }, turnstile.status, corsHeaders);
+      }
+
+      checkSlidingWindow(
+        `waitlist_ok:${clientIp}`,
+        WAITLIST_IP_MAX,
+        WAITLIST_IP_WINDOW_MS,
+        nowMs,
+      );
+
       const rawSource = clampString(body?.source, 40);
       const source = ALLOWED_WAITLIST_SOURCES.has(rawSource) ? rawSource : 'beta_waitlist';
       const bleSupported = body?.bleSupported ? 1 : 0;
       const userAgent = clampString(request.headers.get('User-Agent') ?? '', 300) || null;
       const referrer = clampString(body?.referrer, 250) || null;
-      const nowIso = new Date().toISOString();
+      const nowIso = new Date(nowMs).toISOString();
 
       let existing = null;
       try {
@@ -390,20 +634,39 @@ export default {
       }
 
       const lastSentMs = existing?.email_sent_at ? Date.parse(existing.email_sent_at) : 0;
-      const withinCooldown = Number.isFinite(lastSentMs) && Date.now() - lastSentMs < WAITLIST_COOLDOWN_MS;
+      const withinCooldown = Number.isFinite(lastSentMs) && nowMs - lastSentMs < WAITLIST_COOLDOWN_MS;
       let emailed = false;
 
       if (env?.RESEND_API_KEY && !withinCooldown) {
-        const message = buildWaitlistEmailMessage(env, email, source);
-        const sendResult = await sendResendEmail(env, message);
-        if (sendResult.ok) {
-          emailed = true;
-          try {
-            await env.DB.prepare('UPDATE waitlist SET email_sent_at = ?1 WHERE email = ?2')
-              .bind(nowIso, email)
-              .run();
-          } catch {
-            // Non-fatal: email was already sent.
+        const maxEmailsPerHour = resolveHourlyCap(
+          env?.MAX_WAITLIST_EMAILS_PER_HOUR,
+          MAX_WAITLIST_EMAILS_PER_HOUR,
+        );
+        const oneHourAgoIso = new Date(nowMs - 60 * 60 * 1000).toISOString();
+        let sentLastHour = 0;
+        try {
+          const countRow = await env.DB.prepare(
+            'SELECT COUNT(*) AS cnt FROM waitlist WHERE email_sent_at >= ?1',
+          )
+            .bind(oneHourAgoIso)
+            .first();
+          sentLastHour = Number(countRow?.cnt ?? 0);
+        } catch {
+          sentLastHour = maxEmailsPerHour;
+        }
+
+        if (sentLastHour < maxEmailsPerHour) {
+          const message = buildWaitlistEmailMessage(env, email, source);
+          const sendResult = await sendResendEmail(env, message);
+          if (sendResult.ok) {
+            emailed = true;
+            try {
+              await env.DB.prepare('UPDATE waitlist SET email_sent_at = ?1 WHERE email = ?2')
+                .bind(nowIso, email)
+                .run();
+            } catch {
+              // Non-fatal: email was already sent.
+            }
           }
         }
       }
@@ -412,6 +675,22 @@ export default {
     }
 
     if (url.pathname === '/ops/event') {
+      const nowMs = Date.now();
+      const clientIp = getClientIp(request);
+      const eventLimit = checkSlidingWindow(
+        `ops_event:${clientIp}`,
+        EVENT_IP_MAX,
+        EVENT_IP_WINDOW_MS,
+        nowMs,
+      );
+      if (!eventLimit.allowed) {
+        return rateLimitResponse(
+          'Rate limit exceeded for analytics events.',
+          eventLimit.retryAfterMs,
+          corsHeaders,
+        );
+      }
+
       const body = await readJsonBody(request, 8192);
       const eventName = clampString(body?.event, 64);
       if (!body || !ALLOWED_FUNNEL_EVENTS.has(eventName)) {
@@ -447,6 +726,22 @@ export default {
     }
 
     if (url.pathname === '/ops/trainer-report') {
+      const nowMs = Date.now();
+      const clientIp = getClientIp(request);
+      const rawLimit = checkSlidingWindow(
+        `trainer_report_raw:${clientIp}`,
+        TRAINER_REPORT_RAW_IP_MAX,
+        TRAINER_REPORT_RAW_IP_WINDOW_MS,
+        nowMs,
+      );
+      if (!rawLimit.allowed) {
+        return rateLimitResponse(
+          'Too many report attempts from this connection. Please try again shortly.',
+          rawLimit.retryAfterMs,
+          corsHeaders,
+        );
+      }
+
       const body = await readJsonBody(request, 32768);
       if (!body) {
         return jsonResponse({ error: 'Invalid JSON request body.' }, 400, corsHeaders);
@@ -479,6 +774,62 @@ export default {
         return jsonResponse({ error: 'Diagnostics database is not configured.' }, 503, corsHeaders);
       }
 
+      const cooldownCheck = checkSlidingWindow(
+        `trainer_report_cd:${clientIp}`,
+        1,
+        TRAINER_REPORT_COOLDOWN_MS,
+        nowMs,
+        { commit: false },
+      );
+      if (!cooldownCheck.allowed) {
+        return rateLimitResponse(
+          'Please wait a moment before submitting another trainer report.',
+          cooldownCheck.retryAfterMs,
+          corsHeaders,
+        );
+      }
+
+      const hourlyCheck = checkSlidingWindow(
+        `trainer_report_hr:${clientIp}`,
+        TRAINER_REPORT_HOURLY_IP_MAX,
+        TRAINER_REPORT_HOURLY_IP_WINDOW_MS,
+        nowMs,
+        { commit: false },
+      );
+      if (!hourlyCheck.allowed) {
+        return rateLimitResponse(
+          'Hourly report limit reached for this connection. Please try again later.',
+          hourlyCheck.retryAfterMs,
+          corsHeaders,
+        );
+      }
+
+      const turnstile = await verifyTurnstileToken({
+        env,
+        body,
+        expectedAction: 'trainer_report',
+        clientIp,
+        url,
+        allowedOrigins,
+      });
+      if (!turnstile.ok) {
+        return jsonResponse({ error: turnstile.error }, turnstile.status, corsHeaders);
+      }
+
+      checkSlidingWindow(
+        `trainer_report_cd:${clientIp}`,
+        1,
+        TRAINER_REPORT_COOLDOWN_MS,
+        nowMs,
+      );
+      checkSlidingWindow(
+        `trainer_report_hr:${clientIp}`,
+        TRAINER_REPORT_HOURLY_IP_MAX,
+        TRAINER_REPORT_HOURLY_IP_WINDOW_MS,
+        nowMs,
+      );
+
+      const nowIso = new Date(nowMs).toISOString();
       const trainerModel = clampString(body.trainerModel, 120) || null;
       const diagnostics =
         body.diagnostics && typeof body.diagnostics === 'object' && !Array.isArray(body.diagnostics)
@@ -500,12 +851,49 @@ export default {
         diagnosticsJson = null;
       }
 
+      let canSendEmail = Boolean(env?.RESEND_API_KEY);
+      if (canSendEmail) {
+        const maxEmailsPerHour = resolveHourlyCap(
+          env?.MAX_TRAINER_REPORT_EMAILS_PER_HOUR,
+          MAX_TRAINER_REPORT_EMAILS_PER_HOUR,
+        );
+        const oneHourAgoIso = new Date(nowMs - 60 * 60 * 1000).toISOString();
+        try {
+          const hourlyRow = await env.DB.prepare(
+            'SELECT COUNT(*) AS cnt FROM trainer_reports WHERE created_at >= ?1',
+          )
+            .bind(oneHourAgoIso)
+            .first();
+          if (Number(hourlyRow?.cnt ?? 0) >= maxEmailsPerHour) {
+            canSendEmail = false;
+          }
+        } catch {
+          canSendEmail = false;
+        }
+      }
+
+      if (canSendEmail && replyEmail) {
+        const fiveMinAgoIso = new Date(nowMs - TRAINER_REPORT_REPLY_EMAIL_COOLDOWN_MS).toISOString();
+        try {
+          const replyRow = await env.DB.prepare(
+            'SELECT COUNT(*) AS cnt FROM trainer_reports WHERE reply_email = ?1 AND created_at >= ?2',
+          )
+            .bind(replyEmail, fiveMinAgoIso)
+            .first();
+          if (Number(replyRow?.cnt ?? 0) > 0) {
+            canSendEmail = false;
+          }
+        } catch {
+          canSendEmail = false;
+        }
+      }
+
       try {
         await env.DB.prepare(
           `INSERT INTO trainer_reports (
              trainer_model, category, description, reply_email, protocol,
-             device_name, control_ready, ble_supported, last_error, user_agent, diagnostics_json
-           ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)`,
+             device_name, control_ready, ble_supported, last_error, user_agent, diagnostics_json, created_at
+           ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)`,
         )
           .bind(
             trainerModel,
@@ -519,13 +907,15 @@ export default {
             lastError,
             userAgent,
             diagnosticsJson,
+            nowIso,
           )
           .run();
       } catch {
         return jsonResponse({ error: 'Failed to save trainer report.' }, 500, corsHeaders);
       }
 
-      if (env?.RESEND_API_KEY) {
+      let emailed = false;
+      if (canSendEmail) {
         const supportTo = env?.SUPPORT_EMAIL || 'support@velotorq.com';
         const from = env?.RESEND_FROM_EMAIL || 'VeloTorq <support@velotorq.com>';
         const summaryLines = [
@@ -540,7 +930,7 @@ export default {
           '',
           `User-Agent: ${userAgent || 'Unknown'}`,
         ];
-        await sendResendEmail(env, {
+        const sendResult = await sendResendEmail(env, {
           from,
           to: [supportTo],
           ...(replyEmail ? { reply_to: replyEmail } : {}),
@@ -548,9 +938,10 @@ export default {
           text: summaryLines.join('\n'),
           html: `<pre style="font-family:monospace;white-space:pre-wrap">${escapeHtml(summaryLines.join('\n'))}</pre>`,
         });
+        emailed = Boolean(sendResult.ok);
       }
 
-      return jsonResponse({ ok: true, saved: true }, 200, corsHeaders);
+      return jsonResponse({ ok: true, saved: true, emailed }, 200, corsHeaders);
     }
 
     return jsonResponse({ error: 'Not found' }, 404, corsHeaders);

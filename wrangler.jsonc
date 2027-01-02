@@ -27,6 +27,6 @@
     "run_worker_first": ["/health", "/strava/*", "/billing/*", "/sync/*", "/ops/*"]
   },
   "vars": {
-    "ALLOWED_ORIGINS": "https://velotorq.com,https://www.velotorq.com,https://waashen.github.io,http://localhost:5173,http://127.0.0.1:5173"
+    "ALLOWED_ORIGINS": "https://velotorq.com,https://www.velotorq.com"
   }
 }
