@@ -9,6 +9,7 @@ import {
   RIDE_CLIP_WIDTH,
   createWebCodecsMp4Session,
   pickSupportedVideoMimeType,
+  shouldAutoStopRecordingForSource,
   type WebCodecsMp4Session,
 } from '../services/rideVideoRecorder';
 
@@ -130,7 +131,7 @@ export function useRideVideoRecorder(opts: UseRideVideoRecorderOptions) {
 
   const onStageFrame = useCallback(
     (source: HTMLCanvasElement | HTMLVideoElement) => {
-      if (!isRecordingRef.current) return;
+      if (!isRecordingRef.current || optsRef.current.sourceKind === 'youtube') return;
       const now = performance.now();
       if (now - lastDrawMsRef.current < 28) return;
       const canvas = canvasRef.current;
@@ -291,7 +292,7 @@ export function useRideVideoRecorder(opts: UseRideVideoRecorderOptions) {
         fps: RIDE_CLIP_FPS,
       });
 
-      if (abortRequestedRef.current) {
+      if (abortRequestedRef.current || optsRef.current.sourceKind === 'youtube') {
         wcSession?.abort();
         startingRef.current = false;
         return;
@@ -456,6 +457,13 @@ export function useRideVideoRecorder(opts: UseRideVideoRecorderOptions) {
       }, 250);
     })();
   }, [appendSavedClip, pumpCfrFrames, stopRecording]);
+
+  // Auto-stop any active or starting clip recording immediately when switching to YouTube
+  useEffect(() => {
+    if (shouldAutoStopRecordingForSource(opts.sourceKind, isRecordingRef.current, startingRef.current)) {
+      void stopRecording();
+    }
+  }, [opts.sourceKind, stopRecording]);
 
   const toggleRecording = useCallback(() => {
     // Ignore duplicate clicks while WebCodecs encoder is initializing so startup is never aborted

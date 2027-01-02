@@ -23,6 +23,13 @@
   opacity: 1;
 }
 
+.app-shell.youtube-mode .top-bar {
+  top: 8px;
+  left: 12px;
+  right: 12px;
+  height: 48px;
+}
+
 .brand-cluster {
   display: flex;
   align-items: center;

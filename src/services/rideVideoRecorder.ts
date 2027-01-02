@@ -1,4 +1,16 @@
-import type { RideVideoClip } from '../types/ride';
+import type { RideVideoClip, VideoSourceConfig } from '../types/ride';
+
+/**
+ * Returns true when an active or starting clip recording must stop immediately
+ * because the playback source switched to YouTube (ToS safeguard).
+ */
+export function shouldAutoStopRecordingForSource(
+  sourceKind: VideoSourceConfig['kind'],
+  isRecording: boolean,
+  isStarting: boolean,
+): boolean {
+  return sourceKind === 'youtube' && (isRecording || isStarting);
+}
 
 export const MAX_RIDE_CLIP_SEC = 15;
 export const MAX_RIDE_CLIPS = 2;

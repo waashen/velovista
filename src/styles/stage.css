@@ -62,6 +62,16 @@
   background: #000;
 }
 
+.app-shell.youtube-mode .youtube-stage {
+  position: absolute;
+  top: 64px;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: auto;
+  height: auto;
+}
+
 .youtube-iframe-mount {
   position: absolute;
   inset: 0;
@@ -117,4 +127,8 @@
   color: #e2e8f0;
   backdrop-filter: blur(10px);
   pointer-events: none;
+}
+
+.app-shell.youtube-mode .pause-ribbon {
+  top: 124px;
 }

@@ -231,7 +231,7 @@ export function TopHeaderBar({
           </button>
         )}
 
-        {rideStarted && onCaptureScreenshot && (
+        {videoSource.kind !== 'youtube' && rideStarted && onCaptureScreenshot && (
           <button
             className="pill-btn"
             onClick={onCaptureScreenshot}
@@ -244,7 +244,7 @@ export function TopHeaderBar({
           </button>
         )}
 
-        {rideStarted && onToggleRecordClip && (
+        {videoSource.kind !== 'youtube' && rideStarted && onToggleRecordClip && (
           <button
             className={`pill-btn ${isRecordingClip ? 'recording' : ''}`}
             onClick={(e) => {

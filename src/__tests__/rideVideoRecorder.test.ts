@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
 import type { RideVideoClip } from '../types/ride';
@@ -15,6 +17,7 @@ import {
   pickSupportedVideoMimeType,
   pickWebCodecsAudioConfig,
   pickWebCodecsVideoConfig,
+  shouldAutoStopRecordingForSource,
 } from '../services/rideVideoRecorder';
 
 describe('rideVideoRecorder helpers', () => {
@@ -286,5 +289,48 @@ describe('rideVideoRecorder helpers', () => {
       (globalThis as { VideoFrame?: unknown }).VideoFrame = origVF;
       (globalThis as { EncodedVideoChunk?: unknown }).EncodedVideoChunk = origEVC;
     }
+  });
+
+  it('auto-stops active or starting recordings when source switches to youtube', () => {
+    expect(shouldAutoStopRecordingForSource('youtube', true, false)).toBe(true);
+    expect(shouldAutoStopRecordingForSource('youtube', false, true)).toBe(true);
+    expect(shouldAutoStopRecordingForSource('youtube', true, true)).toBe(true);
+    expect(shouldAutoStopRecordingForSource('youtube', false, false)).toBe(false);
+    expect(shouldAutoStopRecordingForSource('procedural', true, false)).toBe(false);
+    expect(shouldAutoStopRecordingForSource('local', true, false)).toBe(false);
+  });
+
+  it('guards useRideVideoRecorder against YouTube mid-recording frames and async startup races', () => {
+    const hookSrc = fs.readFileSync(path.resolve('src/hooks/useRideVideoRecorder.ts'), 'utf8');
+    expect(hookSrc).toMatch(/shouldAutoStopRecordingForSource/);
+    expect(hookSrc).toMatch(/optsRef\.current\.sourceKind === 'youtube'/);
+    expect(hookSrc).toMatch(/abortRequestedRef\.current\s*\|\|\s*optsRef\.current\.sourceKind === 'youtube'/);
+  });
+
+  it('positions youtube-mode top bar strictly above youtube-stage with zero overlap and hides capture buttons', () => {
+    const cockpitCss = fs.readFileSync(path.resolve('src/styles/cockpit.css'), 'utf8');
+    const stageCss = fs.readFileSync(path.resolve('src/styles/stage.css'), 'utf8');
+    const topBarSrc = fs.readFileSync(
+      path.resolve('src/components/Cockpit/TopHeaderBar.tsx'),
+      'utf8',
+    );
+
+    const ytTopBarMatch = cockpitCss.match(
+      /\.app-shell\.youtube-mode\s+\.top-bar\s*\{([^}]+)\}/,
+    );
+    const ytStageMatch = stageCss.match(
+      /\.app-shell\.youtube-mode\s+\.youtube-stage\s*\{([^}]+)\}/,
+    );
+    expect(ytTopBarMatch, 'missing .app-shell.youtube-mode .top-bar rule').not.toBeNull();
+    expect(ytStageMatch, 'missing .app-shell.youtube-mode .youtube-stage rule').not.toBeNull();
+
+    const barTop = Number(ytTopBarMatch![1].match(/top:\s*(\d+)px/)?.[1]);
+    const barHeight = Number(ytTopBarMatch![1].match(/height:\s*(\d+)px/)?.[1]);
+    const stageTop = Number(ytStageMatch![1].match(/top:\s*(\d+)px/)?.[1]);
+    expect(barTop + barHeight).toBeLessThanOrEqual(stageTop);
+
+    expect(stageCss).toMatch(/\.app-shell\.youtube-mode\s+\.pause-ribbon\s*\{[^}]*top:\s*\d+px/);
+    expect(topBarSrc).toMatch(/videoSource\.kind !== 'youtube'\s*&&\s*rideStarted\s*&&\s*onCaptureScreenshot/);
+    expect(topBarSrc).toMatch(/videoSource\.kind !== 'youtube'\s*&&\s*rideStarted\s*&&\s*onToggleRecordClip/);
   });
 });
