@@ -63,6 +63,7 @@ export interface TopHeaderBarProps {
   onToggleRouteOverlay: () => void;
   onToggleCinemaHud: () => void;
   onToggleShortcuts: () => void;
+  onStartQuickTour?: () => void;
   onOpenSettingsModal: () => void;
   onOpenReportIssue?: () => void;
   canInstallApp?: boolean;
@@ -103,6 +104,7 @@ export function TopHeaderBar({
   onToggleRouteOverlay,
   onToggleCinemaHud,
   onToggleShortcuts,
+  onStartQuickTour,
   onOpenSettingsModal,
   onOpenReportIssue,
   canInstallApp = false,
@@ -158,19 +160,25 @@ export function TopHeaderBar({
           <>
             <button
               className={`pill-btn ${telemetry.connected ? 'connected' : ''}`}
+              data-tour="pair-trainer"
               onClick={onOpenTrainerModal}
             >
               <Bluetooth size={15} />
               <span>{trainerLabel}</span>
             </button>
 
-            <button className="pill-btn" onClick={onOpenRouteModal}>
+            <button
+              className="pill-btn"
+              data-tour="route-video"
+              onClick={onOpenRouteModal}
+            >
               <Film size={15} />
               <span>Route / Video</span>
             </button>
 
             <button
               className="pill-btn"
+              data-tour="garage"
               onClick={onOpenGarageModal}
               title="Garage — Bikes, Wheels & Apparel [G]"
             >
@@ -180,6 +188,7 @@ export function TopHeaderBar({
 
             <button
               className={`pill-btn ${activeWorkout ? 'accent-amber' : ''}`}
+              data-tour="workouts"
               onClick={onOpenWorkoutModal}
             >
               <Activity size={15} />
@@ -305,6 +314,7 @@ export function TopHeaderBar({
           <button
             type="button"
             className={`pill-btn ${menuOpen ? 'connected' : ''}`}
+            data-tour="top-menu"
             onClick={() => setMenuOpen((o) => !o)}
             aria-expanded={menuOpen}
             aria-haspopup="menu"
@@ -455,6 +465,20 @@ export function TopHeaderBar({
                   <span>Settings &amp; History</span>
                 </span>
               </button>
+
+              {onStartQuickTour && (
+                <button
+                  type="button"
+                  className="top-menu-item"
+                  role="menuitem"
+                  onClick={closeAndRun(onStartQuickTour)}
+                >
+                  <span className="top-menu-item-label">
+                    <Compass size={15} />
+                    <span>Quick Tour</span>
+                  </span>
+                </button>
+              )}
 
               <button
                 type="button"

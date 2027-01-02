@@ -294,6 +294,7 @@ export function BikeComputerCard({
   return (
     <section
       className="bike-computer glass-card"
+      data-tour="bike-computer"
       aria-label="Bike computer"
     >
       {/* Head-unit header with prev / title / next */}

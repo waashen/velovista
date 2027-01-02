@@ -18,11 +18,39 @@
   gap: 8px;
 }
 
+.hero-eyebrow-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .hero-eyebrow {
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.14em;
   color: var(--sky);
+}
+
+.hero-tour-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(56, 189, 248, 0.12);
+  color: #bae6fd;
+  border-radius: 999px;
+  padding: 3px 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.hero-tour-btn:hover {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: rgba(56, 189, 248, 0.65);
+  color: #f8fafc;
 }
 
 .hero-card h1 {
@@ -887,4 +915,162 @@
   .dev-flythrough-row.scrubber {
     flex-wrap: wrap;
   }
+}
+
+/* First-time Cockpit Quick Tour */
+.quick-tour-spotlight {
+  position: fixed;
+  z-index: var(--z-tour);
+  border-radius: 14px;
+  border: 2px solid rgba(56, 189, 248, 0.92);
+  box-shadow:
+    0 0 0 9999px rgba(4, 7, 14, 0.66),
+    0 0 0 4px rgba(56, 189, 248, 0.22),
+    0 0 28px rgba(56, 189, 248, 0.38);
+  pointer-events: none;
+  transition:
+    top 0.22s ease,
+    left 0.22s ease,
+    width 0.22s ease,
+    height 0.22s ease;
+}
+
+.quick-tour-backdrop-fallback {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-tour);
+  background: rgba(4, 7, 14, 0.66);
+  pointer-events: none;
+}
+
+.quick-tour-card {
+  position: fixed;
+  z-index: var(--z-tour);
+  padding: 16px 18px 14px;
+  border-radius: 16px;
+  background: rgba(10, 16, 28, 0.96);
+  border: 1px solid rgba(56, 189, 248, 0.48);
+  box-shadow:
+    0 22px 48px rgba(0, 0, 0, 0.62),
+    0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: top 0.22s ease, left 0.22s ease;
+}
+
+.quick-tour-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.quick-tour-badge {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--sky);
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 999px;
+  padding: 3px 9px;
+}
+
+.quick-tour-close-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #cbd5e1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.quick-tour-close-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+}
+
+.quick-tour-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  color: #f8fafc;
+  line-height: 1.25;
+}
+
+.quick-tour-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.48;
+  color: #cbd5e1;
+}
+
+.quick-tour-hint {
+  align-self: flex-start;
+  font-size: 11px;
+  color: #bae6fd;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  border-radius: 8px;
+  padding: 4px 8px;
+}
+
+.quick-tour-dots {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.quick-tour-dot {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.36);
+  cursor: pointer;
+  transition: width 0.18s ease, background 0.18s ease;
+}
+
+.quick-tour-dot.active {
+  width: 22px;
+  background: var(--sky);
+}
+
+.quick-tour-dot:hover:not(.active) {
+  background: rgba(186, 230, 253, 0.6);
+}
+
+.quick-tour-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.quick-tour-nav-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.quick-tour-skip-btn {
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.3);
+}
+
+.quick-tour-skip-btn:hover {
+  color: #ffffff;
+  border-color: rgba(248, 250, 252, 0.45);
 }

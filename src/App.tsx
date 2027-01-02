@@ -30,12 +30,14 @@ import { useTrainerBluetooth } from './hooks/useTrainerBluetooth';
 import { useViewportControls } from './hooks/useViewportControls';
 import { useRideSimulation } from './hooks/useRideSimulation';
 import { useCockpitShortcuts } from './hooks/useCockpitShortcuts';
+import { useQuickTour } from './hooks/useQuickTour';
 import { useStravaSync } from './hooks/useStravaSync';
 import { useRideScreenshots } from './hooks/useRideScreenshots';
 import { useRideVideoRecorder } from './hooks/useRideVideoRecorder';
 import { VideoStage } from './components/VideoStage';
 import { TopHeaderBar } from './components/Cockpit/TopHeaderBar';
 import { WelcomeHeroOverlay } from './components/Cockpit/WelcomeHeroOverlay';
+import { QuickTourOverlay } from './components/Cockpit/QuickTourOverlay';
 import { BottomCockpit } from './components/Cockpit/BottomCockpit';
 import { BikeComputerCard } from './components/Cockpit/BikeComputerCard';
 import { GamificationHUD } from './components/GamificationHUD';
@@ -237,6 +239,18 @@ export default function App() {
     keepAwake: sim.rideStarted && !sim.isPaused,
     onNotify: showToast,
   });
+
+  const quickTour = useQuickTour({
+    rideStarted: sim.rideStarted,
+    hasActiveModal: activeModal !== null || finishPromptOpen || Boolean(pendingRouteChange),
+    flythroughActive,
+  });
+
+  const handleStartQuickTour = useCallback(() => {
+    viewport.setCinemaHud(false);
+    setActiveModal(null);
+    quickTour.startTour();
+  }, [viewport.setCinemaHud, quickTour.startTour]);
 
   useEffect(() => {
     setRouteGradePct(sim.hud.smoothedGradePct);
@@ -503,11 +517,15 @@ export default function App() {
         setActiveModal('settings');
       }
     },
-    onPrevComputerPage: viewport.prevBikeComputerPage,
-    onNextComputerPage: viewport.nextBikeComputerPage,
+    onPrevComputerPage: quickTour.isOpen ? quickTour.prevStep : viewport.prevBikeComputerPage,
+    onNextComputerPage: quickTour.isOpen ? quickTour.nextStep : viewport.nextBikeComputerPage,
     onFlythroughNudge:
       devFlythroughAvailable && flythroughActive ? sim.nudgeRouteDistance : undefined,
     onEscape: () => {
+      if (quickTour.isOpen) {
+        quickTour.dismissTour();
+        return;
+      }
       setActiveModal(null);
       setFinishPromptOpen(false);
       setPendingRouteChange(null);
@@ -615,6 +633,7 @@ export default function App() {
             setActiveModal('settings');
           }
         }}
+        onStartQuickTour={handleStartQuickTour}
         onOpenSettingsModal={() => {
           setSettingsTab('settings');
           setActiveModal('settings');
@@ -730,6 +749,8 @@ export default function App() {
             setActiveModal('settings');
           }}
           onOpenRouteModal={() => setActiveModal('route')}
+          onStartQuickTour={handleStartQuickTour}
+          tourActive={quickTour.isOpen}
         />
       )}
 
@@ -1004,6 +1025,17 @@ export default function App() {
           </div>
         </div>
       </ModalShell>
+
+      <QuickTourOverlay
+        open={quickTour.isOpen}
+        step={quickTour.currentStep}
+        stepIndex={quickTour.stepIndex}
+        totalSteps={quickTour.totalSteps}
+        onNext={quickTour.nextStep}
+        onPrev={quickTour.prevStep}
+        onGoToStep={quickTour.goToStep}
+        onDismiss={quickTour.dismissTour}
+      />
     </div>
   );
 }

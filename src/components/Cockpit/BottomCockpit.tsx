@@ -63,7 +63,11 @@ export function BottomCockpit({
   hideFinish = false,
 }: BottomCockpitProps) {
   return (
-    <aside className="hud-left-rail" aria-label="Ride controls and resistance">
+    <aside
+      className="hud-left-rail"
+      data-tour="resistance-rail"
+      aria-label="Ride controls and resistance"
+    >
       {rideStarted && simModeActive && (
         <SimInlineStrip
           simPowerW={simPowerW}

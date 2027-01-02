@@ -1,6 +1,6 @@
 # VeloTorq Engineering Backlog & Roadmap
 
-**Current Baseline:** `v1.2.0` · **Tests:** 19/19 suites, 193/193 passing · **Live App:** https://velotorq.com/  
+**Current Baseline:** `v1.2.0` · **Tests:** 20/20 suites, 202/202 passing · **Live App:** https://velotorq.com/  
 **Companion Doc:** Founder strategy, pricing, Free vs. Pro split, and launch checklist live in `docs/private/MONETIZATION_PLAN.md` *(gitignored)*.  
 **Task IDs, Owners & Merge State:** Open tasks use permanent sequential IDs (`VT-01`, `VT-02`, …; **next free ID: `VT-47`**), an owner tag (**`[AGENT]`** via the `next-task` skill or **`[HUMAN]`**), and explicit merge state when checked off: `- [x] ... *(pending merge: \`feat/vt-xx\`)*` on a feature branch → `- [x] ... *(merged)*` once merged into `main`. Never renumber existing IDs when tasks move between weeks or stages.
 

@@ -1,4 +1,4 @@
-import { Bluetooth, Film, Play } from 'lucide-react';
+import { Bluetooth, Compass, Film, Play } from 'lucide-react';
 
 export interface WelcomeHeroOverlayProps {
   routeName: string;
@@ -6,6 +6,8 @@ export interface WelcomeHeroOverlayProps {
   onStartRide: () => void;
   onOpenTrainerModal: () => void;
   onOpenRouteModal: () => void;
+  onStartQuickTour?: () => void;
+  tourActive?: boolean;
 }
 
 export function WelcomeHeroOverlay({
@@ -14,11 +16,25 @@ export function WelcomeHeroOverlay({
   onStartRide,
   onOpenTrainerModal,
   onOpenRouteModal,
+  onStartQuickTour,
+  tourActive = false,
 }: WelcomeHeroOverlayProps) {
   return (
     <div className="welcome-hero">
       <div className="hero-card glass-card">
-        <div className="hero-eyebrow">READY TO RIDE</div>
+        <div className="hero-eyebrow-row">
+          <div className="hero-eyebrow">READY TO RIDE</div>
+          {onStartQuickTour && !tourActive && (
+            <button
+              type="button"
+              className="hero-tour-btn"
+              onClick={onStartQuickTour}
+            >
+              <Compass size={12} />
+              <span>Quick Tour</span>
+            </button>
+          )}
+        </div>
         <h1>{routeName}</h1>
         <p className="hero-sub">
           {simModeActive
