@@ -35,6 +35,14 @@ Use this procedure whenever the user asks to pick up the next task (or a named
      does not already have an unmerged `feat/vt-xx` branch (skip `[HUMAN]` tasks).
    - If the task links a child spec in `docs/specs/*.md`, read that spec in full
      before making edits.
+5. **Rename newly created conversation with the task ID:**
+   - Using the `conversations` skill (`GetConversation` for
+     `$ANTIGRAVITY_CONVERSATION_ID`), check whether `annotations.title` is empty
+     (i.e. a newly created conversation with no custom title yet).
+   - If empty, call `UpdateConversation` to set `annotations.title` to
+     `"<VT-XX>: <Short Task Title>"` (e.g., `"VT-01: Strava Overrides & Proxy Lock"`).
+   - If the conversation already has a custom title (or if the local API is
+     unavailable), leave the title unchanged and continue without blocking.
 
 ## Step 2 — Verify Task Against Codebase & Resolve Ambiguities *(Before Coding)*
 Before creating a branch or editing any file, carefully verify the selected task:
