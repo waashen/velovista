@@ -48,6 +48,27 @@ const DevFlythroughBar = import.meta.env.DEV
   ? lazy(() => import('./components/Cockpit/DevFlythroughBar'))
   : null;
 
+export function createStravaUploadRideHandler(params: {
+  flythroughActive: boolean;
+  uploadRide: (
+    ride: RideSummary,
+    overrides?: { title?: string; description?: string },
+  ) => unknown;
+  showToast: (title: string, subtitle: string, kind?: 'info' | 'pb' | 'segment') => void;
+}) {
+  return (ride: RideSummary, overrides?: { title?: string; description?: string }) => {
+    if (params.flythroughActive) {
+      params.showToast(
+        'Route Explorer Active',
+        'Exit Route Explorer before uploading to Strava',
+        'info',
+      );
+      return;
+    }
+    void params.uploadRide(ride, overrides);
+  };
+}
+
 export default function App() {
   const { toast, showToast } = useToast();
   const persisted = usePersistedRideData();
@@ -861,13 +882,11 @@ export default function App() {
               onConnect: strava.connect,
               onDisconnect: () => void strava.disconnect(),
               onTestProxy: () => void strava.testProxy(),
-              onUploadRide: (ride) => {
-                if (flythroughActive) {
-                  showToast('Route Explorer Active', 'Exit Route Explorer before uploading to Strava', 'info');
-                  return;
-                }
-                void strava.uploadRide(ride);
-              },
+              onUploadRide: createStravaUploadRideHandler({
+                flythroughActive,
+                uploadRide: strava.uploadRide,
+                showToast,
+              }),
               onManualUpload: (ride) => {
                 if (flythroughActive) {
                   showToast('Route Explorer Active', 'Exit Route Explorer before exporting to Strava', 'info');

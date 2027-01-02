@@ -9,6 +9,7 @@ import {
 import { exportRideToFit } from './fitExporter';
 
 export const VELOTORQ_APP_URL = 'https://velotorq.com/';
+export const STRAVA_WORKER_ORIGIN = 'https://velotorq.com';
 
 export const STRAVA_SESSION_KEY = 'velotorq.strava.session.v1';
 const LEGACY_STRAVA_SESSION_KEY = 'velovista.strava.session.v1';
@@ -98,6 +99,26 @@ export function normalizeProxyUrl(raw: string | undefined | null): string {
   }
 }
 
+export function isTrustedStravaProxyUrl(raw: string | undefined | null): boolean {
+  const normalized = normalizeProxyUrl(raw);
+  if (!normalized) return false;
+  try {
+    const parsed = new URL(normalized);
+    if (parsed.pathname !== '/' || parsed.origin !== normalized) {
+      return false;
+    }
+    if (parsed.origin === STRAVA_WORKER_ORIGIN) {
+      return true;
+    }
+    return (
+      parsed.protocol === 'http:' &&
+      (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function resolveStravaConfig(
   settings?: Pick<RiderSettings, 'stravaClientId' | 'stravaProxyUrl'>,
   fallback?: Partial<StravaConfig>,
@@ -106,13 +127,16 @@ export function resolveStravaConfig(
     (settings?.stravaClientId ?? '').trim() ||
     getViteEnv('VITE_STRAVA_CLIENT_ID') ||
     (fallback?.clientId ?? '').trim();
-  const rawProxyUrl =
-    (settings?.stravaProxyUrl ?? '').trim() ||
-    getViteEnv('VITE_STRAVA_PROXY_URL') ||
-    (fallback?.proxyUrl ?? '').trim();
+  const envProxyUrl = getViteEnv('VITE_STRAVA_PROXY_URL');
+  const fallbackProxyUrl = (fallback?.proxyUrl ?? '').trim();
+  const proxyUrl = isTrustedStravaProxyUrl(envProxyUrl)
+    ? normalizeProxyUrl(envProxyUrl)
+    : isTrustedStravaProxyUrl(fallbackProxyUrl)
+      ? normalizeProxyUrl(fallbackProxyUrl)
+      : STRAVA_WORKER_ORIGIN;
   return {
     clientId: rawClientId,
-    proxyUrl: normalizeProxyUrl(rawProxyUrl),
+    proxyUrl,
   };
 }
 

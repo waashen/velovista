@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { RideSummary, RiderSettings, RouteDefinition } from '../types/ride';
 import {
+  STRAVA_WORKER_ORIGIN,
   buildStravaAuthorizeUrl,
   checkStravaProxyHealth,
   clearStravaSession,
@@ -11,6 +12,7 @@ import {
   hasStravaWriteScope,
   isStravaAuthRevokedError,
   isStravaConfigured,
+  isTrustedStravaProxyUrl,
   loadStravaSession,
   openManualStravaUpload,
   parseStravaCallbackFromSearch,
@@ -52,45 +54,40 @@ export function useStravaSync({
   const [proxyHealth, setProxyHealth] = useState<StravaProxyHealth | null>(null);
   const [testingProxy, setTestingProxy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
-  const [autoConfig, setAutoConfig] = useState<Partial<typeof settings> | null>(null);
+  const [autoConfig, setAutoConfig] = useState<{ clientId?: string; proxyUrl?: string } | null>(
+    null,
+  );
   const callbackHandledRef = useRef(false);
 
-  const explicitConfig = useMemo(() => resolveStravaConfig(settings), [
-    settings.stravaClientId,
-    settings.stravaProxyUrl,
-  ]);
   const config = useMemo(
     () =>
       resolveStravaConfig(settings, {
-        clientId: autoConfig?.stravaClientId,
-        proxyUrl: autoConfig?.stravaProxyUrl,
+        clientId: autoConfig?.clientId,
+        proxyUrl: autoConfig?.proxyUrl,
       }),
-    [settings.stravaClientId, settings.stravaProxyUrl, autoConfig],
+    [settings.stravaClientId, autoConfig],
   );
   const isConfigured = isStravaConfigured(config);
 
   useEffect(() => {
-    if (explicitConfig.proxyUrl || typeof window === 'undefined') return;
+    if (typeof window === 'undefined') return;
     let active = true;
-    const origin = window.location.origin;
-    void checkStravaProxyHealth(origin).then((health) => {
+    const probeOrigin = isTrustedStravaProxyUrl(window.location.origin)
+      ? window.location.origin
+      : STRAVA_WORKER_ORIGIN;
+    const probeUrl = resolveStravaConfig(settings, { proxyUrl: probeOrigin }).proxyUrl;
+    void checkStravaProxyHealth(probeUrl).then((health) => {
       if (!active || !health.ok) return;
       setAutoConfig({
-        stravaProxyUrl: origin,
-        stravaClientId: health.clientId ?? '',
+        proxyUrl: probeUrl,
+        clientId: health.clientId ?? '',
       });
       setProxyHealth(health);
     });
     return () => {
       active = false;
     };
-  }, [explicitConfig.proxyUrl]);
-
-  useEffect(() => {
-    if (explicitConfig.proxyUrl) {
-      setProxyHealth(null);
-    }
-  }, [explicitConfig.proxyUrl]);
+  }, []);
 
   useEffect(() => {
     if (callbackHandledRef.current || typeof window === 'undefined') return;
@@ -155,23 +152,27 @@ export function useStravaSync({
     void (async () => {
       let resolved = resolveStravaConfig(settings, pendingFallback);
       if (!isStravaConfigured(resolved)) {
-        const origin = window.location.origin;
-        const health = await checkStravaProxyHealth(origin);
+        const probeOrigin = isTrustedStravaProxyUrl(window.location.origin)
+          ? window.location.origin
+          : STRAVA_WORKER_ORIGIN;
+        const probeUrl = resolveStravaConfig(settings, { proxyUrl: probeOrigin }).proxyUrl;
+        const health = await checkStravaProxyHealth(probeUrl);
         if (health.ok) {
           setAutoConfig({
-            stravaProxyUrl: origin,
-            stravaClientId: health.clientId ?? '',
+            proxyUrl: probeUrl,
+            clientId: health.clientId ?? '',
           });
           setProxyHealth(health);
           resolved = resolveStravaConfig(settings, {
-            proxyUrl: origin,
+            proxyUrl: probeUrl,
             clientId: health.clientId ?? pendingFallback.clientId ?? '',
           });
         }
       }
 
       if (!isStravaConfigured(resolved)) {
-        const msg = 'Set your Strava Client ID and Cloudflare Worker proxy URL in Settings.';
+        const msg =
+          'Strava OAuth is not configured yet. Use Test Proxy in Settings to verify connection status.';
         setAuthError(msg);
         onNotify('Strava Not Configured', msg, 'info');
         onOAuthConnected?.();
@@ -203,7 +204,7 @@ export function useStravaSync({
     if (!isConfigured) {
       onNotify(
         'Strava Not Configured',
-        'Enter your Client ID and Cloudflare Worker proxy URL in Settings first.',
+        'Strava OAuth is not configured yet. Use Test Proxy in Settings to verify connection status.',
         'info',
       );
       return;

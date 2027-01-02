@@ -62,10 +62,15 @@ function loadJson<T>(key: string, fallback: T, legacyKey?: string): T {
 }
 
 export function usePersistedRideData() {
-  const [settings, setSettings] = useState<RiderSettings>(() => ({
-    ...DEFAULT_SETTINGS,
-    ...loadJson<Partial<RiderSettings>>(SETTINGS_KEY, {}, LEGACY_SETTINGS_KEY),
-  }));
+  const [settings, setSettings] = useState<RiderSettings>(() => {
+    const { stravaProxyUrl: _deprecatedProxyUrl, ...persistedSettings } = loadJson<
+      Partial<RiderSettings>
+    >(SETTINGS_KEY, {}, LEGACY_SETTINGS_KEY);
+    return {
+      ...DEFAULT_SETTINGS,
+      ...persistedSettings,
+    };
+  });
   const [history, setHistory] = useState<RideSummary[]>([]);
   const [segmentBests, setSegmentBests] = useState<SegmentBestRecord>(() =>
     loadJson(SEGMENT_BESTS_KEY, {}, LEGACY_SEGMENT_BESTS_KEY),

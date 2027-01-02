@@ -1,9 +1,12 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RideSummary } from '../types/ride';
 import {
   STRAVA_OAUTH_STATE_KEY,
   STRAVA_SESSION_KEY,
   STRAVA_UPLOADS_URL,
+  STRAVA_WORKER_ORIGIN,
   VELOTORQ_APP_URL,
   buildStravaActivityDescription,
   buildStravaAuthorizeUrl,
@@ -17,6 +20,7 @@ import {
   getStravaActivityEditUrl,
   hasStravaWriteScope,
   isStravaAuthRevokedError,
+  isTrustedStravaProxyUrl,
   loadStravaSession,
   normalizeProxyUrl,
   parseStravaCallbackFromSearch,
@@ -28,6 +32,7 @@ import {
   type StravaConfig,
   type StravaSession,
 } from '../services/exporters/stravaClient';
+import { createStravaUploadRideHandler } from '../App';
 // @ts-expect-error Cloudflare Worker source is plain ES module JS
 import stravaWorker from '../../workers/strava-oauth/src/index.js';
 
@@ -146,7 +151,7 @@ describe('Strava client config, OAuth & storage', () => {
     vi.restoreAllMocks();
   });
 
-  it('normalizes proxy URLs and resolves settings overrides cleanly', () => {
+  it('normalizes proxy URLs and locks resolveStravaConfig to trusted Worker origins', () => {
     expect(normalizeProxyUrl('https://worker.example.dev///')).toBe('https://worker.example.dev');
     expect(normalizeProxyUrl('http://localhost:8787/')).toBe('http://localhost:8787');
     expect(normalizeProxyUrl('http://evil.example.com')).toBe('');
@@ -158,17 +163,83 @@ describe('Strava client config, OAuth & storage', () => {
     });
     expect(resolved).toEqual({
       clientId: '12345',
-      proxyUrl: 'https://proxy.example.dev',
+      proxyUrl: STRAVA_WORKER_ORIGIN,
     });
 
-    const fallbackResolved = resolveStravaConfig(
+    const untrustedFallback = resolveStravaConfig(
       { stravaClientId: '', stravaProxyUrl: '' },
       { clientId: '67890', proxyUrl: 'https://velovista.example.workers.dev/' },
     );
-    expect(fallbackResolved).toEqual({
+    expect(untrustedFallback).toEqual({
       clientId: '67890',
-      proxyUrl: 'https://velovista.example.workers.dev',
+      proxyUrl: STRAVA_WORKER_ORIGIN,
     });
+
+    const localFallback = resolveStravaConfig(
+      { stravaClientId: '', stravaProxyUrl: '' },
+      { clientId: '67890', proxyUrl: 'http://localhost:8787/' },
+    );
+    expect(localFallback).toEqual({
+      clientId: '67890',
+      proxyUrl: 'http://localhost:8787',
+    });
+  });
+
+  it('validates trusted Strava proxy origins strictly', () => {
+    expect(isTrustedStravaProxyUrl('https://velotorq.com')).toBe(true);
+    expect(isTrustedStravaProxyUrl('https://velotorq.com/')).toBe(true);
+    expect(isTrustedStravaProxyUrl('http://localhost:8787/')).toBe(true);
+    expect(isTrustedStravaProxyUrl('http://127.0.0.1:8787')).toBe(true);
+
+    expect(isTrustedStravaProxyUrl('https://evil.example.com')).toBe(false);
+    expect(isTrustedStravaProxyUrl('https://velotorq.com.evil.com')).toBe(false);
+    expect(isTrustedStravaProxyUrl('https://velotorq.com/subpath')).toBe(false);
+    expect(isTrustedStravaProxyUrl('https://localhost:8787')).toBe(false);
+    expect(isTrustedStravaProxyUrl('http://evil.example.com')).toBe(false);
+    expect(isTrustedStravaProxyUrl('')).toBe(false);
+  });
+
+  it('forwards editable title/description overrides in App handler and locks Settings proxy input', () => {
+    const ride = makeSampleRide();
+    const uploadRide = vi.fn();
+    const showToast = vi.fn();
+
+    const activeHandler = createStravaUploadRideHandler({
+      flythroughActive: false,
+      uploadRide,
+      showToast,
+    });
+    activeHandler(ride, { title: 'Custom Title', description: 'Custom Desc' });
+    expect(uploadRide).toHaveBeenCalledTimes(1);
+    expect(uploadRide).toHaveBeenCalledWith(ride, {
+      title: 'Custom Title',
+      description: 'Custom Desc',
+    });
+
+    activeHandler(ride);
+    expect(uploadRide).toHaveBeenCalledTimes(2);
+    expect(uploadRide).toHaveBeenLastCalledWith(ride, undefined);
+    expect(showToast).not.toHaveBeenCalled();
+
+    const flythroughHandler = createStravaUploadRideHandler({
+      flythroughActive: true,
+      uploadRide,
+      showToast,
+    });
+    flythroughHandler(ride, { title: 'X', description: 'Y' });
+    expect(uploadRide).toHaveBeenCalledTimes(2);
+    expect(showToast).toHaveBeenCalledWith(
+      'Route Explorer Active',
+      'Exit Route Explorer before uploading to Strava',
+      'info',
+    );
+
+    const modalSource = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/Modals/SettingsSummaryModal.tsx'),
+      'utf8',
+    );
+    expect(modalSource).not.toContain('settings.stravaProxyUrl');
+    expect(modalSource).not.toContain('stravaProxyUrl:');
   });
 
   it('builds OAuth authorize URL, parses callback params, and validates CSRF state', () => {

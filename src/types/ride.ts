@@ -248,6 +248,7 @@ export interface RiderSettings {
   shadowSoftness?: ShadowSoftness;
   stravaAutoUpload?: boolean;
   stravaClientId?: string;
+  /** @deprecated Locked to STRAVA_WORKER_ORIGIN; arbitrary user overrides are ignored. */
   stravaProxyUrl?: string;
 }
 

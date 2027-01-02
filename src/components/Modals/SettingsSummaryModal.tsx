@@ -37,6 +37,7 @@ import type { RideUploadState } from '../../hooks/useStravaSync';
 import {
   ACTIVITY_EXPORTERS,
   STRAVA_API_SETTINGS_URL,
+  STRAVA_WORKER_ORIGIN,
   buildStravaActivityDescription,
   downloadActivityExport,
   formatStravaAthleteName,
@@ -1100,22 +1101,13 @@ export function SettingsSummaryModal({
                               />
                             </label>
                             <label className="strava-field">
-                              <span>Cloudflare Worker Proxy URL</span>
+                              <span>Cloudflare Worker Proxy Origin (Locked)</span>
                               <input
                                 type="url"
                                 className="text-input mono"
-                                placeholder={
-                                  strava.proxyUrl
-                                    ? `${strava.proxyUrl} (auto)`
-                                    : 'https://velotorq.com'
-                                }
-                                value={settings.stravaProxyUrl ?? ''}
-                                onChange={(e) =>
-                                  onUpdateSettings({
-                                    ...settings,
-                                    stravaProxyUrl: e.target.value,
-                                  })
-                                }
+                                value={strava.proxyUrl || STRAVA_WORKER_ORIGIN}
+                                readOnly
+                                aria-readonly="true"
                               />
                             </label>
                           </div>

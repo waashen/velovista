@@ -1,6 +1,6 @@
 # VeloTorq Engineering Backlog & Roadmap
 
-**Current Baseline:** `v1.2.0` · **Tests:** 17/17 suites, 179/179 passing · **Live App:** https://velotorq.com/  
+**Current Baseline:** `v1.2.0` · **Tests:** 17/17 suites, 181/181 passing · **Live App:** https://velotorq.com/  
 **Companion Doc:** Founder strategy, pricing, Free vs. Pro split, and launch checklist live in `docs/private/MONETIZATION_PLAN.md` *(gitignored)*.  
 **Task IDs, Owners & Merge State:** Open tasks use permanent sequential IDs (`VT-01`, `VT-02`, …; **next free ID: `VT-47`**), an owner tag (**`[AGENT]`** via the `next-task` skill or **`[HUMAN]`**), and explicit merge state when checked off: `- [x] ... *(pending merge: \`feat/vt-xx\`)*` on a feature branch → `- [x] ... *(merged)*` once merged into `main`. Never renumber existing IDs when tasks move between weeks or stages.
 
@@ -54,7 +54,7 @@
 - [x] **Pro-Authentic Grimsel Pass Segments, Disable Custom GPX Auto-Segments & Localhost Spectator Mode:** Realigned Grimsel Pass segments (`alp-handegg-sprint`, Cat 1 `alp-handegg-kom`, Cat 2 `alp-summit-kom`), disabled auto-segments on custom `.GPX`, and shipped localhost-only Spectator / Route Flythrough mode.
 
 ### Week 1 Must-Fix Blockers *(Before Jan 7 Strava Submission & 10-Rider Alpha)*
-- [ ] **`VT-01` `[AGENT]` Fix Dropped Strava Editable Title/Description & Lock Proxy URL:** Pass the 2nd `{ title, description }` `overrides` argument through `src/App.tsx:864-870` (`onUploadRide: (ride, overrides) => void strava.uploadRide(ride, overrides)`), and lock `stravaProxyUrl` in `SettingsSummaryModal.tsx:969-1015` to the production Worker origin (remove arbitrary user-editable HTTPS proxy override).
+- [x] **`VT-01` `[AGENT]` Fix Dropped Strava Editable Title/Description & Lock Proxy URL:** Pass the 2nd `{ title, description }` `overrides` argument through `src/App.tsx:864-870` (`onUploadRide: (ride, overrides) => void strava.uploadRide(ride, overrides)`), and lock `stravaProxyUrl` in `SettingsSummaryModal.tsx:969-1015` to the production Worker origin (remove arbitrary user-editable HTTPS proxy override). *(merged)*
 - [ ] **`VT-02` `[AGENT]` Harden Live Worker Endpoints & Wire Runtime `SENTRY_DSN`:** Add IP rate-limiting / Turnstile / cooldowns to `POST /ops/trainer-report` (currently zero cooldown → Resend spam risk), `POST /billing/waitlist`, and `POST /ops/event` in `workers/strava-oauth/src/index.js`; remove `localhost:5173` and `waashen.github.io` from prod `ALLOWED_ORIGINS` (`wrangler.jsonc:30`); wire `GET /health` `sentry_dsn` into `configureSentryDsn()` (`src/services/sentryClient.ts`).
 - [ ] **`VT-03` `[AGENT]` Fix Live BLE/FTMS, HRM, ERG Overwrite & Crash-Recovery Bugs:**
   - Await `0x80` control-point indications on `0x00` Request Control & `0x07` Start/Resume (`src/services/trainerBluetooth.ts:281-282`) so strict Wahoo/Tacx/Elite firmware doesn't drop control.
