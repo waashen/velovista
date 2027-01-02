@@ -71,6 +71,18 @@
   font-size: 13px;
 }
 
+.top-bar .tour-pill-btn {
+  padding: 0 14px;
+  font-weight: 700;
+  border-color: rgba(56, 189, 248, 0.42);
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.top-bar .tour-pill-btn:hover {
+  background: rgba(56, 189, 248, 0.24);
+  border-color: rgba(125, 211, 252, 0.78);
+}
+
 .top-menu-wrap {
   position: relative;
 }

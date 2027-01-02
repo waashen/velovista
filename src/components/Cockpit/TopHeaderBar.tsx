@@ -64,6 +64,8 @@ export interface TopHeaderBarProps {
   onToggleCinemaHud: () => void;
   onToggleShortcuts: () => void;
   onStartQuickTour?: () => void;
+  onToggleQuickTour?: () => void;
+  tourActive?: boolean;
   onOpenSettingsModal: () => void;
   onOpenReportIssue?: () => void;
   canInstallApp?: boolean;
@@ -105,6 +107,8 @@ export function TopHeaderBar({
   onToggleCinemaHud,
   onToggleShortcuts,
   onStartQuickTour,
+  onToggleQuickTour,
+  tourActive = false,
   onOpenSettingsModal,
   onOpenReportIssue,
   canInstallApp = false,
@@ -308,6 +312,19 @@ export function TopHeaderBar({
               />
             )}
           </div>
+        )}
+
+        {(onToggleQuickTour || onStartQuickTour) && (
+          <button
+            type="button"
+            className={`pill-btn tour-pill-btn ${tourActive ? 'connected' : ''}`}
+            aria-pressed={tourActive}
+            onClick={onToggleQuickTour ?? onStartQuickTour}
+            title={tourActive ? 'Turn off Quick Tour' : 'Start Quick Tour'}
+          >
+            <Compass size={16} />
+            <span>Tour</span>
+          </button>
         )}
 
         <div className="top-menu-wrap" ref={menuRef}>

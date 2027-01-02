@@ -3,6 +3,7 @@ import {
   QUICK_TOUR_DISMISSED_KEY,
   QUICK_TOUR_STEPS,
   clampTourStepIndex,
+  clearQuickTourDismissed,
   computeSpotlightRect,
   computeTourPopoverPosition,
   isQuickTourDismissed,
@@ -92,6 +93,21 @@ describe('quickTour persistence & gating', () => {
     ).toBe(false);
   });
 
+  it('clears persisted dismissal when re-enabling the tour', () => {
+    const storage = createMemoryStorage({ [QUICK_TOUR_DISMISSED_KEY]: '1' });
+    expect(isQuickTourDismissed(storage)).toBe(true);
+
+    clearQuickTourDismissed(storage);
+    expect(isQuickTourDismissed(storage)).toBe(false);
+    expect(
+      shouldAutoStartQuickTour({
+        storage,
+        rideStarted: false,
+        hasActiveModal: false,
+      }),
+    ).toBe(true);
+  });
+
   it('handles missing or throwing storage gracefully', () => {
     const throwingStorage: StorageLike = {
       getItem: () => {
@@ -100,11 +116,16 @@ describe('quickTour persistence & gating', () => {
       setItem: () => {
         throw new Error('quota');
       },
+      removeItem: () => {
+        throw new Error('blocked');
+      },
     };
     expect(isQuickTourDismissed(null)).toBe(false);
     expect(isQuickTourDismissed(throwingStorage)).toBe(false);
     expect(() => persistQuickTourDismissed(throwingStorage)).not.toThrow();
     expect(() => persistQuickTourDismissed(null)).not.toThrow();
+    expect(() => clearQuickTourDismissed(throwingStorage)).not.toThrow();
+    expect(() => clearQuickTourDismissed(null)).not.toThrow();
   });
 });
 

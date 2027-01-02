@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   QUICK_TOUR_STEPS,
   clampTourStepIndex,
+  clearQuickTourDismissed,
   persistQuickTourDismissed,
   shouldAutoStartQuickTour,
   type QuickTourStep,
@@ -73,6 +74,7 @@ export function useQuickTour({
   }, [isOpen, flythroughActive, rideStarted, dismissTour]);
 
   const startTour = useCallback(() => {
+    clearQuickTourDismissed(getSafeStorage());
     setStepIndex(0);
     setIsOpen(true);
   }, []);

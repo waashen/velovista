@@ -254,6 +254,14 @@ export default function App() {
     quickTour.startTour();
   }, [viewport.setCinemaHud, quickTour.startTour]);
 
+  const handleToggleQuickTour = useCallback(() => {
+    if (tourVisible) {
+      quickTour.dismissTour();
+    } else {
+      handleStartQuickTour();
+    }
+  }, [tourVisible, quickTour.dismissTour, handleStartQuickTour]);
+
   useEffect(() => {
     setRouteGradePct(sim.hud.smoothedGradePct);
   }, [sim.hud.smoothedGradePct]);
@@ -636,6 +644,8 @@ export default function App() {
           }
         }}
         onStartQuickTour={handleStartQuickTour}
+        onToggleQuickTour={handleToggleQuickTour}
+        tourActive={tourVisible}
         onOpenSettingsModal={() => {
           setSettingsTab('settings');
           setActiveModal('settings');
@@ -752,7 +762,8 @@ export default function App() {
           }}
           onOpenRouteModal={() => setActiveModal('route')}
           onStartQuickTour={handleStartQuickTour}
-          tourActive={quickTour.isOpen}
+          onToggleQuickTour={handleToggleQuickTour}
+          tourActive={tourVisible}
         />
       )}
 

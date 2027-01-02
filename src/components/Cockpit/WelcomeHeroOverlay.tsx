@@ -7,6 +7,7 @@ export interface WelcomeHeroOverlayProps {
   onOpenTrainerModal: () => void;
   onOpenRouteModal: () => void;
   onStartQuickTour?: () => void;
+  onToggleQuickTour?: () => void;
   tourActive?: boolean;
 }
 
@@ -17,24 +18,15 @@ export function WelcomeHeroOverlay({
   onOpenTrainerModal,
   onOpenRouteModal,
   onStartQuickTour,
+  onToggleQuickTour,
   tourActive = false,
 }: WelcomeHeroOverlayProps) {
+  const handleTourClick = onToggleQuickTour ?? onStartQuickTour;
+
   return (
     <div className="welcome-hero">
       <div className="hero-card glass-card">
-        <div className="hero-eyebrow-row">
-          <div className="hero-eyebrow">READY TO RIDE</div>
-          {onStartQuickTour && !tourActive && (
-            <button
-              type="button"
-              className="hero-tour-btn"
-              onClick={onStartQuickTour}
-            >
-              <Compass size={12} />
-              <span>Quick Tour</span>
-            </button>
-          )}
-        </div>
+        <div className="hero-eyebrow">READY TO RIDE</div>
         <h1>{routeName}</h1>
         <p className="hero-sub">
           {simModeActive
@@ -52,6 +44,17 @@ export function WelcomeHeroOverlay({
             <Film size={14} /> Route
           </button>
         </div>
+        {handleTourClick && (
+          <button
+            type="button"
+            className={`btn hero-tour-btn ${tourActive ? 'active' : ''}`}
+            aria-pressed={tourActive}
+            onClick={handleTourClick}
+          >
+            <Compass size={16} />
+            <span>{tourActive ? 'End Quick Tour' : 'Quick Tour'}</span>
+          </button>
+        )}
       </div>
     </div>
   );

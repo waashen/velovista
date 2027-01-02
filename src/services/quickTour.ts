@@ -117,6 +117,15 @@ export function persistQuickTourDismissed(storage?: StorageLike | null): void {
   }
 }
 
+export function clearQuickTourDismissed(storage?: StorageLike | null): void {
+  if (!storage) return;
+  try {
+    storage.removeItem?.(QUICK_TOUR_DISMISSED_KEY);
+  } catch {
+    // Ignore quota or restricted storage errors.
+  }
+}
+
 export function shouldAutoStartQuickTour(opts: {
   storage?: StorageLike | null;
   rideStarted: boolean;
