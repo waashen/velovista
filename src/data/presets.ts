@@ -1,5 +1,7 @@
 import type { RouteDefinition, RoutePoint, ScenicTheme, WorkoutDefinition } from '../types/ride';
 import { haversineMeters } from '../utils/geo';
+import { clamp } from '../utils/math';
+import { formatSegmentBadgeLabel, sampleCanonicalElevation } from '../services/routeEngine';
 import { REAL_ROAD_TRACKS, type RealRoadTuple } from './realRoadData';
 
 function buildRealRoadRoute(
@@ -171,32 +173,75 @@ const THEME_THUMBNAIL_URLS: Readonly<Record<ScenicTheme, string>> = {
   kyoto: '/images/routes/kyoto-arashiyama.webp',
 };
 
-export const CUSTOM_GPX_THUMBNAIL_URL = '/images/routes/custom-gpx.webp';
-
 /**
- * Resolves the display picture URL for a route selector card.
+ * Resolves the background picture URL for a route selector card.
+ * Custom GPX routes intentionally have no background picture (`null`).
  */
 export function resolveRouteThumbnailUrl(
   route: Pick<RouteDefinition, 'thumbnailUrl' | 'theme' | 'isCustomGpx'>,
-): string {
+): string | null {
+  if (route.isCustomGpx) {
+    return null;
+  }
   if (route.thumbnailUrl && route.thumbnailUrl.trim().length > 0) {
     return route.thumbnailUrl;
-  }
-  if (route.isCustomGpx) {
-    return CUSTOM_GPX_THUMBNAIL_URL;
   }
   return THEME_THUMBNAIL_URLS[route.theme];
 }
 
+export interface RouteSegmentSummary {
+  id: string;
+  name: string;
+  type: 'sprint' | 'kom';
+  badgeLabel: string;
+  startM: number;
+  endM: number;
+  lengthM: number;
+  startFrac: number;
+  endFrac: number;
+  elevDeltaM: number;
+  avgGradePct: number;
+}
+
 /**
- * Samples up to 48 points from a route elevation profile into an SVG sparkline.
+ * Summarizes curated route segments with normalized horizontal bounds and grade metrics
+ * for the Route Profile card page.
+ */
+export function summarizeRouteSegments(route: RouteDefinition): RouteSegmentSummary[] {
+  const totalDist = Math.max(1, route.distanceM);
+  return route.segments.map((seg) => {
+    const startM = clamp(seg.startM, 0, totalDist);
+    const endM = clamp(seg.endM, startM, totalDist);
+    const lengthM = Math.max(1, endM - startM);
+    const startEle = sampleCanonicalElevation(route, startM);
+    const endEle = sampleCanonicalElevation(route, endM);
+    const elevDeltaM = Math.round(endEle - startEle);
+    const avgGradePct = Math.round(((endEle - startEle) / lengthM) * 1000) / 10;
+    return {
+      id: seg.id,
+      name: seg.name,
+      type: seg.type,
+      badgeLabel: formatSegmentBadgeLabel(seg),
+      startM,
+      endM,
+      lengthM,
+      startFrac: clamp(startM / totalDist, 0, 1),
+      endFrac: clamp(endM / totalDist, 0, 1),
+      elevDeltaM,
+      avgGradePct,
+    };
+  });
+}
+
+/**
+ * Samples up to 48 points from a route elevation profile into an SVG sparkline/profile.
  * Uses a minimum 60 m vertical range so flat routes render calmly without spikes.
  */
 export function buildRouteSparklinePoints(
   points: readonly RoutePoint[],
   width: number = 240,
   height: number = 32,
-): { linePoints: string; areaPath: string } | null {
+): { linePoints: string; areaPath: string; minEle: number; maxEle: number } | null {
   if (points.length < 2) return null;
 
   const targetCount = Math.min(48, points.length);
@@ -228,7 +273,7 @@ export function buildRouteSparklinePoints(
 
   const linePoints = coords.map(([x, y]) => `${x},${y}`).join(' ');
   const areaPath = `M0,${height} ${coords.map(([x, y]) => `L${x},${y}`).join(' ')} L${width},${height} Z`;
-  return { linePoints, areaPath };
+  return { linePoints, areaPath, minEle, maxEle };
 }
 
 import { ZONE_PRESETS } from '../services/powerZones';

@@ -4,10 +4,10 @@ import { describe, expect, it } from 'vitest';
 import {
   BUILT_IN_ROUTES,
   BUILT_IN_WORKOUTS,
-  CUSTOM_GPX_THUMBNAIL_URL,
   YOUTUBE_POV_PRESETS,
   buildRouteSparklinePoints,
   resolveRouteThumbnailUrl,
+  summarizeRouteSegments,
 } from '../data/presets';
 import { APPAREL_CATALOG, BIKE_CATALOG, resolveLoadoutPhysics } from '../data/garageCatalog';
 import { RIDER_STYLE_CATALOG } from '../data/riderStyles';
@@ -591,33 +591,44 @@ describe('Power & heart-rate zones', () => {
     }
   });
 
-  it('resolves valid route thumbnails and generates calm SVG elevation sparklines', () => {
+  it('resolves curated thumbnails, omits custom GPX pictures, and summarizes route segments', () => {
     for (const route of BUILT_IN_ROUTES) {
       const thumbUrl = resolveRouteThumbnailUrl(route);
       expect(thumbUrl).toMatch(/^\/images\/routes\/[a-z0-9-]+\.webp$/);
-      const diskPath = path.resolve('public', thumbUrl.replace(/^\//, ''));
+      const diskPath = path.resolve('public', thumbUrl!.replace(/^\//, ''));
       expect(fs.existsSync(diskPath), `Missing route thumbnail ${diskPath}`).toBe(true);
     }
 
     expect(resolveRouteThumbnailUrl({ theme: 'coastal' })).toBe(
       '/images/routes/pacific-coastal.webp',
     );
-    expect(resolveRouteThumbnailUrl({ theme: 'alpine', isCustomGpx: true })).toBe(
-      CUSTOM_GPX_THUMBNAIL_URL,
-    );
+    expect(resolveRouteThumbnailUrl({ theme: 'alpine', isCustomGpx: true })).toBeNull();
     expect(
       resolveRouteThumbnailUrl({
         theme: 'alpine',
         isCustomGpx: true,
         thumbnailUrl: '/images/routes/custom-override.webp',
       }),
-    ).toBe('/images/routes/custom-override.webp');
+    ).toBeNull();
+
+    const grimselSegs = summarizeRouteSegments(BUILT_IN_ROUTES[0]);
+    expect(grimselSegs).toHaveLength(3);
+    expect(grimselSegs.map((s) => s.badgeLabel)).toEqual(['SPRINT', 'CAT 1 KOM', 'CAT 2 KOM']);
+    for (const seg of grimselSegs) {
+      expect(seg.startFrac).toBeGreaterThanOrEqual(0);
+      expect(seg.endFrac).toBeLessThanOrEqual(1);
+      expect(seg.endFrac).toBeGreaterThan(seg.startFrac);
+      expect(seg.lengthM).toBeGreaterThan(0);
+    }
+    expect(grimselSegs[1].avgGradePct).toBeGreaterThan(4);
+    expect(grimselSegs[2].avgGradePct).toBeGreaterThan(4);
 
     const climbSpark = buildRouteSparklinePoints(BUILT_IN_ROUTES[0].points, 240, 32);
     expect(climbSpark).not.toBeNull();
     expect(climbSpark!.linePoints.split(' ').length).toBeLessThanOrEqual(48);
     expect(climbSpark!.areaPath).toMatch(/^M0,32 .* L240,32 Z$/);
     expect(climbSpark!.linePoints).not.toMatch(/NaN|Infinity/);
+    expect(climbSpark!.maxEle).toBeGreaterThan(climbSpark!.minEle);
 
     // Flat 2 m ripple should not stretch full height (uses 60 m minimum vertical span)
     const flatSpark = buildRouteSparklinePoints(
@@ -632,6 +643,17 @@ describe('Power & heart-rate zones', () => {
     const ys = flatSpark!.linePoints.split(' ').map((p) => Number(p.split(',')[1]));
     expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(2);
     expect(buildRouteSparklinePoints([{ distanceM: 0, elevationM: 10, gradePct: 0 }])).toBeNull();
+
+    // UI contract: 2-page switcher gated to curated routes, imageless custom GPX, 2 checkpoints
+    const modalSrc = fs.readFileSync(
+      path.resolve('src/components/Modals/RouteVideoModal.tsx'),
+      'utf8',
+    );
+    expect(modalSrc).toMatch(/!isCustom\s*&&\s*page === 'overview'\s*&&\s*thumbUrl/);
+    expect(modalSrc).toMatch(/!isCustom\s*&&\s*\([\s\S]*Overview[\s\S]*Profile/);
+    expect(modalSrc).toMatch(/Assigned 3D Scenic World/);
+    expect(modalSrc).toMatch(/YouTube Video or Local MP4 File/);
+    expect(modalSrc).toMatch(/Choose Local MP4 \/ MOV File/);
   });
 
   it('ships live YouTube POV presets, supports /live/ URLs, and maps error codes clearly', () => {

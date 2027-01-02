@@ -814,6 +814,9 @@ export default function App() {
           if (next.kind === 'youtube') {
             media.setVideoSource(next);
             showToast('Video Source Loaded', next.title ?? next.videoId, 'info');
+          } else if (next.kind === 'local') {
+            media.setVideoSource(next);
+            showToast('Local Video Loaded', next.fileName, 'info');
           } else {
             media.setVideoSource({ kind: 'procedural', theme: media.activeRoute.theme });
           }

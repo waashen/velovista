@@ -112,7 +112,9 @@ export function useRouteMedia() {
   const setActiveRoute = useCallback((route: RouteDefinition) => {
     setActiveRouteState(route);
     setVideoSource((prev) =>
-      prev.kind === 'youtube' ? prev : { kind: 'procedural', theme: route.theme },
+      prev.kind === 'youtube' || prev.kind === 'local'
+        ? prev
+        : { kind: 'procedural', theme: route.theme },
     );
   }, []);
 
