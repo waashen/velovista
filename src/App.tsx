@@ -502,6 +502,17 @@ export default function App() {
     sim.setIsPaused(false);
   }, [sim.setIsPaused]);
 
+  const cancelPendingRouteChange = useCallback(() => {
+    if (pendingRouteChange?.videoSource.kind === 'local') {
+      const activeLocalUrl =
+        media.videoSource.kind === 'local' ? media.videoSource.objectUrl : null;
+      if (pendingRouteChange.videoSource.objectUrl !== activeLocalUrl) {
+        URL.revokeObjectURL(pendingRouteChange.videoSource.objectUrl);
+      }
+    }
+    setPendingRouteChange(null);
+  }, [pendingRouteChange, media.videoSource]);
+
   const handleResetRide = useCallback(() => {
     sim.resetRide();
     rideShots.clearScreenshots();
@@ -513,6 +524,7 @@ export default function App() {
   useCockpitShortcuts({
     controlMode: resistance.controlMode,
     simModeActive: bt.telemetry.simModeActive,
+    modalOpen: hasActiveModal,
     onToggleMode: resistance.toggleControlMode,
     onShiftGear: resistance.shiftGear,
     onAdjustErg: resistance.adjustErg,
@@ -524,11 +536,14 @@ export default function App() {
     onToggleFullscreen: () => void viewport.toggleFullscreen(),
     onToggleMute: () => viewport.setIsMuted((m) => !m),
     onCycleCamera: stageControls.canCycleCamera3D ? viewport.cycleCamera : () => {},
-    onToggleGarage: () => setActiveModal((m) => (m === 'garage' ? null : 'garage')),
+    onToggleGarage: () => {
+      if (activeModal === 'garage') setActiveModal(null);
+      else if (!hasActiveModal) setActiveModal('garage');
+    },
     onToggleShortcuts: () => {
       if (activeModal === 'settings' && settingsTab === 'shortcuts') {
         setActiveModal(null);
-      } else {
+      } else if (!hasActiveModal) {
         setSettingsTab('shortcuts');
         setActiveModal('settings');
       }
@@ -542,9 +557,18 @@ export default function App() {
         quickTour.dismissTour();
         return;
       }
-      setActiveModal(null);
-      setFinishPromptOpen(false);
-      setPendingRouteChange(null);
+      if (finishPromptOpen) {
+        handleResumeFromFinish();
+        return;
+      }
+      if (pendingRouteChange) {
+        cancelPendingRouteChange();
+        return;
+      }
+      if (activeModal !== null) {
+        setActiveModal(null);
+        return;
+      }
       viewport.setRouteOverlayMode((m) => (m === 'expanded' ? 'mini' : m));
     },
   });
@@ -1026,7 +1050,7 @@ export default function App() {
 
       <ModalShell
         open={Boolean(pendingRouteChange)}
-        onClose={() => setPendingRouteChange(null)}
+        onClose={cancelPendingRouteChange}
         title="Switch Route Mid-Ride?"
         elevated
       >
@@ -1039,7 +1063,7 @@ export default function App() {
             <button className="btn btn-primary" onClick={handleConfirmRouteChange}>
               Switch &amp; Reset Ride
             </button>
-            <button className="btn btn-outline" onClick={() => setPendingRouteChange(null)}>
+            <button className="btn btn-outline" onClick={cancelPendingRouteChange}>
               Keep Current Ride
             </button>
           </div>

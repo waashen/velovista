@@ -187,7 +187,7 @@ export function RouteVideoModal({
     } else {
       resolvedVideoSource = draftVideoSource;
       const trimmedYt = ytInput.trim();
-      if (trimmedYt.length > 0 && draftVideoSource.kind !== 'local') {
+      if (trimmedYt.length > 0) {
         const typedId = extractYouTubeVideoId(trimmedYt);
         if (!typedId) {
           setErrorMsg(
@@ -234,7 +234,12 @@ export function RouteVideoModal({
 
   return (
     <div className="modal-backdrop" onClick={handleCancel}>
-      <div className="modal-panel wide glass-card" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="modal-panel wide glass-card"
+        role="dialog"
+        aria-modal="true"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="modal-header">
           <div>
             <h2>Routes &amp; Playback Source</h2>
@@ -503,7 +508,7 @@ export function RouteVideoModal({
             <Film size={16} /> 2. Playback Source
           </h3>
 
-          <div className="playback-checkpoints">
+          <div className="playback-checkpoints" role="radiogroup" aria-label="Playback source">
             {/* Checkpoint 1: Assigned 3D Scenic World */}
             <button
               type="button"

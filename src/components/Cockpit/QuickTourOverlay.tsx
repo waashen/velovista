@@ -74,12 +74,25 @@ export function QuickTourOverlay({
     const rafId = window.requestAnimationFrame(measure);
     window.addEventListener('resize', measure);
     window.addEventListener('scroll', measure, true);
+
+    let targetObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      const targetEl =
+        document.querySelector(step.selector) ??
+        (step.fallbackSelector ? document.querySelector(step.fallbackSelector) : null);
+      if (targetEl) {
+        targetObserver = new ResizeObserver(measure);
+        targetObserver.observe(targetEl);
+      }
+    }
+
     return () => {
       window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', measure);
       window.removeEventListener('scroll', measure, true);
+      targetObserver?.disconnect();
     };
-  }, [open, measure]);
+  }, [open, measure, step.selector, step.fallbackSelector]);
 
   useEffect(() => {
     if (!open || !cardRef.current || typeof ResizeObserver === 'undefined') return;

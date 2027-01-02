@@ -24,7 +24,12 @@ export function WorkoutModal({
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-panel wide glass-card" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="modal-panel wide glass-card"
+        role="dialog"
+        aria-modal="true"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="modal-header">
           <div>
             <h2>Structured ERG Workouts</h2>

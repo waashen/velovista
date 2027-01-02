@@ -727,4 +727,31 @@ describe('Power & heart-rate zones', () => {
     expect(appSrc).toMatch(/onTriggerUTurn:\s*stageControls\.canUTurn/);
     expect(appSrc).toMatch(/onCycleCamera:\s*stageControls\.canCycleCamera3D/);
   });
+
+  it('guards cockpit shortcuts behind modalOpen, handles Escape from inputs, and applies typed YouTube URL over local drafts', () => {
+    const shortcutsSrc = fs.readFileSync(
+      path.resolve('src/hooks/useCockpitShortcuts.ts'),
+      'utf8',
+    );
+    const escapeIdx = shortcutsSrc.indexOf("e.key === 'Escape'");
+    const inputGuardIdx = shortcutsSrc.indexOf("tag === 'INPUT'");
+    expect(escapeIdx).toBeGreaterThan(-1);
+    expect(inputGuardIdx).toBeGreaterThan(escapeIdx);
+    expect(shortcutsSrc).toMatch(/if\s*\(h\.modalOpen\)/);
+    expect(shortcutsSrc).toMatch(/\.quick-tour-card/);
+
+    const modalSrc = fs.readFileSync(
+      path.resolve('src/components/Modals/RouteVideoModal.tsx'),
+      'utf8',
+    );
+    expect(modalSrc).toMatch(/if\s*\(trimmedYt\.length > 0\)\s*\{/);
+    expect(modalSrc).not.toMatch(/trimmedYt\.length > 0 && draftVideoSource\.kind !== 'local'/);
+    expect(modalSrc).toMatch(/role="dialog"/);
+    expect(modalSrc).toMatch(/role="radiogroup"/);
+
+    const appSrc = fs.readFileSync(path.resolve('src/App.tsx'), 'utf8');
+    expect(appSrc).toMatch(/modalOpen:\s*hasActiveModal/);
+    expect(appSrc).toMatch(/cancelPendingRouteChange/);
+    expect(appSrc).toMatch(/URL\.revokeObjectURL\(pendingRouteChange\.videoSource\.objectUrl\)/);
+  });
 });

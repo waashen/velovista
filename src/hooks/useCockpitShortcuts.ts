@@ -6,6 +6,7 @@ import { computeFlythroughNudgeMeters } from '../utils/devRouteFlythrough';
 export interface CockpitShortcutHandlers {
   controlMode: ControlMode;
   simModeActive: boolean;
+  modalOpen?: boolean;
   onToggleMode: () => void;
   onShiftGear: (delta: number) => void;
   onAdjustErg: (deltaW: number) => void;
@@ -31,12 +32,32 @@ export function useCockpitShortcuts(handlers: CockpitShortcutHandlers) {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
       const h = handlersRef.current;
+      const el = e.target as HTMLElement | null;
+
+      if (e.key === 'Escape') {
+        el?.blur?.();
+        h.onEscape();
+        return;
+      }
+
+      const tag = el?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
       const key = e.key.toLowerCase();
+
+      if (h.modalOpen) {
+        if (key === 'g') {
+          e.preventDefault();
+          h.onToggleGarage();
+        } else if (e.key === '?') {
+          e.preventDefault();
+          h.onToggleShortcuts();
+        }
+        return;
+      }
 
       if (key === 'm') {
         e.preventDefault();
@@ -67,6 +88,7 @@ export function useCockpitShortcuts(handlers: CockpitShortcutHandlers) {
         const preset = ZONE_PRESETS[Number(e.key) - 1];
         if (preset) h.onSelectZone(preset.ftpFactor);
       } else if (e.code === 'Space') {
+        if (el?.closest?.('.quick-tour-card')) return;
         e.preventDefault();
         h.onStartOrTogglePause();
       } else if (key === 'b' && h.simModeActive) {
@@ -93,8 +115,6 @@ export function useCockpitShortcuts(handlers: CockpitShortcutHandlers) {
       } else if (e.key === '?') {
         e.preventDefault();
         h.onToggleShortcuts();
-      } else if (e.key === 'Escape') {
-        h.onEscape();
       }
     };
 

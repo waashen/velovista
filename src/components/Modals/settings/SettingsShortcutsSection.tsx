@@ -54,7 +54,7 @@ export function SettingsShortcutsSection() {
             <span className="shortcut-keys">
               <kbd>T</kbd>
             </span>
-            <span>Make a 180° U-Turn</span>
+            <span>Make a 180° U-Turn (3D World only)</span>
           </div>
         </div>
       </div>
@@ -74,7 +74,7 @@ export function SettingsShortcutsSection() {
             <span className="shortcut-keys">
               <kbd>C</kbd>
             </span>
-            <span>Cycle 3D Camera (Chase / POV / Side / Drone)</span>
+            <span>Cycle 3D Camera — Chase / POV / Side / Drone (3D World only)</span>
           </div>
           <div className="shortcut-row">
             <span className="shortcut-keys">
