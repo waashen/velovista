@@ -17,6 +17,8 @@ export interface QuickTourOverlayProps {
   onPrev: () => void;
   onGoToStep: (index: number) => void;
   onDismiss: () => void;
+  riderProfileSummary?: string;
+  onOpenRiderProfile?: () => void;
 }
 
 const DEFAULT_CARD_SIZE: TourSize = { width: 344, height: 236 };
@@ -44,6 +46,8 @@ export function QuickTourOverlay({
   onPrev,
   onGoToStep,
   onDismiss,
+  riderProfileSummary,
+  onOpenRiderProfile,
 }: QuickTourOverlayProps) {
   const cardRef = useRef<HTMLElement>(null);
   const [targetRect, setTargetRect] = useState<TourRect | null>(null);
@@ -166,7 +170,24 @@ export function QuickTourOverlay({
         <h2 className="quick-tour-title">{step.title}</h2>
         <p className="quick-tour-desc">{step.description}</p>
 
-        <div className="quick-tour-hint mono">{step.shortcutHint}</div>
+        {step.id === 'rider-profile' && (riderProfileSummary || onOpenRiderProfile) ? (
+          <div className="quick-tour-profile-row">
+            <div className="quick-tour-hint mono">
+              {riderProfileSummary ? `Current: ${riderProfileSummary}` : step.shortcutHint}
+            </div>
+            {onOpenRiderProfile && (
+              <button
+                type="button"
+                className="btn btn-outline btn-sm quick-tour-action-btn"
+                onClick={onOpenRiderProfile}
+              >
+                Open Rider Profile
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="quick-tour-hint mono">{step.shortcutHint}</div>
+        )}
 
         <div className="quick-tour-dots" role="tablist" aria-label="Tour steps">
           {Array.from({ length: totalSteps }, (_, idx) => (

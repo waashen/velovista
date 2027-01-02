@@ -109,15 +109,25 @@ describe('quickTour persistence & gating', () => {
 });
 
 describe('quickTour step indexing', () => {
-  it('defines 5 distinct cockpit steps and clamps out-of-range indices', () => {
-    expect(QUICK_TOUR_STEPS).toHaveLength(5);
+  it('defines 6 distinct cockpit steps and clamps out-of-range indices', () => {
+    expect(QUICK_TOUR_STEPS).toHaveLength(6);
     const ids = new Set(QUICK_TOUR_STEPS.map((s) => s.id));
-    expect(ids.size).toBe(5);
+    expect(ids.size).toBe(6);
 
     expect(clampTourStepIndex(-3)).toBe(0);
     expect(clampTourStepIndex(2.8)).toBe(2);
-    expect(clampTourStepIndex(99)).toBe(4);
+    expect(clampTourStepIndex(99)).toBe(5);
     expect(clampTourStepIndex(Number.NaN)).toBe(0);
+  });
+
+  it('includes a dedicated rider-profile step reminding users to set weight and FTP', () => {
+    const profileStep = QUICK_TOUR_STEPS.find((s) => s.id === 'rider-profile');
+    expect(profileStep).toBeDefined();
+    expect(profileStep?.selector).toBe('[data-tour="top-menu"]');
+    expect(profileStep?.title).toMatch(/weight/i);
+    expect(profileStep?.title).toMatch(/ftp/i);
+    expect(profileStep?.description).toMatch(/weight/i);
+    expect(profileStep?.description).toMatch(/ftp/i);
   });
 });
 

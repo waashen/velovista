@@ -50,6 +50,15 @@ export const QUICK_TOUR_STEPS: readonly QuickTourStep[] = [
     shortcutHint: 'Zero hardware required to try',
   },
   {
+    id: 'rider-profile',
+    selector: '[data-tour="top-menu"]',
+    preferredPlacement: 'bottom',
+    title: 'Set Your Rider Weight & FTP',
+    description:
+      'Open Menu → Settings & History to set your weight and Functional Threshold Power (FTP) so climbing physics (W/kg), power zones, and ERG workout targets match you.',
+    shortcutHint: 'Menu → Settings & History',
+  },
+  {
     id: 'route-video',
     selector: '[data-tour="route-video"]',
     fallbackSelector: '[data-tour="top-menu"]',

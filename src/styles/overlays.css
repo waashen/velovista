@@ -1022,6 +1022,26 @@
   padding: 4px 8px;
 }
 
+.quick-tour-profile-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.quick-tour-action-btn {
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #e0f2fe;
+  background: rgba(56, 189, 248, 0.14);
+}
+
+.quick-tour-action-btn:hover {
+  border-color: rgba(56, 189, 248, 0.8);
+  background: rgba(56, 189, 248, 0.24);
+  color: #ffffff;
+}
+
 .quick-tour-dots {
   display: flex;
   align-items: center;

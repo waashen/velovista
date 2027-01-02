@@ -12,7 +12,7 @@ import { resolveLoadoutPhysics } from './data/garageCatalog';
 import { YOUTUBE_POV_PRESETS } from './data/presets';
 import { computeAirDensity } from './services/physicsEngine';
 import { isWebBluetoothSupported, trackFunnelEvent } from './services/opsClient';
-import { formatDistance } from './utils/units';
+import { formatDistance, formatWeight } from './utils/units';
 import {
   isLocalhostDevFlythroughAllowed,
   type FlythroughSpeedMultiplier,
@@ -240,11 +240,13 @@ export default function App() {
     onNotify: showToast,
   });
 
+  const hasActiveModal = activeModal !== null || finishPromptOpen || Boolean(pendingRouteChange);
   const quickTour = useQuickTour({
     rideStarted: sim.rideStarted,
-    hasActiveModal: activeModal !== null || finishPromptOpen || Boolean(pendingRouteChange),
+    hasActiveModal,
     flythroughActive,
   });
+  const tourVisible = quickTour.isOpen && !hasActiveModal && !viewport.cinemaHud;
 
   const handleStartQuickTour = useCallback(() => {
     viewport.setCinemaHud(false);
@@ -517,12 +519,12 @@ export default function App() {
         setActiveModal('settings');
       }
     },
-    onPrevComputerPage: quickTour.isOpen ? quickTour.prevStep : viewport.prevBikeComputerPage,
-    onNextComputerPage: quickTour.isOpen ? quickTour.nextStep : viewport.nextBikeComputerPage,
+    onPrevComputerPage: tourVisible ? quickTour.prevStep : viewport.prevBikeComputerPage,
+    onNextComputerPage: tourVisible ? quickTour.nextStep : viewport.nextBikeComputerPage,
     onFlythroughNudge:
       devFlythroughAvailable && flythroughActive ? sim.nudgeRouteDistance : undefined,
     onEscape: () => {
-      if (quickTour.isOpen) {
+      if (tourVisible) {
         quickTour.dismissTour();
         return;
       }
@@ -1027,7 +1029,7 @@ export default function App() {
       </ModalShell>
 
       <QuickTourOverlay
-        open={quickTour.isOpen}
+        open={tourVisible}
         step={quickTour.currentStep}
         stepIndex={quickTour.stepIndex}
         totalSteps={quickTour.totalSteps}
@@ -1035,6 +1037,11 @@ export default function App() {
         onPrev={quickTour.prevStep}
         onGoToStep={quickTour.goToStep}
         onDismiss={quickTour.dismissTour}
+        riderProfileSummary={`${formatWeight(persisted.settings.riderWeightKg, unitSystem, 0)} · ${persisted.settings.ftpWatts} W FTP`}
+        onOpenRiderProfile={() => {
+          setSettingsTab('settings');
+          setActiveModal('settings');
+        }}
       />
     </div>
   );

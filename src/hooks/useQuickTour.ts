@@ -59,17 +59,18 @@ export function useQuickTour({
     persistQuickTourDismissed(getSafeStorage());
   }, []);
 
-  // Auto-dismiss if the user jumps straight into riding, opens a modal, or enables flythrough.
-  // Tracking the false -> true edge on rideStarted lets manual Menu -> Quick Tour stay open mid-ride.
+  // Auto-dismiss if the user starts riding or enables flythrough.
+  // Modals temporarily hide the tour overlay (controlled by caller) so users can open Rider Profile
+  // from Step 2 to set Weight & FTP and resume right where they left off.
   useEffect(() => {
     const rideJustStarted = !prevRideStartedRef.current && rideStarted;
     prevRideStartedRef.current = rideStarted;
 
     if (!isOpen) return;
-    if (hasActiveModal || flythroughActive || rideJustStarted) {
+    if (flythroughActive || rideJustStarted) {
       dismissTour();
     }
-  }, [isOpen, hasActiveModal, flythroughActive, rideStarted, dismissTour]);
+  }, [isOpen, flythroughActive, rideStarted, dismissTour]);
 
   const startTour = useCallback(() => {
     setStepIndex(0);
