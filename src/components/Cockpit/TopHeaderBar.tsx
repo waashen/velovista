@@ -31,6 +31,7 @@ import type {
 } from '../../types/ride';
 import type { RouteOverlayMode } from '../../types/ui';
 import { formatClock } from '../../utils/format';
+import { getStageControlAvailability } from '../../services/videoSync';
 
 export interface TopHeaderBarProps {
   routeName: string;
@@ -138,6 +139,7 @@ export function TopHeaderBar({
     };
   }, [menuOpen]);
 
+  const stageControls = getStageControlAvailability(videoSource.kind);
   const trainerLabel = telemetry.connected
     ? telemetry.deviceName
     : telemetry.simModeActive
@@ -217,32 +219,41 @@ export function TopHeaderBar({
           <button
             type="button"
             className={`pill-btn ${devFlythroughActive ? 'accent-amber' : ''}`}
+            disabled={!stageControls.canExploreRoute3D && !devFlythroughActive}
             onClick={onToggleDevFlythrough}
-            title="Localhost-only 3D Route Explorer (no recording/PBs/Strava)"
+            title={
+              !stageControls.canExploreRoute3D && !devFlythroughActive
+                ? '3D Route Explorer is only available in 3D Scenic World mode'
+                : 'Localhost-only 3D Route Explorer (no recording/PBs/Strava)'
+            }
           >
             <Compass size={15} />
             <span>{devFlythroughActive ? 'Exit Explore' : 'Explore'}</span>
           </button>
         )}
 
-        {videoSource.kind === 'procedural' && (
-          <button
-            className="pill-btn"
-            onClick={onCycleCamera}
-            title="Cycle 3D Camera View [C]"
-          >
-            <Camera size={15} />
-            <span>
-              {cameraMode === 'chase'
-                ? 'Chase'
-                : cameraMode === 'pov'
-                  ? 'POV'
-                  : cameraMode === 'side'
-                    ? 'Side'
-                    : 'Drone'}
-            </span>
-          </button>
-        )}
+        <button
+          type="button"
+          className="pill-btn"
+          disabled={!stageControls.canCycleCamera3D}
+          onClick={onCycleCamera}
+          title={
+            !stageControls.canCycleCamera3D
+              ? '3D camera views are only available in 3D Scenic World mode'
+              : 'Cycle 3D Camera View [C]'
+          }
+        >
+          <Camera size={15} />
+          <span>
+            {cameraMode === 'chase'
+              ? 'Chase'
+              : cameraMode === 'pov'
+                ? 'POV'
+                : cameraMode === 'side'
+                  ? 'Side'
+                  : 'Drone'}
+          </span>
+        </button>
 
         {videoSource.kind !== 'youtube' && rideStarted && onCaptureScreenshot && (
           <button

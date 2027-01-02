@@ -30,7 +30,11 @@ import {
   solveSteadyStateSpeedMps,
   stepBikePhysics,
 } from '../services/physicsEngine';
-import { describeYouTubePlayerError, extractYouTubeVideoId } from '../services/videoSync';
+import {
+  describeYouTubePlayerError,
+  extractYouTubeVideoId,
+  getStageControlAvailability,
+} from '../services/videoSync';
 import {
   buildRouteCurveProfile,
   computeAsoClimbCategory,
@@ -684,5 +688,43 @@ describe('Power & heart-rate zones', () => {
     for (const msg of [err100, err101, err153, err2, errDefault]) {
       expect(msg).not.toMatch(/local MP4/i);
     }
+  });
+
+  it('disables 3D-only U-Turn, Explore, and 3D Camera controls during YouTube and local MP4 playback', () => {
+    expect(getStageControlAvailability('procedural')).toEqual({
+      isVideoPlayback: false,
+      canUTurn: true,
+      canExploreRoute3D: true,
+      canCycleCamera3D: true,
+    });
+    expect(getStageControlAvailability('youtube')).toEqual({
+      isVideoPlayback: true,
+      canUTurn: false,
+      canExploreRoute3D: false,
+      canCycleCamera3D: false,
+    });
+    expect(getStageControlAvailability('local')).toEqual({
+      isVideoPlayback: true,
+      canUTurn: false,
+      canExploreRoute3D: false,
+      canCycleCamera3D: false,
+    });
+
+    const topBarSrc = fs.readFileSync(
+      path.resolve('src/components/Cockpit/TopHeaderBar.tsx'),
+      'utf8',
+    );
+    const bottomSrc = fs.readFileSync(
+      path.resolve('src/components/Cockpit/BottomCockpit.tsx'),
+      'utf8',
+    );
+    const appSrc = fs.readFileSync(path.resolve('src/App.tsx'), 'utf8');
+
+    expect(topBarSrc).toMatch(/stageControls\.canExploreRoute3D/);
+    expect(topBarSrc).toMatch(/stageControls\.canCycleCamera3D/);
+    expect(bottomSrc).toMatch(/disabled=\{uTurnDisabled\}/);
+    expect(appSrc).toMatch(/uTurnDisabled=\{!stageControls\.canUTurn\}/);
+    expect(appSrc).toMatch(/onTriggerUTurn:\s*stageControls\.canUTurn/);
+    expect(appSrc).toMatch(/onCycleCamera:\s*stageControls\.canCycleCamera3D/);
   });
 });

@@ -27,6 +27,7 @@ export interface BottomCockpitProps {
   isPaused: boolean;
   onStartOrTogglePause: () => void;
   onTriggerUTurn: () => void;
+  uTurnDisabled?: boolean;
   onFinishRide: () => void;
   hideFinish?: boolean;
 }
@@ -59,6 +60,7 @@ export function BottomCockpit({
   isPaused,
   onStartOrTogglePause,
   onTriggerUTurn,
+  uTurnDisabled = false,
   onFinishRide,
   hideFinish = false,
 }: BottomCockpitProps) {
@@ -111,7 +113,12 @@ export function BottomCockpit({
               type="button"
               className="btn btn-outline ctrl-action-btn"
               onClick={onTriggerUTurn}
-              title="Make a 180° U-Turn [T]"
+              disabled={uTurnDisabled}
+              title={
+                uTurnDisabled
+                  ? 'U-Turn is only available in 3D Scenic World mode'
+                  : 'Make a 180° U-Turn [T]'
+              }
               aria-label="Make a U-Turn"
             >
               <Undo2 size={16} /> U-Turn

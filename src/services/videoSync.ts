@@ -1,3 +1,28 @@
+import type { VideoSourceConfig } from '../types/ride';
+
+export interface StageControlAvailability {
+  isVideoPlayback: boolean;
+  canUTurn: boolean;
+  canExploreRoute3D: boolean;
+  canCycleCamera3D: boolean;
+}
+
+/**
+ * Resolves which 3D-road cockpit controls are valid for the active stage source.
+ * Linear YouTube and local MP4 playback cannot visually U-turn, fly through 3D terrain, or switch 3D camera angles.
+ */
+export function getStageControlAvailability(
+  sourceKind: VideoSourceConfig['kind'],
+): StageControlAvailability {
+  const isProcedural3D = sourceKind === 'procedural';
+  return {
+    isVideoPlayback: !isProcedural3D,
+    canUTurn: isProcedural3D,
+    canExploreRoute3D: isProcedural3D,
+    canCycleCamera3D: isProcedural3D,
+  };
+}
+
 /**
  * Extracts YouTube 11-character video ID from standard watch, short, mobile, live, or embed URLs.
  */

@@ -11,6 +11,7 @@ import type { ActiveModal, SettingsModalTab } from './types/ui';
 import { resolveLoadoutPhysics } from './data/garageCatalog';
 import { YOUTUBE_POV_PRESETS } from './data/presets';
 import { computeAirDensity } from './services/physicsEngine';
+import { getStageControlAvailability } from './services/videoSync';
 import { isWebBluetoothSupported, trackFunnelEvent } from './services/opsClient';
 import { formatDistance, formatWeight } from './utils/units';
 import {
@@ -211,13 +212,20 @@ export default function App() {
     flythroughSpeedMultiplier: flythroughSpeed,
   });
 
+  const stageControls = getStageControlAvailability(media.videoSource.kind);
+
+  useEffect(() => {
+    if (flythroughActive && !stageControls.canExploreRoute3D) {
+      setFlythroughActive(false);
+      sim.stopFlythrough();
+    }
+  }, [flythroughActive, stageControls.canExploreRoute3D, sim.stopFlythrough]);
+
   const handleToggleDevFlythrough = useCallback(() => {
     if (!devFlythroughAvailable) return;
     if (!flythroughActive) {
+      if (!stageControls.canExploreRoute3D) return;
       setFlythroughActive(true);
-      if (media.videoSource.kind !== 'procedural') {
-        media.setVideoSource({ kind: 'procedural', theme: media.activeRoute.theme });
-      }
       sim.startFlythrough();
       showToast('Route Explorer Active', 'Dev flythrough: recording, PBs & Strava suppressed', 'info');
     } else {
@@ -227,9 +235,7 @@ export default function App() {
   }, [
     devFlythroughAvailable,
     flythroughActive,
-    media.videoSource.kind,
-    media.activeRoute.theme,
-    media.setVideoSource,
+    stageControls.canExploreRoute3D,
     sim.startFlythrough,
     sim.stopFlythrough,
     showToast,
@@ -513,11 +519,11 @@ export default function App() {
     onSelectZone: resistance.selectZone,
     onStartOrTogglePause: sim.startOrTogglePause,
     onTriggerSprintBoost: sim.triggerSprintBoost,
-    onTriggerUTurn: sim.triggerUTurn,
+    onTriggerUTurn: stageControls.canUTurn ? sim.triggerUTurn : () => {},
     onToggleCinemaHud: () => viewport.setCinemaHud((c) => !c),
     onToggleFullscreen: () => void viewport.toggleFullscreen(),
     onToggleMute: () => viewport.setIsMuted((m) => !m),
-    onCycleCamera: viewport.cycleCamera,
+    onCycleCamera: stageControls.canCycleCamera3D ? viewport.cycleCamera : () => {},
     onToggleGarage: () => setActiveModal((m) => (m === 'garage' ? null : 'garage')),
     onToggleShortcuts: () => {
       if (activeModal === 'settings' && settingsTab === 'shortcuts') {
@@ -823,6 +829,7 @@ export default function App() {
             isPaused={sim.isPaused}
             onStartOrTogglePause={sim.startOrTogglePause}
             onTriggerUTurn={sim.triggerUTurn}
+            uTurnDisabled={!stageControls.canUTurn}
             onFinishRide={handleRequestFinishRide}
             hideFinish={flythroughActive}
           />

@@ -22,7 +22,7 @@
   transition: transform 0.1s, background 0.15s, opacity 0.15s;
 }
 
-.btn:active {
+.btn:not(:disabled):active {
   transform: scale(0.97);
 }
 
@@ -47,7 +47,7 @@
   color: #061220;
 }
 
-.btn-primary:hover {
+.btn-primary:not(:disabled):hover {
   background: linear-gradient(135deg, #7dd3fc, #38bdf8);
 }
 
@@ -57,7 +57,7 @@
   border: 1px solid var(--glass-border);
 }
 
-.btn-outline:hover {
+.btn-outline:not(:disabled):hover {
   background: rgba(255, 255, 255, 0.14);
 }
 
@@ -89,8 +89,13 @@
   transition: background 0.15s, border-color 0.15s;
 }
 
-.pill-btn:hover {
+.pill-btn:not(:disabled):hover {
   background: rgba(255, 255, 255, 0.14);
+}
+
+.pill-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
 }
 
 .pill-btn.connected {
