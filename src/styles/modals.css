@@ -50,8 +50,28 @@
 .modal-section {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  margin-bottom: 16px;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.modal-footer {
+  position: sticky;
+  bottom: -22px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin: 4px -24px -22px;
+  padding: 13px 24px 16px;
+  background: rgba(11, 18, 30, 0.92);
+  backdrop-filter: blur(12px);
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.modal-ok-btn {
+  min-width: 92px;
+  justify-content: center;
 }
 
 .modal-section h3 {
@@ -127,7 +147,7 @@
 .route-card {
   position: relative;
   text-align: left;
-  min-height: 256px;
+  min-height: 238px;
   padding: 0;
   border-radius: 16px;
   overflow: hidden;

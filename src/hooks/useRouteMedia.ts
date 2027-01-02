@@ -118,13 +118,23 @@ export function useRouteMedia() {
     );
   }, []);
 
+  const registerGpxRoutes = useCallback((newRoutes: RouteDefinition[]) => {
+    if (newRoutes.length === 0) return;
+    setRoutes((prev) => {
+      const incomingIds = new Set(newRoutes.map((r) => r.id));
+      return [...newRoutes, ...prev.filter((r) => !incomingIds.has(r.id))];
+    });
+    for (const r of newRoutes) {
+      void putCustomRoute(r);
+    }
+  }, []);
+
   const addGpxRoute = useCallback(
     (newRoute: RouteDefinition) => {
-      setRoutes((prev) => [newRoute, ...prev.filter((r) => r.id !== newRoute.id)]);
+      registerGpxRoutes([newRoute]);
       setActiveRoute(newRoute);
-      void putCustomRoute(newRoute);
     },
-    [setActiveRoute],
+    [registerGpxRoutes, setActiveRoute],
   );
 
   const fallbackToProcedural = useCallback(() => {
@@ -143,6 +153,7 @@ export function useRouteMedia() {
     routes,
     activeRoute,
     setActiveRoute,
+    registerGpxRoutes,
     addGpxRoute,
     videoSource,
     setVideoSource,

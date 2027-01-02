@@ -1,6 +1,12 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import './styles/index.css';
-import type { RideSummary, RideVideoClip, RouteDefinition, WorkoutDefinition } from './types/ride';
+import type {
+  RideSummary,
+  RideVideoClip,
+  RouteDefinition,
+  VideoSourceConfig,
+  WorkoutDefinition,
+} from './types/ride';
 import type { ActiveModal, SettingsModalTab } from './types/ui';
 import { resolveLoadoutPhysics } from './data/garageCatalog';
 import { YOUTUBE_POV_PRESETS } from './data/presets';
@@ -103,7 +109,10 @@ export default function App() {
   const [latestRideClips, setLatestRideClips] = useState<RideVideoClip[]>([]);
   const [routeGradePct, setRouteGradePct] = useState(0);
   const [finishPromptOpen, setFinishPromptOpen] = useState(false);
-  const [pendingRouteChange, setPendingRouteChange] = useState<RouteDefinition | null>(null);
+  const [pendingRouteChange, setPendingRouteChange] = useState<{
+    route: RouteDefinition;
+    videoSource: VideoSourceConfig;
+  } | null>(null);
   const devFlythroughAvailable = import.meta.env.DEV && isLocalhostDevFlythroughAllowed();
   const [flythroughActive, setFlythroughActive] = useState(false);
   const [flythroughSpeed, setFlythroughSpeed] = useState<FlythroughSpeedMultiplier>(5);
@@ -243,32 +252,6 @@ export default function App() {
 
   const closeModal = useCallback(() => setActiveModal(null), []);
 
-  const applyRouteSelection = useCallback(
-    (route: RouteDefinition) => {
-      media.setActiveRoute(route);
-      sim.resetForRouteChange(route);
-      if (media.videoSource.kind === 'procedural') {
-        media.setVideoSource({ kind: 'procedural', theme: route.theme });
-      }
-    },
-    [media.setActiveRoute, media.videoSource.kind, media.setVideoSource, sim.resetForRouteChange],
-  );
-
-  const handleSelectRoute = useCallback(
-    (route: RouteDefinition) => {
-      if (
-        route.id !== media.activeRoute.id &&
-        sim.rideStarted &&
-        sim.hud.elapsedSec >= 5
-      ) {
-        setPendingRouteChange(route);
-        return;
-      }
-      applyRouteSelection(route);
-    },
-    [media.activeRoute.id, sim.rideStarted, sim.hud.elapsedSec, applyRouteSelection],
-  );
-
   const rideShots = useRideScreenshots({
     rideStarted: sim.rideStarted,
     isPaused: sim.isPaused,
@@ -302,7 +285,7 @@ export default function App() {
     if (!pendingRouteChange) return;
     const next = pendingRouteChange;
     setPendingRouteChange(null);
-    sim.discardRide(next);
+    sim.discardRide(next.route);
     rideShots.clearScreenshots();
     if (rideVideo.isRecording) {
       void rideVideo.stopRecording().then(() => rideVideo.clearClips());
@@ -311,12 +294,10 @@ export default function App() {
     }
     setLatestRideClips([]);
     resistance.stopWorkout();
-    media.setActiveRoute(next);
-    if (media.videoSource.kind === 'procedural') {
-      media.setVideoSource({ kind: 'procedural', theme: next.theme });
-    }
+    media.setActiveRoute(next.route);
+    media.setVideoSource(next.videoSource);
     setActiveModal(null);
-    showToast('Switched Route', `Ready to ride ${next.name}`, 'info');
+    showToast('Switched Route', `Ready to ride ${next.route.name}`, 'info');
   }, [
     pendingRouteChange,
     sim.discardRide,
@@ -326,28 +307,69 @@ export default function App() {
     rideVideo.clearClips,
     resistance.stopWorkout,
     media.setActiveRoute,
-    media.videoSource.kind,
     media.setVideoSource,
     showToast,
   ]);
 
-  const handleImportGpxRoute = useCallback(
-    (newRoute: RouteDefinition) => {
-      media.addGpxRoute(newRoute);
-      sim.resetForRouteChange(newRoute);
-      if (media.videoSource.kind === 'procedural') {
-        media.setVideoSource({ kind: 'procedural', theme: newRoute.theme });
+  const handleApplyRouteModal = useCallback(
+    (selection: {
+      route: RouteDefinition;
+      importedGpxRoutes: RouteDefinition[];
+      videoSource: VideoSourceConfig;
+    }) => {
+      const { route, importedGpxRoutes, videoSource } = selection;
+      if (importedGpxRoutes.length > 0) {
+        media.registerGpxRoutes(importedGpxRoutes);
       }
-      showToast(
-        'GPX Route Imported',
-        `${newRoute.name} (${formatDistance(newRoute.distanceM, unitSystem, 1)})`,
-        'info',
-      );
+      const nextVideoSource: VideoSourceConfig =
+        videoSource.kind === 'procedural'
+          ? { kind: 'procedural', theme: route.theme }
+          : videoSource;
+
+      setActiveModal(null);
+
+      const routeChanged = route.id !== media.activeRoute.id;
+      if (routeChanged && sim.rideStarted && sim.hud.elapsedSec >= 5) {
+        setPendingRouteChange({ route, videoSource: nextVideoSource });
+        return;
+      }
+
+      const prevVideo = media.videoSource;
+      const videoChanged =
+        nextVideoSource.kind !== prevVideo.kind ||
+        (nextVideoSource.kind === 'youtube' &&
+          prevVideo.kind === 'youtube' &&
+          nextVideoSource.videoId !== prevVideo.videoId) ||
+        (nextVideoSource.kind === 'local' &&
+          prevVideo.kind === 'local' &&
+          nextVideoSource.objectUrl !== prevVideo.objectUrl);
+
+      if (routeChanged) {
+        media.setActiveRoute(route);
+        sim.resetForRouteChange(route);
+      }
+      media.setVideoSource(nextVideoSource);
+
+      if (videoChanged && nextVideoSource.kind === 'youtube') {
+        showToast('Video Source Loaded', nextVideoSource.title ?? nextVideoSource.videoId, 'info');
+      } else if (videoChanged && nextVideoSource.kind === 'local') {
+        showToast('Local Video Loaded', nextVideoSource.fileName, 'info');
+      } else if (importedGpxRoutes.some((r) => r.id === route.id)) {
+        showToast(
+          'GPX Route Loaded',
+          `${route.name} (${formatDistance(route.distanceM, unitSystem, 1)})`,
+          'info',
+        );
+      }
     },
     [
-      media.addGpxRoute,
-      media.videoSource.kind,
+      media.registerGpxRoutes,
+      media.activeRoute.id,
+      media.videoSource,
+      media.setActiveRoute,
       media.setVideoSource,
+      sim.rideStarted,
+      sim.hud.elapsedSec,
       sim.resetForRouteChange,
       unitSystem,
       showToast,
@@ -807,20 +829,8 @@ export default function App() {
         onClose={closeModal}
         routes={media.routes}
         selectedRouteId={media.activeRoute.id}
-        onSelectRoute={handleSelectRoute}
-        onImportGpxRoute={handleImportGpxRoute}
         videoSource={media.videoSource}
-        onSelectVideoSource={(next) => {
-          if (next.kind === 'youtube') {
-            media.setVideoSource(next);
-            showToast('Video Source Loaded', next.title ?? next.videoId, 'info');
-          } else if (next.kind === 'local') {
-            media.setVideoSource(next);
-            showToast('Local Video Loaded', next.fileName, 'info');
-          } else {
-            media.setVideoSource({ kind: 'procedural', theme: media.activeRoute.theme });
-          }
-        }}
+        onApply={handleApplyRouteModal}
         unitSystem={unitSystem}
       />
 
@@ -981,8 +991,8 @@ export default function App() {
       >
         <div className="modal-section">
           <p className="muted-tip">
-            Switching to <strong>{pendingRouteChange?.name}</strong> resets your current unsaved
-            ride so GPS tracks stay clean.
+            Switching to <strong>{pendingRouteChange?.route.name}</strong> resets your current
+            unsaved ride so GPS tracks stay clean.
           </p>
           <div className="inline-row compact-top" style={{ flexWrap: 'wrap' }}>
             <button className="btn btn-primary" onClick={handleConfirmRouteChange}>

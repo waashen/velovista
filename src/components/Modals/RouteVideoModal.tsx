@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Check,
   Film,
@@ -31,10 +31,12 @@ interface RouteVideoModalProps {
   onClose: () => void;
   routes: RouteDefinition[];
   selectedRouteId: string;
-  onSelectRoute: (route: RouteDefinition) => void;
-  onImportGpxRoute: (route: RouteDefinition) => void;
   videoSource: VideoSourceConfig;
-  onSelectVideoSource: (src: VideoSourceConfig) => void;
+  onApply: (selection: {
+    route: RouteDefinition;
+    importedGpxRoutes: RouteDefinition[];
+    videoSource: VideoSourceConfig;
+  }) => void;
   unitSystem?: UnitSystem;
 }
 
@@ -46,29 +48,82 @@ export function RouteVideoModal({
   onClose,
   routes,
   selectedRouteId,
-  onSelectRoute,
-  onImportGpxRoute,
   videoSource,
-  onSelectVideoSource,
+  onApply,
   unitSystem = 'metric',
 }: RouteVideoModalProps) {
-  const [ytInput, setYtInput] = useState('');
+  const [draftRouteId, setDraftRouteId] = useState(selectedRouteId);
+  const [draftImportedGpx, setDraftImportedGpx] = useState<RouteDefinition[]>([]);
+  const [draftVideoSource, setDraftVideoSource] = useState<VideoSourceConfig>(videoSource);
+  const [ytInput, setYtInput] = useState(
+    videoSource.kind === 'youtube' ? `https://www.youtube.com/watch?v=${videoSource.videoId}` : '',
+  );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [cardPages, setCardPages] = useState<Record<string, RouteCardPage>>({});
   const [hoveredSegId, setHoveredSegId] = useState<string | null>(null);
   const [playbackOption, setPlaybackOption] = useState<PlaybackOption>(
     videoSource.kind === 'procedural' ? 'world' : 'video',
   );
+
   const gpxFileRef = useRef<HTMLInputElement | null>(null);
   const videoFileRef = useRef<HTMLInputElement | null>(null);
+  const stagedBlobUrlsRef = useRef<string[]>([]);
+  const prevOpenRef = useRef(false);
+
+  const revokeUncommittedBlobs = useCallback((keepUrl?: string | null) => {
+    for (const url of stagedBlobUrlsRef.current) {
+      if (url !== keepUrl) {
+        URL.revokeObjectURL(url);
+      }
+    }
+    stagedBlobUrlsRef.current = [];
+  }, []);
+
+  // Initialize fresh draft whenever modal opens; clean up uncommitted blob URLs when closed
+  useEffect(() => {
+    if (open && !prevOpenRef.current) {
+      setDraftRouteId(selectedRouteId);
+      setDraftImportedGpx([]);
+      setDraftVideoSource(videoSource);
+      setPlaybackOption(videoSource.kind === 'procedural' ? 'world' : 'video');
+      setYtInput(
+        videoSource.kind === 'youtube'
+          ? `https://www.youtube.com/watch?v=${videoSource.videoId}`
+          : '',
+      );
+      setErrorMsg(null);
+      setHoveredSegId(null);
+    } else if (!open && prevOpenRef.current) {
+      revokeUncommittedBlobs(null);
+    }
+    prevOpenRef.current = open;
+  }, [open, selectedRouteId, videoSource, revokeUncommittedBlobs]);
 
   useEffect(() => {
-    setPlaybackOption(videoSource.kind === 'procedural' ? 'world' : 'video');
-  }, [videoSource.kind]);
+    return () => {
+      revokeUncommittedBlobs(null);
+    };
+  }, [revokeUncommittedBlobs]);
 
   if (!open) return null;
 
-  const selectedRoute = routes.find((r) => r.id === selectedRouteId) ?? routes[0];
+  const allRoutes = [
+    ...draftImportedGpx,
+    ...routes.filter((r) => !draftImportedGpx.some((d) => d.id === r.id)),
+  ];
+  const draftSelectedRoute = allRoutes.find((r) => r.id === draftRouteId) ?? allRoutes[0];
+
+  const handleCancel = () => {
+    revokeUncommittedBlobs(null);
+    onClose();
+  };
+
+  const handleSelectDraftRoute = (route: RouteDefinition) => {
+    setDraftRouteId(route.id);
+    if (playbackOption === 'world') {
+      setDraftVideoSource({ kind: 'procedural', theme: route.theme });
+    }
+  };
 
   const handleLoadGpx = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -77,7 +132,11 @@ export function RouteVideoModal({
       setErrorMsg(null);
       const text = await file.text();
       const parsed = parseGpxToRoute(text, file.name);
-      onImportGpxRoute(parsed);
+      setDraftImportedGpx((prev) => [parsed, ...prev.filter((r) => r.id !== parsed.id)]);
+      setDraftRouteId(parsed.id);
+      if (playbackOption === 'world') {
+        setDraftVideoSource({ kind: 'procedural', theme: parsed.theme });
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to parse GPX file.');
     } finally {
@@ -88,8 +147,8 @@ export function RouteVideoModal({
   const handleSelectWorld = () => {
     setErrorMsg(null);
     setPlaybackOption('world');
-    if (selectedRoute) {
-      onSelectVideoSource({ kind: 'procedural', theme: selectedRoute.theme });
+    if (draftSelectedRoute) {
+      setDraftVideoSource({ kind: 'procedural', theme: draftSelectedRoute.theme });
     }
   };
 
@@ -101,8 +160,7 @@ export function RouteVideoModal({
     }
     setErrorMsg(null);
     setPlaybackOption('video');
-    onSelectVideoSource({ kind: 'youtube', videoId: id, title: 'Custom YouTube POV' });
-    onClose();
+    setDraftVideoSource({ kind: 'youtube', videoId: id, title: 'Custom YouTube POV' });
   };
 
   const handleLoadLocalVideo = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -111,9 +169,57 @@ export function RouteVideoModal({
     setErrorMsg(null);
     setPlaybackOption('video');
     const objectUrl = URL.createObjectURL(file);
-    onSelectVideoSource({ kind: 'local', objectUrl, fileName: file.name });
+    stagedBlobUrlsRef.current.push(objectUrl);
+    setYtInput('');
+    setDraftVideoSource({ kind: 'local', objectUrl, fileName: file.name });
     e.target.value = '';
-    onClose();
+  };
+
+  const handleConfirmOk = () => {
+    if (!draftSelectedRoute) {
+      handleCancel();
+      return;
+    }
+
+    let resolvedVideoSource: VideoSourceConfig;
+    if (playbackOption === 'world') {
+      resolvedVideoSource = { kind: 'procedural', theme: draftSelectedRoute.theme };
+    } else {
+      resolvedVideoSource = draftVideoSource;
+      const trimmedYt = ytInput.trim();
+      if (trimmedYt.length > 0 && draftVideoSource.kind !== 'local') {
+        const typedId = extractYouTubeVideoId(trimmedYt);
+        if (!typedId) {
+          setErrorMsg(
+            'Please paste a valid YouTube URL (watch?v=, youtu.be/, live/, or video ID).',
+          );
+          return;
+        }
+        if (draftVideoSource.kind !== 'youtube' || draftVideoSource.videoId !== typedId) {
+          resolvedVideoSource = {
+            kind: 'youtube',
+            videoId: typedId,
+            title: 'Custom YouTube POV',
+          };
+        }
+      }
+      if (resolvedVideoSource.kind === 'procedural') {
+        setErrorMsg(
+          'Please choose a YouTube video (URL or 4K preset) or select a local MP4 / MOV file.',
+        );
+        return;
+      }
+    }
+
+    revokeUncommittedBlobs(
+      resolvedVideoSource.kind === 'local' ? resolvedVideoSource.objectUrl : null,
+    );
+    setErrorMsg(null);
+    onApply({
+      route: draftSelectedRoute,
+      importedGpxRoutes: draftImportedGpx,
+      videoSource: resolvedVideoSource,
+    });
   };
 
   const themeMeta: Record<ScenicTheme, { label: string; desc: string }> = {
@@ -121,23 +227,23 @@ export function RouteVideoModal({
     coastal: { label: 'Pacific Sunset', desc: 'Monterey cypress, cliffs & sage' },
     kyoto: { label: 'Kyoto Bamboo', desc: 'Moso bamboo, maples & cedar' },
   };
-  const linkedTheme = selectedRoute ? themeMeta[selectedRoute.theme] : themeMeta.alpine;
+  const linkedTheme = draftSelectedRoute ? themeMeta[draftSelectedRoute.theme] : themeMeta.alpine;
 
   const isWorldActive = playbackOption === 'world';
   const isVideoActive = playbackOption === 'video';
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" onClick={handleCancel}>
       <div className="modal-panel wide glass-card" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div>
             <h2>Routes &amp; Playback Source</h2>
             <p className="modal-sub">
-              Choose a curated route or custom .GPX profile, then pick its 3D world or video
-              playback source.
+              Choose a curated route or custom .GPX profile, pick its 3D world or video source,
+              then click OK to apply.
             </p>
           </div>
-          <button className="icon-btn" onClick={onClose} aria-label="Close modal">
+          <button className="icon-btn" onClick={handleCancel} aria-label="Close modal">
             <X size={20} />
           </button>
         </div>
@@ -166,8 +272,8 @@ export function RouteVideoModal({
           </div>
 
           <div className="route-grid">
-            {routes.map((r) => {
-              const selected = r.id === selectedRouteId;
+            {allRoutes.map((r) => {
+              const selected = r.id === draftRouteId;
               const isCustom = Boolean(r.isCustomGpx);
               const page: RouteCardPage = isCustom ? 'overview' : (cardPages[r.id] ?? 'overview');
               const thumbUrl = resolveRouteThumbnailUrl(r);
@@ -176,11 +282,11 @@ export function RouteVideoModal({
               const segments = !isCustom ? summarizeRouteSegments(r) : [];
               const gradientId = `route-prof-${r.id.replace(/[^a-zA-Z0-9_-]/g, '')}`;
 
-              const handleSelectCard = () => onSelectRoute(r);
+              const handleSelectCard = () => handleSelectDraftRoute(r);
               const handleCardKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
-                  onSelectRoute(r);
+                  handleSelectDraftRoute(r);
                 }
               };
 
@@ -414,8 +520,8 @@ export function RouteVideoModal({
                   <Globe size={15} /> Assigned 3D Scenic World — {linkedTheme.label}
                 </div>
                 <span className="playback-checkpoint-sub">
-                  {selectedRoute
-                    ? `Linked to ${selectedRoute.name} · ${linkedTheme.desc}`
+                  {draftSelectedRoute
+                    ? `Linked to ${draftSelectedRoute.name} · ${linkedTheme.desc}`
                     : linkedTheme.desc}
                 </span>
               </div>
@@ -443,14 +549,14 @@ export function RouteVideoModal({
                   <div className="playback-checkpoint-title">
                     <Youtube size={15} /> YouTube Video or Local MP4 File
                   </div>
-                  {videoSource.kind === 'youtube' && (
+                  {draftVideoSource.kind === 'youtube' && (
                     <span className="playback-active-tag">
-                      YouTube: {videoSource.title ?? videoSource.videoId}
+                      YouTube: {draftVideoSource.title ?? draftVideoSource.videoId}
                     </span>
                   )}
-                  {videoSource.kind === 'local' && (
+                  {draftVideoSource.kind === 'local' && (
                     <span className="playback-active-tag">
-                      Local: {videoSource.fileName}
+                      Local: {draftVideoSource.fileName}
                     </span>
                   )}
                 </div>
@@ -474,20 +580,27 @@ export function RouteVideoModal({
                         setPlaybackOption('video');
                         setYtInput(e.target.value);
                       }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleUseYouTube();
+                        }
+                      }}
                     />
                     <button
                       type="button"
-                      className="btn btn-primary"
+                      className="btn btn-outline"
                       onClick={handleUseYouTube}
                     >
-                      Load
+                      Use URL
                     </button>
                   </div>
 
                   <div className="preset-links">
                     {YOUTUBE_POV_PRESETS.map((p) => {
                       const isActive =
-                        videoSource.kind === 'youtube' && videoSource.videoId === p.videoId;
+                        draftVideoSource.kind === 'youtube' &&
+                        draftVideoSource.videoId === p.videoId;
                       return (
                         <button
                           key={p.videoId}
@@ -497,12 +610,11 @@ export function RouteVideoModal({
                             setErrorMsg(null);
                             setPlaybackOption('video');
                             setYtInput(`https://www.youtube.com/watch?v=${p.videoId}`);
-                            onSelectVideoSource({
+                            setDraftVideoSource({
                               kind: 'youtube',
                               videoId: p.videoId,
                               title: p.title,
                             });
-                            onClose();
                           }}
                         >
                           {p.title}
@@ -530,8 +642,8 @@ export function RouteVideoModal({
                       onChange={handleLoadLocalVideo}
                     />
                     <span className="muted-tip">
-                      {videoSource.kind === 'local'
-                        ? `Playing: ${videoSource.fileName}`
+                      {draftVideoSource.kind === 'local'
+                        ? `Selected: ${draftVideoSource.fileName}`
                         : 'Plays offline at 1.0× speed right in your browser.'}
                     </span>
                   </div>
@@ -539,6 +651,15 @@ export function RouteVideoModal({
               </div>
             </div>
           </div>
+        </div>
+
+        <div className="modal-footer">
+          <button type="button" className="btn btn-outline" onClick={handleCancel}>
+            Cancel
+          </button>
+          <button type="button" className="btn btn-primary modal-ok-btn" onClick={handleConfirmOk}>
+            OK
+          </button>
         </div>
       </div>
     </div>

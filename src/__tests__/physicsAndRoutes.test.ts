@@ -654,6 +654,10 @@ describe('Power & heart-rate zones', () => {
     expect(modalSrc).toMatch(/Assigned 3D Scenic World/);
     expect(modalSrc).toMatch(/YouTube Video or Local MP4 File/);
     expect(modalSrc).toMatch(/Choose Local MP4 \/ MOV File/);
+    expect(modalSrc).toMatch(/className="modal-footer"/);
+    expect(modalSrc).toMatch(/>\s*Cancel\s*<\/button>/);
+    expect(modalSrc).toMatch(/>\s*OK\s*<\/button>/);
+    expect(modalSrc).toMatch(/onApply\(/);
   });
 
   it('ships live YouTube POV presets, supports /live/ URLs, and maps error codes clearly', () => {
